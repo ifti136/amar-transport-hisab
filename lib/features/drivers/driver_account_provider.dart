@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/db/daos/driver_loan_dao.dart';
 import 'package:transport_hisab/core/audit/audit_log.dart';
+import 'package:transport_hisab/domain/accounting/ledger.dart' as ledger;
 
 /// Driver Transaction DAO provider
 final driverTransactionDaoProvider = Provider<DriverTransactionDao>((ref) {
@@ -25,39 +26,27 @@ final loanInstallmentDaoProvider = Provider<LoanInstallmentDao>((ref) {
 });
 
 /// Stream of driver transactions
-final driverTransactionsProvider = StreamProvider.family<List<DriverTransaction>, int>((ref, driverId) {
+final driverTransactionsProvider =
+    StreamProvider.family<List<DriverTransaction>, int>((ref, driverId) {
   final dao = ref.watch(driverTransactionDaoProvider);
   return dao.watchTransactionsForDriver(driverId);
 });
 
-/// Provider for driver ledger
-final driverLedgerProvider = FutureProvider.family<List<DriverLedgerEntry>, DriverLedgerFilter>((ref, filter) async {
+/// All-time driver account. The forward-looking breakdown is shared by the
+/// ledger screen and pay-salary sheet.
+final driverAccountProvider =
+    FutureProvider.family<ledger.DriverAccount, int>((ref, driverId) async {
   final dao = ref.watch(driverTransactionDaoProvider);
-  final txs = await dao.getTransactionsForDriverInRange(filter.driverId, filter.from, filter.to);
-  int running = 0;
-  final entries = <DriverLedgerEntry>[];
-  for (final t in txs) {
-    int amount = t.amountPaisa;
-    String desc;
-    switch (t.type) {
-      case 'salary_earned': desc = 'Salary Earned'; break;
-      case 'salary_paid': desc = 'Salary Paid'; amount = -amount; break;
-      case 'advance_given': desc = 'Advance Given'; amount = -amount; break;
-      case 'advance_deducted': desc = 'Advance Deducted'; break;
-      case 'loan_given': desc = 'Loan Given'; amount = -amount; break;
-      case 'loan_repaid': desc = 'Loan Repaid'; break;
-      default: desc = t.type;
-    }
-    running += amount;
-    entries.add(DriverLedgerEntry(
-      date: t.transactionDate,
-      type: t.type,
-      description: desc,
-      amount: amount,
-      balance: running,
-    ));
-  }
-  return entries;
+  return dao.getDriverAccount(driverId);
+});
+
+/// Driver ledger for a half-open range. The UI converts its inclusive end date.
+final driverLedgerProvider = FutureProvider.family<ledger.DriverLedgerResult,
+    DriverLedgerFilter>((ref, filter) async {
+  final dao = ref.watch(driverTransactionDaoProvider);
+  final toExclusive =
+      DateTime(filter.to.year, filter.to.month, filter.to.day + 1);
+  return dao.getDriverLedger(filter.driverId, filter.from, toExclusive);
 });
 
 class DriverLedgerFilter {
@@ -70,26 +59,23 @@ class DriverLedgerFilter {
     required this.from,
     required this.to,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DriverLedgerFilter &&
+          runtimeType == other.runtimeType &&
+          driverId == other.driverId &&
+          from == other.from &&
+          to == other.to;
+
+  @override
+  int get hashCode => Object.hash(driverId, from, to);
 }
 
-class DriverLedgerEntry {
-  final DateTime date;
-  final String type;
-  final String description;
-  final int amount; // Positive = increases balance, Negative = decreases
-  int balance;
-
-  DriverLedgerEntry({
-    required this.date,
-    required this.type,
-    required this.description,
-    required this.amount,
-    required this.balance,
-  });
-}
-
-/// Provider for driver balance
-final driverBalanceProvider = FutureProvider.family<int, DriverBalanceFilter>((ref, filter) async {
+/// Provider for driver balance (inclusive end date)
+final driverBalanceProvider =
+    FutureProvider.family<int, DriverBalanceFilter>((ref, filter) async {
   final dao = ref.watch(driverTransactionDaoProvider);
   return dao.getDriverBalance(filter.driverId, filter.upTo);
 });
@@ -102,20 +88,31 @@ class DriverBalanceFilter {
     required this.driverId,
     required this.upTo,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DriverBalanceFilter &&
+          runtimeType == other.runtimeType &&
+          driverId == other.driverId &&
+          upTo == other.upTo;
+
+  @override
+  int get hashCode => Object.hash(driverId, upTo);
 }
 
-/// Provider for outstanding advance
-final outstandingAdvanceProvider = FutureProvider.family<int, OutstandingAdvanceFilter>((ref, filter) async {
+/// Provider for outstanding advance (inclusive end date)
+final outstandingAdvanceProvider =
+    FutureProvider.family<int, OutstandingAdvanceFilter>((ref, filter) async {
   final dao = ref.watch(driverTransactionDaoProvider);
   return dao.getOutstandingAdvance(filter.driverId, filter.upTo);
 });
 
 /// Provider for driver loan balance
-final driverLoanBalanceProvider = FutureProvider.family<int, int>((ref, driverId) async {
-  final dao = ref.watch(driverTransactionDaoProvider);
-  final given = await dao.getTotalLoansGiven(driverId, DateTime.now());
-  final repaid = await dao.getTotalLoansRepaid(driverId, DateTime.now());
-  return given - repaid;
+final driverLoanBalanceProvider =
+    FutureProvider.family<int, int>((ref, driverId) async {
+  final account = await ref.watch(driverAccountProvider(driverId).future);
+  return account.loanOutstandingPaisa;
 });
 
 class OutstandingAdvanceFilter {
@@ -126,16 +123,29 @@ class OutstandingAdvanceFilter {
     required this.driverId,
     required this.upTo,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OutstandingAdvanceFilter &&
+          runtimeType == other.runtimeType &&
+          driverId == other.driverId &&
+          upTo == other.upTo;
+
+  @override
+  int get hashCode => Object.hash(driverId, upTo);
 }
 
 /// Provider for loan schedule
-final loanScheduleProvider = FutureProvider.family<List<LoanScheduleEntry>, int>((ref, vehicleId) async {
+final loanScheduleProvider =
+    FutureProvider.family<List<LoanScheduleEntry>, int>((ref, vehicleId) async {
   final dao = ref.watch(loanInstallmentDaoProvider);
   return dao.getLoanScheduleForVehicle(vehicleId);
 });
 
 /// Provider for loan outstanding
-final loanOutstandingProvider = FutureProvider.family<int, LoanOutstandingFilter>((ref, filter) async {
+final loanOutstandingProvider =
+    FutureProvider.family<int, LoanOutstandingFilter>((ref, filter) async {
   final dao = ref.watch(vehicleLoanDaoProvider);
   return dao.getLoanOutstanding(filter.loanId, filter.upTo);
 });

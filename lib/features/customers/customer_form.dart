@@ -156,6 +156,10 @@ class _CustomerFormState extends ConsumerState<CustomerForm> {
         AppToast.showSuccess(context, l10n.customerAddedSuccess);
         Navigator.pop(context);
         ref.invalidate(activeCustomersProvider);
+        ref.invalidate(customerLedgerProvider);
+        if (widget.customer != null) {
+          ref.invalidate(customerAccountProvider(widget.customer!.id));
+        }
         ref.invalidate(dashboardProvider);
       }
     } catch (e) {

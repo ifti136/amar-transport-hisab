@@ -3,7 +3,9 @@ import '../database.dart';
 import '../tables/customers.dart';
 import '../tables/trips.dart';
 import '../tables/customer_payments.dart';
+import '../ledger_mapper.dart';
 import 'package:transport_hisab/core/audit/audit_log.dart';
+import 'package:transport_hisab/domain/accounting/ledger.dart' as ledger;
 import 'base_dao.dart';
 
 class CustomerDao extends BaseDao<Customers, CustomersCompanion> {
@@ -52,122 +54,66 @@ class CustomerDao extends BaseDao<Customers, CustomersCompanion> {
         .get();
   }
 
-  // Get customer with outstanding balance
-  Future<int> getCustomerOutstanding(int customerId, DateTime upTo) async {
-    final customer = await getById(customerId);
-    if (customer == null) return 0;
-
-    final openingBalance = customer.openingBalancePaisa;
-
-    // Sum of trip fares
-    final tripFares = await (db.select(db.trips)
+  Future<List<Trip>> _customerTrips(int customerId) async {
+    return (db.select(db.trips)
           ..where((t) =>
-              t.customerId.equals(customerId) &
-              t.deletedAt.isNull() &
-              t.status.equals('completed') &
-              t.tripDate.isSmallerOrEqualValue(upTo)))
+              t.customerId.equals(customerId) & t.deletedAt.isNull()))
         .get();
-
-    final totalFares = tripFares.fold(0, (sum, t) => sum + t.agreedFarePaisa);
-
-    // Sum of payments
-    final payments = await (db.select(db.customerPayments)
-          ..where((t) =>
-              t.customerId.equals(customerId) &
-              t.deletedAt.isNull() &
-              t.paymentDate.isSmallerOrEqualValue(upTo)))
-        .get();
-
-    final totalPayments = payments.fold(0, (sum, t) => sum + t.amountPaisa);
-
-    return openingBalance + totalFares - totalPayments;
   }
 
-  // Get customer ledger entries
-  Future<List<CustomerLedgerEntry>> getCustomerLedger(int customerId, DateTime from, DateTime to) async {
-    final customer = await getById(customerId);
-    if (customer == null) return [];
-
-    final entries = <CustomerLedgerEntry>[];
-
-    // Opening balance
-    if (customer.openingBalancePaisa != 0) {
-      entries.add(CustomerLedgerEntry(
-        date: from,
-        type: 'opening_balance',
-        description: 'Opening Balance',
-        amount: customer.openingBalancePaisa,
-        balance: customer.openingBalancePaisa,
-      ));
+  Future<List<CustomerPayment>> _customerPayments(
+    int customerId,
+    Iterable<int> tripIds,
+  ) async {
+    final ids = tripIds.toList();
+    final query = db.select(db.customerPayments)
+      ..where((t) => t.deletedAt.isNull());
+    if (ids.isEmpty) {
+      query.where((t) => t.customerId.equals(customerId));
+    } else {
+      query.where((t) =>
+          t.customerId.equals(customerId) | t.tripId.isIn(ids));
     }
-
-    // Trips (revenue)
-    final trips = await (db.select(db.trips)
-          ..where((t) =>
-              t.customerId.equals(customerId) &
-              t.deletedAt.isNull() &
-              t.status.equals('completed') &
-              t.tripDate.isBiggerOrEqualValue(from) &
-              t.tripDate.isSmallerOrEqualValue(to))
-          ..orderBy([(t) => OrderingTerm.asc(t.tripDate)]))
-        .get();
-
-    for (final trip in trips) {
-      entries.add(CustomerLedgerEntry(
-        date: trip.tripDate,
-        type: 'trip',
-        description: 'Trip #${trip.id} (${trip.vehicleId})',
-        amount: trip.agreedFarePaisa,
-        balance: 0, // Will compute running balance
-      ));
-    }
-
-    // Payments
-    final payments = await (db.select(db.customerPayments)
-          ..where((t) =>
-              t.customerId.equals(customerId) &
-              t.deletedAt.isNull() &
-              t.paymentDate.isBiggerOrEqualValue(from) &
-              t.paymentDate.isSmallerOrEqualValue(to))
-          ..orderBy([(t) => OrderingTerm.asc(t.paymentDate)]))
-        .get();
-
-    for (final payment in payments) {
-      entries.add(CustomerLedgerEntry(
-        date: payment.paymentDate,
-        type: 'payment',
-        description: 'Payment received',
-        amount: -payment.amountPaisa, // Negative = reduces outstanding
-        balance: 0,
-      ));
-    }
-
-    // Sort by date
-    entries.sort((a, b) => a.date.compareTo(b.date));
-
-    // Compute running balance
-    int runningBalance = customer.openingBalancePaisa;
-    for (final entry in entries) {
-      runningBalance += entry.amount;
-      entry.balance = runningBalance;
-    }
-
-    return entries;
+    return query.get();
   }
-}
 
-class CustomerLedgerEntry {
-  final DateTime date;
-  final String type;
-  final String description;
-  final int amount; // Positive = increases outstanding, Negative = decreases
-  int balance;
+  /// All-time customer account, computed by the pure domain.
+  Future<ledger.CustomerAccount?> getCustomerAccount(int customerId) async {
+    final customer = await getById(customerId) as Customer?;
+    if (customer == null) return null;
 
-  CustomerLedgerEntry({
-    required this.date,
-    required this.type,
-    required this.description,
-    required this.amount,
-    required this.balance,
-  });
+    final trips = await _customerTrips(customerId);
+    final payments =
+        await _customerPayments(customerId, trips.map((t) => t.id));
+
+    return ledger.customerAccount(
+      customer: customer.toLedgerRow(),
+      trips: trips.map((t) => t.toLedgerRow()).toList(),
+      payments: payments.map((p) => p.toLedgerRow()).toList(),
+    );
+  }
+
+  /// Ledger for a half-open range `[from, toExclusive)`.
+  ///
+  /// Callers with an inclusive UI end date must add one day before calling.
+  Future<ledger.CustomerLedgerResult?> getCustomerLedger(
+    int customerId,
+    DateTime from,
+    DateTime toExclusive,
+  ) async {
+    final customer = await getById(customerId) as Customer?;
+    if (customer == null) return null;
+
+    final trips = await _customerTrips(customerId);
+    final payments =
+        await _customerPayments(customerId, trips.map((t) => t.id));
+
+    return ledger.customerLedger(
+      customer: customer.toLedgerRow(),
+      trips: trips.map((t) => t.toLedgerRow()).toList(),
+      payments: payments.map((p) => p.toLedgerRow()).toList(),
+      from: from,
+      toExclusive: toExclusive,
+    );
+  }
 }

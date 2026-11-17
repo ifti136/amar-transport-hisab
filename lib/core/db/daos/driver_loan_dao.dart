@@ -3,7 +3,9 @@ import '../database.dart';
 import '../tables/driver_transactions.dart';
 import '../tables/vehicle_loans.dart';
 import '../tables/loan_installments.dart';
+import '../ledger_mapper.dart';
 import 'package:transport_hisab/core/audit/audit_log.dart';
+import 'package:transport_hisab/domain/accounting/ledger.dart' as ledger;
 import 'base_dao.dart';
 
 class DriverTransactionDao extends BaseDao<DriverTransactions, DriverTransactionsCompanion> {
@@ -157,24 +159,53 @@ class DriverTransactionDao extends BaseDao<DriverTransactions, DriverTransaction
     return result.fold<int>(0, (sum, t) => sum + t.amountPaisa);
   }
 
-  // Get driver balance up to a date
+  /// One canonical driver account. [before] is exclusive; callers that have
+  /// an inclusive UI end date should pass the end of that day.
+  Future<ledger.DriverAccount> getDriverAccount(
+    int driverId, {
+    DateTime? before,
+  }) async {
+    final txs = await (db.select(db.driverTransactions)
+          ..where((t) => t.driverId.equals(driverId) & t.deletedAt.isNull()))
+        .get();
+    return ledger.driverAccount(
+      driverId: driverId,
+      transactions: txs.map((t) => t.toLedgerRow()).toList(),
+      before: before,
+    );
+  }
+
+  /// Ledger for a half-open range `[from, toExclusive)`.
+  Future<ledger.DriverLedgerResult> getDriverLedger(
+    int driverId,
+    DateTime from,
+    DateTime toExclusive,
+  ) async {
+    final txs = await (db.select(db.driverTransactions)
+          ..where((t) => t.driverId.equals(driverId) & t.deletedAt.isNull()))
+        .get();
+    return ledger.driverLedger(
+      driverId: driverId,
+      transactions: txs.map((t) => t.toLedgerRow()).toList(),
+      from: from,
+      toExclusive: toExclusive,
+    );
+  }
+
+  // Compatibility wrappers. Their end date is inclusive, so convert to the
+  // exclusive boundary used by the domain.
   Future<int> getDriverBalance(int driverId, DateTime upTo) async {
-    final salaryEarned = await getTotalSalaryEarned(driverId, upTo);
-    final salaryPaid = await getTotalSalaryPaid(driverId, upTo);
-    final advancesGiven = await getTotalAdvancesGiven(driverId, upTo);
-    final advancesDeducted = await getTotalAdvancesDeducted(driverId, upTo);
-    final loansGiven = await getTotalLoansGiven(driverId, upTo);
-    final loansRepaid = await getTotalLoansRepaid(driverId, upTo);
-
-    return salaryEarned - salaryPaid - advancesGiven + advancesDeducted + loansGiven - loansRepaid;
+    final account = await getDriverAccount(driverId, before: _afterDay(upTo));
+    return account.balancePaisa;
   }
 
-  // Get outstanding advance for a driver
   Future<int> getOutstandingAdvance(int driverId, DateTime upTo) async {
-    final advancesGiven = await getTotalAdvancesGiven(driverId, upTo);
-    final advancesDeducted = await getTotalAdvancesDeducted(driverId, upTo);
-    return advancesGiven - advancesDeducted;
+    final account = await getDriverAccount(driverId, before: _afterDay(upTo));
+    return account.advanceOutstandingPaisa;
   }
+
+  DateTime _afterDay(DateTime value) =>
+      DateTime(value.year, value.month, value.day + 1);
 }
 
 class VehicleLoanDao extends BaseDao<VehicleLoans, VehicleLoansCompanion> {

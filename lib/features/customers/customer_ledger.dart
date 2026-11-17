@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
-import 'package:transport_hisab/core/db/daos/customer_dao.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/add_action.dart';
 import 'package:transport_hisab/core/widgets/empty_state_view.dart';
+import 'package:transport_hisab/domain/accounting/ledger.dart';
 import 'package:transport_hisab/features/customers/customer_provider.dart';
 import 'package:transport_hisab/features/trips/receive_payment.dart';
 
@@ -34,7 +34,6 @@ class _CustomerLedgerScreenState extends ConsumerState<CustomerLedgerScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
 
     final ledgerAsync = ref.watch(customerLedgerProvider(
       CustomerLedgerFilter(
@@ -44,7 +43,7 @@ class _CustomerLedgerScreenState extends ConsumerState<CustomerLedgerScreen> {
       ),
     ));
 
-    final entries = ledgerAsync.asData?.value;
+    final ledger = ledgerAsync.asData?.value;
 
     return Scaffold(
       appBar: AppBar(
@@ -58,15 +57,14 @@ class _CustomerLedgerScreenState extends ConsumerState<CustomerLedgerScreen> {
         ],
       ),
       body: ledgerAsync.when(
-        data: (entries) {
+        data: (result) {
+          final entries = result?.entries ?? const <CustomerLedgerEntry>[];
           if (entries.isEmpty) {
             return _emptyState(context, l10n);
           }
           return Column(
             children: [
-              // Summary Card
-              _SummaryCard(customer: widget.customer, entries: entries),
-              // Ledger List
+              _SummaryCard(customer: widget.customer, ledger: result!),
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.all(16),
@@ -83,7 +81,7 @@ class _CustomerLedgerScreenState extends ConsumerState<CustomerLedgerScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(child: Text(l10n.errorLoadingLedger)),
       ),
-      floatingActionButton: (entries != null && entries.isNotEmpty)
+      floatingActionButton: (ledger != null && ledger.entries.isNotEmpty)
           ? AddIconFab(
               onPressed: () => _showReceivePayment(context),
               tooltip: l10n.receivePaymentAction,
@@ -129,22 +127,24 @@ class _CustomerLedgerScreenState extends ConsumerState<CustomerLedgerScreen> {
   }
 }
 
-class _SummaryCard extends ConsumerWidget {
+class _SummaryCard extends StatelessWidget {
   final Customer customer;
-  final List<CustomerLedgerEntry> entries;
+  final CustomerLedgerResult ledger;
 
-  const _SummaryCard({required this.customer, required this.entries});
+  const _SummaryCard({required this.customer, required this.ledger});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final semantic = theme.extension<AppSemanticColors>()!;
 
-    final openingBalance = customer.openingBalancePaisa;
-    final totalFares = entries.where((e) => e.type == 'trip').fold<int>(0, (sum, e) => sum + e.amount);
-    final totalPayments = entries.where((e) => e.type == 'payment').fold<int>(0, (sum, e) => sum + e.amount.abs());
-    final closingBalance = entries.isNotEmpty ? entries.last.balance : openingBalance;
+    final totalFares = ledger.entries
+        .where((e) => e.type == 'trip_fare')
+        .fold<int>(0, (sum, e) => sum + e.amountPaisa);
+    final totalPayments = ledger.entries
+        .where((e) => e.type == 'payment')
+        .fold<int>(0, (sum, e) => sum + e.amountPaisa.abs());
 
     return Card(
       margin: const EdgeInsets.all(16),
@@ -159,8 +159,8 @@ class _SummaryCard extends ConsumerWidget {
               children: [
                 Expanded(
                   child: _SummaryItem(
-                    label: l10n.openingCashLabel,
-                    value: formatMoney(Money.paisa(openingBalance), context: context),
+                    label: l10n.customerOpeningLabel,
+                    value: formatMoney(Money.paisa(ledger.openingPaisa), context: context),
                     color: theme.colorScheme.onSurface,
                   ),
                 ),
@@ -186,11 +186,11 @@ class _SummaryCard extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(l10n.cashBalance, style: theme.textTheme.titleMedium),
+                Text(l10n.closingBalanceLabel, style: theme.textTheme.titleMedium),
                 Text(
-                  formatMoney(Money.paisa(closingBalance), context: context),
+                  formatMoney(Money.paisa(ledger.closingPaisa), context: context),
                   style: theme.textTheme.titleLarge?.copyWith(
-                    color: closingBalance >= 0 ? semantic.success : semantic.danger,
+                    color: ledger.closingPaisa >= 0 ? semantic.success : semantic.danger,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -216,9 +216,23 @@ class _SummaryItem extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        Text(
+          label,
+          style: theme.textTheme.labelMedium
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
         const SizedBox(height: 4),
-        Text(value, style: theme.textTheme.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w500)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: theme.textTheme.titleMedium
+                ?.copyWith(color: color, fontWeight: FontWeight.w500),
+          ),
+        ),
       ],
     );
   }
@@ -229,44 +243,75 @@ class _LedgerEntryTile extends StatelessWidget {
 
   const _LedgerEntryTile({required this.entry});
 
+  String _label(AppLocalizations l10n) {
+    switch (entry.type) {
+      case 'opening_balance':
+        return l10n.ledgerOpeningBalanceLabel;
+      case 'trip_fare':
+        return l10n.tripFareLabel;
+      case 'trip_advance':
+        return l10n.advanceLabel;
+      case 'payment':
+        return l10n.paymentLabel;
+      default:
+        return entry.type;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final semantic = theme.extension<AppSemanticColors>()!;
-    final isPositive = entry.amount > 0;
+    final isPositive = entry.amountPaisa > 0;
+    final color = isPositive
+        ? semantic.success
+        : (entry.type == 'trip_advance' ? semantic.warning : semantic.danger);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: (isPositive ? semantic.success : semantic.danger).withValues(alpha: 0.1),
+          backgroundColor: color.withValues(alpha: 0.1),
           child: Icon(
             isPositive ? Icons.arrow_upward : Icons.arrow_downward,
-            color: isPositive ? semantic.success : semantic.danger,
+            color: color,
             size: 20,
           ),
         ),
-        title: Text(entry.description, style: theme.textTheme.titleMedium),
+        title: Text(_label(l10n), style: theme.textTheme.titleMedium),
         subtitle: Text(
           formatDate(entry.date, context: context),
           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              '${isPositive ? '+' : ''}${formatMoney(Money.paisa(entry.amount), context: context)}',
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: isPositive ? semantic.success : semantic.danger,
-                fontWeight: FontWeight.w500,
+        trailing: SizedBox(
+          width: 118,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${isPositive ? '+' : ''}${formatMoney(Money.paisa(entry.amountPaisa), context: context)}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ),
-            ),
-            Text(
-              'Bal: ${formatMoney(Money.paisa(entry.balance), context: context)}',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ],
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${l10n.closingBalanceLabel}: ${formatMoney(Money.paisa(entry.balancePaisa), context: context)}',
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

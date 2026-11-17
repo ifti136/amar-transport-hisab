@@ -2,7 +2,9 @@ import 'package:drift/drift.dart';
 import '../database.dart';
 import '../tables/trips.dart';
 import '../tables/expenses.dart';
+import '../ledger_mapper.dart';
 import 'package:transport_hisab/core/audit/audit_log.dart';
+import 'package:transport_hisab/domain/accounting/ledger.dart' as ledger;
 import 'base_dao.dart';
 
 class TripDao extends BaseDao<Trips, TripsCompanion> {
@@ -119,20 +121,22 @@ class TripDao extends BaseDao<Trips, TripsCompanion> {
 
   // Get trip with outstanding
   Future<TripWithOutstanding?> getTripWithOutstanding(int tripId) async {
-    final trip = await getById(tripId);
+    final trip = await getById(tripId) as Trip?;
     if (trip == null) return null;
 
     final payments = await (db.select(db.customerPayments)
           ..where((t) => t.tripId.equals(tripId) & t.deletedAt.isNull()))
         .get();
 
-    final totalPaid = payments.fold(0, (sum, p) => sum + p.amountPaisa);
-    final outstanding = trip.agreedFarePaisa - trip.advancePaisa - totalPaid;
+    final balance = ledger.tripBalance(
+      trip.toLedgerRow(),
+      payments.map((p) => p.toLedgerRow()).toList(),
+    );
 
     return TripWithOutstanding(
       trip: trip,
-      totalPaid: totalPaid,
-      outstanding: outstanding,
+      totalPaid: balance.paidPaisa,
+      outstanding: balance.outstandingPaisa,
     );
   }
 
@@ -150,13 +154,15 @@ class TripDao extends BaseDao<Trips, TripsCompanion> {
       final payments = await (db.select(db.customerPayments)
             ..where((t) => t.tripId.equals(trip.id) & t.deletedAt.isNull()))
           .get();
-      final totalPaid = payments.fold(0, (sum, p) => sum + p.amountPaisa);
-      final outstanding = trip.agreedFarePaisa - trip.advancePaisa - totalPaid;
-      if (outstanding > 0) {
+      final balance = ledger.tripBalance(
+        trip.toLedgerRow(),
+        payments.map((p) => p.toLedgerRow()).toList(),
+      );
+      if (balance.outstandingPaisa > 0) {
         result.add(TripWithOutstanding(
           trip: trip,
-          totalPaid: totalPaid,
-          outstanding: outstanding,
+          totalPaid: balance.paidPaisa,
+          outstanding: balance.outstandingPaisa,
         ));
       }
     }

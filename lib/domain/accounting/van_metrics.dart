@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:transport_hisab/core/db/database.dart';
+import 'package:transport_hisab/domain/accounting/ledger.dart';
 
 /// Per-vehicle cash and receivable figures.
 ///
@@ -20,7 +20,7 @@ class VanMetrics {
   });
 }
 
-/// Computes [VanMetrics] for [vehicleId] from raw ledger rows.
+/// Computes [VanMetrics] for [vehicleId] from pure ledger rows.
 ///
 /// - Trip outstanding (all time) =
 ///   max(0, SUM(completed trip fare - advance - non-deleted payments)).
@@ -30,11 +30,11 @@ class VanMetrics {
 ///   - SUM(non-deleted installments of the vehicle's non-deleted loans).
 VanMetrics computeVanMetrics({
   required int vehicleId,
-  required List<Trip> trips,
-  required List<CustomerPayment> payments,
-  required List<Expense> expenses,
-  required List<VehicleLoan> loans,
-  required List<LoanInstallment> installments,
+  required List<TripRow> trips,
+  required List<PaymentRow> payments,
+  required List<ExpenseRow> expenses,
+  required List<LoanRow> loans,
+  required List<InstallmentRow> installments,
 }) {
   final vehicleTrips = trips
       .where((t) => t.vehicleId == vehicleId && t.deletedAt == null)
@@ -59,11 +59,8 @@ VanMetrics computeVanMetrics({
       .toList();
 
   var outstanding = 0;
-  for (final trip in vehicleTrips.where((t) => t.status == 'completed')) {
-    final paid = tripPayments
-        .where((p) => p.tripId == trip.id)
-        .fold<int>(0, (sum, p) => sum + p.amountPaisa);
-    outstanding += trip.agreedFarePaisa - trip.advancePaisa - paid;
+  for (final trip in vehicleTrips.where(isBillableTrip)) {
+    outstanding += tripBalance(trip, tripPayments).outstandingPaisa;
   }
 
   final advances =

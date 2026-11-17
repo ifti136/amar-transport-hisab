@@ -230,35 +230,50 @@ class _DashboardContent extends ConsumerWidget {
               child: _ExpiryAlertStrip(alerts: dashboard.expiryAlerts),
             ),
 
-          // 9 Key Figures (3x3 grid)
+          // Key figures. The nine-card grid is preserved; captions carry the
+          // basis (all-time cash, period opening/closing, profit deductions).
           SliverPadding(
             padding: const EdgeInsets.all(16),
             sliver: SliverGrid(
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 3,
-                childAspectRatio: 0.95,
+                // Taller cards keep the 11sp label-small captions readable at
+                // 360x640 with the 1.3x system font scale.
+                childAspectRatio: 0.62,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
+                  String money(int paisa) =>
+                      formatMoney(Money.paisa(paisa), context: context);
+                  final profitCaption = [
+                    '${l10n.profitOperatingLabel}: ${money(dashboard.operatingProfitPaisa)}',
+                    '${l10n.salaryExpenseLabel}: ${money(-dashboard.salaryExpensePaisa)}',
+                    '${l10n.loanInterestLabel}: ${money(-dashboard.loanInterestPaisa)}',
+                  ].join('\n');
+                  final cashBalanceCaption = [
+                    '${l10n.cashOpeningBalanceLabel}: ${money(dashboard.cashOpeningBalancePaisa)}',
+                    '${l10n.cashClosingBalanceLabel}: ${money(dashboard.cashClosingBalancePaisa)}',
+                  ].join('\n');
                   final figures = [
                     _FigureData(l10n.totalRevenue, dashboard.totalRevenuePaisa, semantic.success, Icons.trending_up),
                     _FigureData(l10n.totalExpense, dashboard.totalExpensePaisa, semantic.danger, Icons.trending_down),
-                    _FigureData(l10n.profit, dashboard.profitPaisa, dashboard.profitPaisa >= 0 ? semantic.success : semantic.danger, Icons.account_balance),
-                    _FigureData(l10n.cashReceived, dashboard.cashReceivedPaisa, semantic.success, Icons.arrow_downward),
-                    _FigureData(l10n.cashPaid, dashboard.cashPaidPaisa, semantic.danger, Icons.arrow_upward),
-                    _FigureData(l10n.cashBalance, dashboard.cashBalancePaisa, dashboard.cashBalancePaisa >= 0 ? semantic.success : semantic.danger, Icons.account_balance_wallet),
-                    _FigureData(l10n.totalOutstanding, dashboard.totalOutstandingPaisa, semantic.warning, Icons.people),
+                    _FigureData(l10n.profit, dashboard.profitPaisa, dashboard.profitPaisa >= 0 ? semantic.success : semantic.danger, Icons.account_balance, caption: profitCaption),
+                    _FigureData(l10n.cashReceived, dashboard.cashReceivedPaisa, semantic.success, Icons.arrow_downward, caption: l10n.cashAllTimeLabel),
+                    _FigureData(l10n.cashPaid, dashboard.cashPaidPaisa, semantic.danger, Icons.arrow_upward, caption: l10n.cashAllTimeLabel),
+                    _FigureData(l10n.cashBalance, dashboard.cashBalancePaisa, dashboard.cashBalancePaisa >= 0 ? semantic.success : semantic.danger, Icons.account_balance_wallet, caption: cashBalanceCaption),
+                    _FigureData(l10n.totalOutstanding, dashboard.totalOutstandingPaisa, semantic.warning, Icons.people, caption: dashboard.totalCreditPaisa > 0 ? '${l10n.customerCreditLabel}: ${money(dashboard.totalCreditPaisa)}' : null),
                     _FigureData(l10n.loanOutstanding, dashboard.loanOutstandingPaisa, semantic.danger, Icons.account_balance),
                     _FigureData(l10n.driverBalance, dashboard.driverBalancePaisa, semantic.success, Icons.person),
                   ];
                   final figure = figures[index];
                   return _FigureCard(
                     label: figure.label,
-                    value: formatMoney(Money.paisa(figure.value), context: context),
+                    value: money(figure.value),
                     icon: figure.icon,
                     color: figure.color,
+                    caption: figure.caption,
                     isProfitLoss: figure.label == l10n.profit || figure.label == l10n.cashBalance,
                   );
                 },
@@ -307,8 +322,9 @@ class _FigureData {
   final int value;
   final Color color;
   final IconData icon;
+  final String? caption;
 
-  _FigureData(this.label, this.value, this.color, this.icon);
+  _FigureData(this.label, this.value, this.color, this.icon, {this.caption});
 }
 
 class _FigureCard extends StatelessWidget {
@@ -316,6 +332,7 @@ class _FigureCard extends StatelessWidget {
   final String value;
   final IconData icon;
   final Color color;
+  final String? caption;
   final bool isProfitLoss;
 
   const _FigureCard({
@@ -323,6 +340,7 @@ class _FigureCard extends StatelessWidget {
     required this.value,
     required this.icon,
     required this.color,
+    this.caption,
     this.isProfitLoss = false,
   });
 
@@ -366,6 +384,19 @@ class _FigureCard extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
             ),
+            if (caption != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                caption!,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.1,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ],
         ),
       ),

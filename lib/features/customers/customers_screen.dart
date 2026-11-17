@@ -157,31 +157,55 @@ class _OutstandingBadge extends ConsumerWidget {
     final theme = Theme.of(context);
     final semantic = theme.extension<AppSemanticColors>()!;
 
-    // For now, show a placeholder - in real app, compute from provider
-    return FutureBuilder<int>(
-      future: ref.read(customerDaoProvider).getCustomerOutstanding(customerId, DateTime.now()),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) return const SizedBox.shrink();
-        final outstanding = snapshot.data!;
-        if (outstanding == 0) return const SizedBox.shrink();
-
-        final isNegative = outstanding < 0;
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: (isNegative ? semantic.success : semantic.danger).withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isNegative ? semantic.success : semantic.danger),
-          ),
-          child: Text(
-            '${l10n.outstandingLabel}: ${formatMoney(Money.paisa(outstanding.abs()), context: context)}',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: isNegative ? semantic.success : semantic.danger,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        );
+    final accountAsync = ref.watch(customerAccountProvider(customerId));
+    return accountAsync.maybeWhen(
+      data: (account) {
+        if (account == null) return const SizedBox.shrink();
+        if (account.outstandingPaisa > 0) {
+          return _badge(
+            context,
+            label: l10n.loss,
+            amountPaisa: account.outstandingPaisa,
+            color: semantic.danger,
+            theme: theme,
+          );
+        }
+        if (account.creditPaisa > 0) {
+          return _badge(
+            context,
+            label: l10n.customerCreditLabel,
+            amountPaisa: account.creditPaisa,
+            color: semantic.success,
+            theme: theme,
+          );
+        }
+        return const SizedBox.shrink();
       },
+      orElse: () => const SizedBox.shrink(),
+    );
+  }
+
+  Widget _badge(
+    BuildContext context, {
+    required String label,
+    required int amountPaisa,
+    required Color color,
+    required ThemeData theme,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color),
+      ),
+      child: Text(
+        '$label: ${formatMoney(Money.paisa(amountPaisa), context: context)}',
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
     );
   }
 }

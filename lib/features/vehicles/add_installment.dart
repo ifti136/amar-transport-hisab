@@ -289,6 +289,7 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
         Navigator.pop(context);
         ref.invalidate(loanInstallmentsProvider(widget.loan.id));
         ref.invalidate(vehicleLoansProvider(widget.vehicle.id));
+        ref.invalidate(loanOutstandingProvider);
         ref.invalidate(dashboardProvider);
       }
     } catch (e) {

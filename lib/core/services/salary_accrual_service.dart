@@ -65,92 +65,23 @@ class SalaryAccrualService {
     await _accrueIfMissing(driver, month);
   }
 
-  /// Get total salary earned for a driver up to a date
-  Future<int> getTotalSalaryEarned(int driverId, DateTime upTo) async {
-    final result = await (db.select(db.driverTransactions)
-          ..where((t) =>
-              t.driverId.equals(driverId) &
-              t.deletedAt.isNull() &
-              t.type.equals('salary_earned') &
-              t.transactionDate.isSmallerOrEqualValue(upTo)))
-        .get();
+  /// Compatibility delegates. The canonical formulas live in the domain and
+  /// in [DriverTransactionDao.getDriverAccount].
+  Future<int> getTotalSalaryEarned(int driverId, DateTime upTo) =>
+      transactionDao.getTotalSalaryEarned(driverId, upTo);
 
-    return result.fold<int>(0, (sum, t) => sum + t.amountPaisa);
-  }
+  Future<int> getTotalSalaryPaid(int driverId, DateTime upTo) =>
+      transactionDao.getTotalSalaryPaid(driverId, upTo);
 
-  /// Get total salary paid for a driver up to a date
-  Future<int> getTotalSalaryPaid(int driverId, DateTime upTo) async {
-    final result = await (db.select(db.driverTransactions)
-          ..where((t) =>
-              t.driverId.equals(driverId) &
-              t.deletedAt.isNull() &
-              t.type.equals('salary_paid') &
-              t.transactionDate.isSmallerOrEqualValue(upTo)))
-        .get();
+  Future<int> getTotalAdvancesGiven(int driverId, DateTime upTo) =>
+      transactionDao.getTotalAdvancesGiven(driverId, upTo);
 
-    return result.fold<int>(0, (sum, t) => sum + t.amountPaisa);
-  }
+  Future<int> getTotalAdvancesDeducted(int driverId, DateTime upTo) =>
+      transactionDao.getTotalAdvancesDeducted(driverId, upTo);
 
-  /// Get total advances given for a driver up to a date
-  Future<int> getTotalAdvancesGiven(int driverId, DateTime upTo) async {
-    final result = await (db.select(db.driverTransactions)
-          ..where((t) =>
-              t.driverId.equals(driverId) &
-              t.deletedAt.isNull() &
-              t.type.equals('advance_given') &
-              t.transactionDate.isSmallerOrEqualValue(upTo)))
-        .get();
+  Future<int> getDriverBalance(int driverId, DateTime upTo) =>
+      transactionDao.getDriverBalance(driverId, upTo);
 
-    return result.fold<int>(0, (sum, t) => sum + t.amountPaisa);
-  }
-
-  /// Get total advances deducted for a driver up to a date
-  Future<int> getTotalAdvancesDeducted(int driverId, DateTime upTo) async {
-    final result = await (db.select(db.driverTransactions)
-          ..where((t) =>
-              t.driverId.equals(driverId) &
-              t.deletedAt.isNull() &
-              t.type.equals('advance_deducted') &
-              t.transactionDate.isSmallerOrEqualValue(upTo)))
-        .get();
-
-    return result.fold<int>(0, (sum, t) => sum + t.amountPaisa);
-  }
-
-  /// Get driver balance up to a date
-  /// Balance = salary_earned - salary_paid - advance_given + advance_deducted + loan_given - loan_repaid
-  Future<int> getDriverBalance(int driverId, DateTime upTo) async {
-    final salaryEarned = await getTotalSalaryEarned(driverId, upTo);
-    final salaryPaid = await getTotalSalaryPaid(driverId, upTo);
-    final advancesGiven = await getTotalAdvancesGiven(driverId, upTo);
-    final advancesDeducted = await getTotalAdvancesDeducted(driverId, upTo);
-
-    // Loans
-    final loansGiven = await (db.select(db.driverTransactions)
-          ..where((t) =>
-              t.driverId.equals(driverId) &
-              t.deletedAt.isNull() &
-              t.type.equals('loan_given') &
-              t.transactionDate.isSmallerOrEqualValue(upTo)))
-        .get();
-    final loansRepaid = await (db.select(db.driverTransactions)
-          ..where((t) =>
-              t.driverId.equals(driverId) &
-              t.deletedAt.isNull() &
-              t.type.equals('loan_repaid') &
-              t.transactionDate.isSmallerOrEqualValue(upTo)))
-        .get();
-
-    final totalLoansGiven = loansGiven.fold(0, (sum, t) => sum + t.amountPaisa);
-    final totalLoansRepaid = loansRepaid.fold(0, (sum, t) => sum + t.amountPaisa);
-
-    return salaryEarned - salaryPaid - advancesGiven + advancesDeducted + totalLoansGiven - totalLoansRepaid;
-  }
-
-  /// Get outstanding advance for a driver (advance_given - advance_deducted)
-  Future<int> getOutstandingAdvance(int driverId, DateTime upTo) async {
-    final advancesGiven = await getTotalAdvancesGiven(driverId, upTo);
-    final advancesDeducted = await getTotalAdvancesDeducted(driverId, upTo);
-    return advancesGiven - advancesDeducted;
-  }
+  Future<int> getOutstandingAdvance(int driverId, DateTime upTo) =>
+      transactionDao.getOutstandingAdvance(driverId, upTo);
 }

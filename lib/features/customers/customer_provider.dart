@@ -3,6 +3,7 @@ import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/db/daos/customer_dao.dart';
 import 'package:transport_hisab/core/db/daos/trip_dao.dart';
 import 'package:transport_hisab/core/db/daos/customer_payment_dao.dart';
+import 'package:transport_hisab/domain/accounting/ledger.dart' as ledger;
 
 /// Customer DAO provider
 final customerDaoProvider = Provider<CustomerDao>((ref) {
@@ -114,10 +115,19 @@ final tripsWithOutstandingForCustomerProvider = FutureProvider.family<List<TripW
   return dao.getTripsWithOutstandingForCustomer(customerId);
 });
 
-/// Provider for customer ledger
-final customerLedgerProvider = FutureProvider.family<List<CustomerLedgerEntry>, CustomerLedgerFilter>((ref, filter) async {
+/// All-time customer account used by the customer list badge.
+final customerAccountProvider =
+    FutureProvider.family<ledger.CustomerAccount?, int>((ref, customerId) async {
   final dao = ref.watch(customerDaoProvider);
-  return dao.getCustomerLedger(filter.customerId, filter.from, filter.to);
+  return dao.getCustomerAccount(customerId);
+});
+
+/// Provider for the customer ledger. The UI end date is inclusive; the domain
+/// receives a half-open range.
+final customerLedgerProvider = FutureProvider.family<ledger.CustomerLedgerResult?, CustomerLedgerFilter>((ref, filter) async {
+  final dao = ref.watch(customerDaoProvider);
+  final toExclusive = DateTime(filter.to.year, filter.to.month, filter.to.day + 1);
+  return dao.getCustomerLedger(filter.customerId, filter.from, toExclusive);
 });
 
 class CustomerLedgerFilter {

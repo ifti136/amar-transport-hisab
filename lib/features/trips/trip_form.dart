@@ -369,6 +369,13 @@ class _TripFormState extends ConsumerState<TripForm> {
         Navigator.pop(context);
         ref.invalidate(tripsProvider(const TripFilter()));
         ref.invalidate(activeCustomersProvider);
+        ref.invalidate(customerLedgerProvider);
+        if (_customerId != null) {
+          ref.invalidate(customerAccountProvider(_customerId!));
+        }
+        if (widget.trip != null) {
+          ref.invalidate(tripWithOutstandingProvider(widget.trip!.id));
+        }
         ref.invalidate(dashboardProvider);
       }
     } catch (e) {

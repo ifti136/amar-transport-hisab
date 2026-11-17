@@ -162,8 +162,10 @@ class _GiveAdvanceSheetState extends ConsumerState<GiveAdvanceSheet> {
         AppToast.showSuccess(context, l10n.advanceGivenSuccess);
         Navigator.pop(context);
         ref.invalidate(driverTransactionsProvider(widget.driver.id));
-        ref.invalidate(driverBalanceProvider(DriverBalanceFilter(driverId: widget.driver.id, upTo: DateTime.now())));
-        ref.invalidate(outstandingAdvanceProvider(OutstandingAdvanceFilter(driverId: widget.driver.id, upTo: DateTime.now())));
+        ref.invalidate(driverAccountProvider(widget.driver.id));
+        ref.invalidate(driverLedgerProvider);
+        ref.invalidate(driverBalanceProvider);
+        ref.invalidate(outstandingAdvanceProvider);
         ref.invalidate(dashboardProvider);
       }
     } catch (e) {

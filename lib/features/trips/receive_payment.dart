@@ -286,6 +286,9 @@ class _ReceivePaymentSheetState extends ConsumerState<ReceivePaymentSheet> {
         ref.invalidate(tripsProvider(const TripFilter()));
         ref.invalidate(activeCustomersProvider);
         ref.invalidate(customerLedgerProvider);
+        if (_selectedCustomerId != null) {
+          ref.invalidate(customerAccountProvider(_selectedCustomerId!));
+        }
         ref.invalidate(tripWithOutstandingProvider(_selectedTripId!));
         ref.invalidate(dashboardProvider);
       }

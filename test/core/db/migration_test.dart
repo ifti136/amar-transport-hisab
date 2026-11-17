@@ -1,0 +1,243 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/native.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:transport_hisab/core/db/database.dart';
+
+void main() {
+  test('Migrates v1 database to v2 preserving existing trips without custom_customer_name', () async {
+    // 1. Create an in-memory SQLite database using raw sqlite3 to simulate an authentic v1 schema
+    final rawDb = sqlite3.openInMemory();
+
+    // Set schema version to 1
+    rawDb.execute('PRAGMA user_version = 1;');
+
+    // Create v1 schema (trips had customer_id NOT NULL and NO custom_customer_name column)
+    rawDb.execute('''
+      CREATE TABLE vehicles (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        reg_no TEXT NOT NULL UNIQUE,
+        type TEXT NOT NULL,
+        insurance_expiry INTEGER,
+        fitness_expiry INTEGER,
+        tax_expiry INTEGER,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        deleted_at INTEGER
+      );
+
+      CREATE TABLE drivers (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        monthly_salary_paisa INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active',
+        joined_date INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        deleted_at INTEGER
+      );
+
+      CREATE TABLE customers (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        opening_balance_paisa INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        deleted_at INTEGER
+      );
+
+      CREATE TABLE trips (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        vehicle_id INTEGER NOT NULL REFERENCES vehicles (id),
+        driver_id INTEGER NOT NULL REFERENCES drivers (id),
+        customer_id INTEGER NOT NULL REFERENCES customers (id),
+        trip_date INTEGER NOT NULL,
+        agreed_fare_paisa INTEGER NOT NULL,
+        advance_paisa INTEGER NOT NULL DEFAULT 0,
+        start_odo INTEGER NOT NULL,
+        end_odo INTEGER,
+        status TEXT NOT NULL DEFAULT 'completed',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        deleted_at INTEGER
+      );
+
+      CREATE TABLE customer_payments (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        trip_id INTEGER NOT NULL REFERENCES trips (id),
+        customer_id INTEGER NOT NULL REFERENCES customers (id),
+        amount_paisa INTEGER NOT NULL,
+        payment_date INTEGER NOT NULL,
+        note TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        deleted_at INTEGER
+      );
+
+      CREATE TABLE expenses (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        category TEXT NOT NULL,
+        amount_paisa INTEGER NOT NULL,
+        expense_date INTEGER NOT NULL,
+        vehicle_id INTEGER REFERENCES vehicles (id),
+        trip_id INTEGER REFERENCES trips (id),
+        note TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        deleted_at INTEGER
+      );
+
+      CREATE TABLE fuel_records (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        vehicle_id INTEGER NOT NULL REFERENCES vehicles (id),
+        fuel_date INTEGER NOT NULL,
+        litres REAL NOT NULL,
+        rate_per_litre_paisa INTEGER NOT NULL,
+        odometer INTEGER NOT NULL,
+        trip_id INTEGER REFERENCES trips (id),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        deleted_at INTEGER
+      );
+
+      CREATE TABLE driver_transactions (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        driver_id INTEGER NOT NULL REFERENCES drivers (id),
+        type TEXT NOT NULL,
+        amount_paisa INTEGER NOT NULL,
+        transaction_date INTEGER NOT NULL,
+        note TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        deleted_at INTEGER
+      );
+
+      CREATE TABLE vehicle_loans (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        vehicle_id INTEGER NOT NULL REFERENCES vehicles (id),
+        principal_paisa INTEGER NOT NULL,
+        annual_interest_rate_bps INTEGER NOT NULL,
+        start_date INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        deleted_at INTEGER
+      );
+
+      CREATE TABLE loan_installments (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        loan_id INTEGER NOT NULL REFERENCES vehicle_loans (id),
+        installment_date INTEGER NOT NULL,
+        total_paid_paisa INTEGER NOT NULL,
+        principal_portion_paisa INTEGER NOT NULL,
+        interest_portion_paisa INTEGER NOT NULL,
+        note TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        deleted_at INTEGER
+      );
+
+      CREATE TABLE audit_log (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        table_name TEXT NOT NULL,
+        row_id INTEGER NOT NULL,
+        action TEXT NOT NULL,
+        old_values TEXT,
+        new_values TEXT,
+        user_note TEXT,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE app_settings (
+        key TEXT NOT NULL PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+    ''');
+
+    // 2. Insert sample records in v1
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    rawDb.execute('''
+      INSERT INTO vehicles (id, reg_no, type, created_at, updated_at) VALUES (1, 'DHK-11-2233', 'Covered Van 3T', $now, $now);
+      INSERT INTO drivers (id, name, phone, monthly_salary_paisa, joined_date, created_at, updated_at) VALUES (1, 'Rahim Mia', '01711111111', 2500000, $now, $now, $now);
+      INSERT INTO customers (id, name, phone, created_at, updated_at) VALUES (1, 'Beximco Logistics', '01911111111', $now, $now);
+      INSERT INTO trips (id, vehicle_id, driver_id, customer_id, trip_date, agreed_fare_paisa, advance_paisa, start_odo, end_odo, status, created_at, updated_at)
+        VALUES (1, 1, 1, 1, $now, 1500000, 500000, 10000, 10250, 'completed', $now, $now);
+      INSERT INTO customer_payments (id, trip_id, customer_id, amount_paisa, payment_date, created_at, updated_at)
+        VALUES (1, 1, 1, 500000, $now, $now, $now);
+    ''');
+
+    // Verify v1 trips table has NO custom_customer_name column
+    final v1Columns = rawDb.select('PRAGMA table_info(trips)');
+    final colNamesV1 = v1Columns.map((row) => row['name'] as String).toList();
+    expect(colNamesV1.contains('custom_customer_name'), isFalse);
+
+    // 3. Open the database using AppDatabase with NativeDatabase.opened(rawDb)
+    // Drift will trigger onUpgrade from version 1 to 2!
+    final appDb = AppDatabase(NativeDatabase.opened(rawDb));
+
+    // Perform a select on trips via AppDatabase to trigger beforeOpen and onUpgrade
+    final allTrips = await appDb.select(appDb.trips).get();
+
+    // 4. Verify existing record was preserved intact
+    expect(allTrips.length, 1);
+    expect(allTrips.first.id, 1);
+    expect(allTrips.first.agreedFarePaisa, 1500000);
+    expect(allTrips.first.advancePaisa, 500000);
+    expect(allTrips.first.customerId, 1);
+    expect(allTrips.first.customCustomerName, isNull);
+
+    // 5. Verify custom_customer_name column now exists
+    final v2Columns = rawDb.select('PRAGMA table_info(trips)');
+    final colNamesV2 = v2Columns.map((row) => row['name'] as String).toList();
+    expect(colNamesV2.contains('custom_customer_name'), isTrue);
+
+    // 6. Verify inserting a trip with custom customer name and null customer_id works!
+    final newTripId = await appDb.into(appDb.trips).insert(
+      TripsCompanion.insert(
+        vehicleId: 1,
+        driverId: 1,
+        tripDate: DateTime.now(),
+        agreedFarePaisa: 2000000,
+        startOdo: 10250,
+        customCustomerName: const Value('Direct Cash Party'),
+      ),
+    );
+
+    final updatedTrips = await appDb.select(appDb.trips).get();
+    expect(updatedTrips.length, 2);
+    final partyTrip = updatedTrips.firstWhere((t) => t.id == newTripId);
+    expect(partyTrip.customerId, isNull);
+    expect(partyTrip.customCustomerName, 'Direct Cash Party');
+
+    // 7. Verify PRAGMA user_version is updated to 2
+    final versionResult = rawDb.select('PRAGMA user_version');
+    expect(versionResult.first['user_version'], 2);
+
+    await appDb.close();
+  });
+
+  test('Fresh installation creates all 12 tables and current schemaVersion', () async {
+    final appDb = AppDatabase(NativeDatabase.memory());
+    
+    // Trigger creation
+    final tables = await appDb.customSelect('''
+      SELECT name FROM sqlite_master 
+      WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'drift_%'
+      ORDER BY name
+    ''').get();
+
+    expect(tables.length, 12);
+    
+    final tripsCols = await appDb.customSelect('PRAGMA table_info(trips)').get();
+    final colNames = tripsCols.map((c) => c.data['name'] as String).toList();
+    expect(colNames, contains('custom_customer_name'));
+
+    final version = await appDb.customSelect('PRAGMA user_version').getSingle();
+    expect(version.data['user_version'], 2);
+
+    await appDb.close();
+  });
+}

@@ -29,6 +29,7 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
   int _salaryEarned = 0;
   int _salaryPaid = 0;
   int _outstandingAdvance = 0;
+  int _advanceDeducted = 0;
   int _deductionPaisa = 0;
   bool _loading = true;
   bool _isSaving = false;
@@ -37,6 +38,7 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
         earnedPaisa: _salaryEarned,
         paidPaisa: _salaryPaid,
         outstandingAdvancePaisa: _outstandingAdvance,
+        deductedPaisa: _advanceDeducted,
         deductionPaisa: _deductionPaisa,
       );
 
@@ -67,12 +69,15 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
     final salaryEarned = await dao.getTotalSalaryEarned(widget.driver.id, endOfMonth);
     final salaryPaid = await dao.getTotalSalaryPaid(widget.driver.id, endOfMonth);
     final outstandingAdvance = await dao.getOutstandingAdvance(widget.driver.id, endOfMonth);
+    final advanceDeducted =
+        await dao.getTotalAdvancesDeducted(widget.driver.id, endOfMonth);
 
     if (mounted) {
       setState(() {
         _salaryEarned = salaryEarned;
         _salaryPaid = salaryPaid;
         _outstandingAdvance = outstandingAdvance;
+        _advanceDeducted = advanceDeducted;
         _deductionPaisa = outstandingAdvance > 0 ? outstandingAdvance : 0;
         final payable = _payable;
         _deductionPaisa = payable.clampedDeductionPaisa;
@@ -122,6 +127,7 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
                       _SummaryRow(label: l10n.salaryEarnedLabel, value: formatMoney(Money.paisa(_salaryEarned), context: context)),
                       _SummaryRow(label: l10n.salaryPaidLabel, value: formatMoney(Money.paisa(_salaryPaid), context: context)),
                       _SummaryRow(label: l10n.outstandingAdvanceShort, value: formatMoney(Money.paisa(_outstandingAdvance), context: context), color: Theme.of(context).extension<AppSemanticColors>()!.warning),
+                      _SummaryRow(label: l10n.salaryDeductedLabel, value: formatMoney(Money.paisa(_advanceDeducted), context: context)),
                       const Divider(),
                       _SummaryRow(label: l10n.netPayableLabel, value: formatMoney(Money.paisa(_payable.netPayablePaisa), context: context), isTotal: true),
                     ],
@@ -280,9 +286,10 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
         AppToast.showSuccess(context, l10n.salaryPaidSuccess);
         Navigator.pop(context);
         ref.invalidate(driverTransactionsProvider(widget.driver.id));
+        ref.invalidate(driverAccountProvider(widget.driver.id));
         ref.invalidate(driverLedgerProvider);
-        ref.invalidate(driverBalanceProvider(DriverBalanceFilter(driverId: widget.driver.id, upTo: DateTime.now())));
-        ref.invalidate(outstandingAdvanceProvider(OutstandingAdvanceFilter(driverId: widget.driver.id, upTo: DateTime.now())));
+        ref.invalidate(driverBalanceProvider);
+        ref.invalidate(outstandingAdvanceProvider);
         ref.invalidate(dashboardProvider);
       }
     } catch (e) {

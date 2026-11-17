@@ -4,6 +4,7 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
+import 'package:transport_hisab/domain/accounting/ledger.dart' as ledger;
 import 'package:transport_hisab/features/drivers/driver_account_provider.dart';
 import 'package:transport_hisab/features/drivers/pay_salary.dart';
 import 'package:transport_hisab/features/drivers/give_advance.dart';
@@ -17,7 +18,6 @@ class DriverLedgerScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
     final now = DateTime.now();
     final firstDayOfMonth = DateTime(now.year, now.month, 1);
     final lastDayOfMonth = DateTime(now.year, now.month + 1, 0, 23, 59, 59);
@@ -29,14 +29,7 @@ class DriverLedgerScreen extends ConsumerWidget {
         to: lastDayOfMonth,
       ),
     ));
-
-    final balanceAsync = ref.watch(driverBalanceProvider(
-      DriverBalanceFilter(driverId: driver.id, upTo: lastDayOfMonth),
-    ));
-
-    final outstandingAdvanceAsync = ref.watch(outstandingAdvanceProvider(
-      OutstandingAdvanceFilter(driverId: driver.id, upTo: lastDayOfMonth),
-    ));
+    final accountAsync = ref.watch(driverAccountProvider(driver.id));
 
     return Scaffold(
       appBar: AppBar(
@@ -66,16 +59,11 @@ class DriverLedgerScreen extends ConsumerWidget {
       ),
       body: Column(
         children: [
-          // Summary Cards
-          _SummaryCards(
-            balanceAsync: balanceAsync,
-            outstandingAdvanceAsync: outstandingAdvanceAsync,
-            driver: driver,
-          ),
-          // Ledger List
+          _SummaryCards(driver: driver, accountAsync: accountAsync),
           Expanded(
             child: ledgerAsync.when(
-              data: (entries) {
+              data: (result) {
+                final entries = result.entries;
                 if (entries.isEmpty) {
                   return _emptyState(context, l10n);
                 }
@@ -89,7 +77,7 @@ class DriverLedgerScreen extends ConsumerWidget {
                 );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, stack) => Center(child: Text('Error: $error')), // i18n-ignore
+              error: (error, stack) => Center(child: Text(l10n.errorLoadingLedger)),
             ),
           ),
         ],
@@ -104,19 +92,20 @@ class DriverLedgerScreen extends ConsumerWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.assignment_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
+            Icon(Icons.assignment_outlined,
+                size: 64, color: Theme.of(context).colorScheme.outline),
             const SizedBox(height: 16),
             Text(
-              'No transactions yet',
+              l10n.noTransactionsYet,
               style: Theme.of(context).textTheme.headlineSmall,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              'Salary, advances, and loans will appear here',
+              l10n.driverLedgerEmptyMessage,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -150,19 +139,17 @@ class DriverLedgerScreen extends ConsumerWidget {
   }
 }
 
-class _SummaryCards extends ConsumerWidget {
-  final AsyncValue<int> balanceAsync;
-  final AsyncValue<int> outstandingAdvanceAsync;
+class _SummaryCards extends StatelessWidget {
+  final AsyncValue<ledger.DriverAccount> accountAsync;
   final Driver driver;
 
   const _SummaryCards({
-    required this.balanceAsync,
-    required this.outstandingAdvanceAsync,
+    required this.accountAsync,
     required this.driver,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final semantic = theme.extension<AppSemanticColors>()!;
@@ -176,38 +163,59 @@ class _SummaryCards extends ConsumerWidget {
           children: [
             Text(l10n.reportDriverLedger, style: theme.textTheme.titleMedium),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _SummaryItem(
-                    label: l10n.cashBalance,
-                    value: balanceAsync.when(
-                      data: (v) => formatMoney(Money.paisa(v), context: context),
-                      loading: () => '...',
-                      error: (_, __) => 'Error',
-                    ),
-                    color: semantic.success,
+            accountAsync.when(
+              data: (account) => Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SummaryItem(
+                          label: l10n.driverSalaryPendingLabel,
+                          value: formatMoney(
+                              Money.paisa(account.salaryPendingPaisa),
+                              context: context),
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      Expanded(
+                        child: _SummaryItem(
+                          label: l10n.driverAdvanceOutstandingLabel,
+                          value: formatMoney(
+                              Money.paisa(account.advanceOutstandingPaisa),
+                              context: context),
+                          color: semantic.warning,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                Expanded(
-                  child: _SummaryItem(
-                    label: 'Outstanding Advance',
-                    value: outstandingAdvanceAsync.when(
-                      data: (v) => formatMoney(Money.paisa(v), context: context),
-                      loading: () => '...',
-                      error: (_, __) => 'Error',
-                    ),
-                    color: semantic.warning,
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SummaryItem(
+                          label: l10n.driverLoanOutstandingLabel,
+                          value: formatMoney(
+                              Money.paisa(account.loanOutstandingPaisa),
+                              context: context),
+                          color: semantic.danger,
+                        ),
+                      ),
+                      Expanded(
+                        child: _SummaryItem(
+                          label: l10n.driverBalanceLabel,
+                          value: formatMoney(Money.paisa(account.balancePaisa),
+                              context: context),
+                          color: account.balancePaisa >= 0
+                              ? semantic.success
+                              : semantic.danger,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                Expanded(
-                  child: _SummaryItem(
-                    label: 'Monthly Salary',
-                    value: formatMoney(Money.paisa(driver.monthlySalaryPaisa), context: context),
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-              ],
+                ],
+              ),
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (_, __) => Text(l10n.errorTitle),
             ),
           ],
         ),
@@ -221,7 +229,11 @@ class _SummaryItem extends StatelessWidget {
   final String value;
   final Color color;
 
-  const _SummaryItem({required this.label, required this.value, required this.color});
+  const _SummaryItem({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -229,57 +241,111 @@ class _SummaryItem extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        Text(
+          label,
+          style: theme.textTheme.labelMedium
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
         const SizedBox(height: 4),
-        Text(value, style: theme.textTheme.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w500)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: theme.textTheme.titleMedium
+                ?.copyWith(color: color, fontWeight: FontWeight.w500),
+          ),
+        ),
       ],
     );
   }
 }
 
 class _LedgerEntryTile extends StatelessWidget {
-  final DriverLedgerEntry entry;
+  final ledger.DriverLedgerEntry entry;
 
   const _LedgerEntryTile({required this.entry});
 
+  String _label(AppLocalizations l10n) {
+    switch (entry.type) {
+      case 'salary_earned':
+        return l10n.salaryEarnedLabel;
+      case 'salary_paid':
+        return l10n.salaryPaidLabel;
+      case 'advance_given':
+        return l10n.advanceGivenLabel;
+      case 'advance_deducted':
+        return l10n.advanceDeductedLabel;
+      case 'loan_given':
+        return l10n.loanGivenLabel;
+      case 'loan_repaid':
+        return l10n.loanRepaidLabel;
+      default:
+        return entry.type;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final semantic = theme.extension<AppSemanticColors>()!;
-    final isPositive = entry.amount > 0;
+    final isMemo = entry.type == 'advance_deducted';
+    final amount = isMemo ? entry.memoAmountPaisa : entry.amountPaisa;
+    final isPositive = amount > 0;
+    final color = isMemo
+        ? semantic.warning
+        : (isPositive ? semantic.success : semantic.danger);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: (isPositive ? semantic.success : semantic.danger).withValues(alpha: 0.1),
+          backgroundColor: color.withValues(alpha: 0.1),
           child: Icon(
-            isPositive ? Icons.arrow_upward : Icons.arrow_downward,
-            color: isPositive ? semantic.success : semantic.danger,
+            isMemo
+                ? Icons.swap_horiz
+                : (isPositive ? Icons.arrow_upward : Icons.arrow_downward),
+            color: color,
             size: 20,
           ),
         ),
-        title: Text(entry.description, style: theme.textTheme.titleMedium),
+        title: Text(_label(l10n), style: theme.textTheme.titleMedium),
         subtitle: Text(
           formatDate(entry.date, context: context),
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodySmall
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              '${isPositive ? '+' : ''}${formatMoney(Money.paisa(entry.amount), context: context)}',
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: isPositive ? semantic.success : semantic.danger,
-                fontWeight: FontWeight.w500,
+        trailing: SizedBox(
+          width: 118,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  isMemo
+                      ? formatMoney(Money.paisa(amount), context: context)
+                      : '${isPositive ? '+' : ''}${formatMoney(Money.paisa(amount), context: context)}',
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(color: color, fontWeight: FontWeight.w500),
+                ),
               ),
-            ),
-            Text(
-              'Bal: ${formatMoney(Money.paisa(entry.balance), context: context)}',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ],
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '${l10n.closingBalanceLabel}: ${formatMoney(Money.paisa(entry.balancePaisa), context: context)}',
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

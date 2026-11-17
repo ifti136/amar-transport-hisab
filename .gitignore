@@ -50,11 +50,8 @@ google-services.json
 *.hisabbackup
 backups/
 
-# Internal planning, docs, kits, tests & workflows
-docs/
+# Internal planning, kits & workflows
 amar-transport-hisab-kit/
-test/
-scripts/
 00-README.md
 WORKFLOW_STATE.md
 project.md

@@ -8,6 +8,7 @@ import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 import 'package:transport_hisab/features/settings/opening_balances_provider.dart';
 import 'package:transport_hisab/features/customers/customer_provider.dart';
 import 'package:transport_hisab/features/drivers/driver_provider.dart';
+import 'package:transport_hisab/features/drivers/driver_account_provider.dart';
 
 class OpeningBalancesScreen extends ConsumerWidget {
   const OpeningBalancesScreen({super.key});
@@ -331,6 +332,8 @@ class OpeningBalancesScreen extends ConsumerWidget {
                   ref.invalidate(allOpeningBalancesProvider);
                   ref.invalidate(customerOpeningBalancesProvider);
                   ref.invalidate(activeCustomersProvider);
+                  ref.invalidate(customerAccountProvider);
+                  ref.invalidate(customerLedgerProvider);
                   ref.invalidate(dashboardProvider);
                   if (dialogCtx.mounted) {
                     Navigator.pop(dialogCtx);
@@ -403,6 +406,8 @@ class OpeningBalancesScreen extends ConsumerWidget {
                   ref.invalidate(allOpeningBalancesProvider);
                   ref.invalidate(driverOpeningBalancesProvider);
                   ref.invalidate(activeDriversProvider);
+                  ref.invalidate(driverAccountProvider);
+                  ref.invalidate(driverLedgerProvider);
                   ref.invalidate(dashboardProvider);
                   if (dialogCtx.mounted) {
                     Navigator.pop(dialogCtx);
