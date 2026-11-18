@@ -3,6 +3,8 @@ import '../db/database.dart';
 import '../db/tables/driver_transactions.dart';
 import '../db/daos/driver_dao.dart';
 import '../db/daos/driver_loan_dao.dart';
+import 'package:transport_hisab/domain/accounting/ledger.dart';
+import 'package:transport_hisab/domain/accounting/salary_schedule.dart';
 
 /// Service to handle monthly salary accrual for drivers
 /// Called on app start and when date changes to ensure salaries are accrued
@@ -13,24 +15,28 @@ class SalaryAccrualService {
 
   SalaryAccrualService(this.db, this.driverDao, this.transactionDao);
 
-  /// Ensure monthly salary is accrued for all active drivers
-  /// Called on app start and when date changes
-  Future<void> ensureMonthlySalaryAccrued() async {
-    final now = DateTime.now();
-    final currentMonth = DateTime(now.year, now.month);
+  /// Ensure every month from each active driver's joining month up to [asOf]
+  /// has exactly one salary_earned row.
+  ///
+  /// The joining month is prorated. Months the user already has (including a
+  /// soft-deleted accrual) are skipped, so catch-up is idempotent.
+  Future<void> ensureMonthlySalaryAccrued({DateTime? asOf}) async {
+    final today = businessDate(asOf ?? DateTime.now());
+    final currentMonth = DateTime(today.year, today.month);
 
-    // Get all active drivers
+    // Only active drivers accrue. An inactive driver has no left-date column,
+    // so backfilling them would be a guess; that limitation is documented.
     final drivers = await driverDao.getActiveDrivers();
 
     for (final driver in drivers) {
-      // Check if driver joined before or during current month
-      final joinedMonth = DateTime(driver.joinedDate.year, driver.joinedDate.month);
-      if (joinedMonth.isAfter(currentMonth)) {
-        // Driver joins in future month, skip
-        continue;
-      }
+      final joined = businessDate(driver.joinedDate);
+      if (joined.isAfter(today)) continue;
 
-      await _accrueIfMissing(driver, currentMonth);
+      var month = DateTime(joined.year, joined.month);
+      while (!month.isAfter(currentMonth)) {
+        await _accrueIfMissing(driver, month, today);
+        month = DateTime(month.year, month.month + 1);
+      }
     }
   }
 
@@ -38,31 +44,56 @@ class SalaryAccrualService {
   ///
   /// The check and insert run in one transaction so two concurrent triggers
   /// (startup + resume) cannot both insert.
-  Future<void> _accrueIfMissing(Driver driver, DateTime month) async {
+  Future<void> _accrueIfMissing(
+    Driver driver,
+    DateTime month,
+    DateTime today,
+  ) async {
+    final joined = businessDate(driver.joinedDate);
+    if (joined.isAfter(today)) return;
+
+    final monthEnd = DateTime(month.year, month.month + 1, 0);
+    if (joined.isAfter(monthEnd)) return;
+
+    final amount = salaryForMonth(
+      monthlySalaryPaisa: driver.monthlySalaryPaisa,
+      month: month,
+      joinedDate: joined,
+    );
+
     await db.transaction(() async {
       final exists =
           await transactionDao.hasSalaryEarnedForMonth(driver.id, month);
       if (exists) return;
 
+      final joinedMonth = DateTime(joined.year, joined.month);
+      final targetMonth = DateTime(month.year, month.month);
+      final transactionDate = joinedMonth == targetMonth
+          ? joined
+          : DateTime(month.year, month.month, 1);
+
       await transactionDao.insertWithAudit(
         DriverTransactionsCompanion.insert(
           driverId: driver.id,
           type: 'salary_earned',
-          amountPaisa: driver.monthlySalaryPaisa,
-          transactionDate: month,
-          note: Value('Monthly salary accrual for ${month.year}-${month.month.toString().padLeft(2, '0')}'),
+          amountPaisa: amount,
+          transactionDate: transactionDate,
+          note: Value(
+            'Monthly salary accrual for '
+            '${month.year}-${month.month.toString().padLeft(2, '0')}',
+          ),
         ),
         userNote: 'Monthly salary accrual',
       );
     });
   }
 
-  /// Accrue salary for a specific driver and month (manual trigger)
+  /// Accrue salary for a specific driver and month (manual trigger).
   Future<void> accrueSalaryForMonth(int driverId, DateTime month) async {
     final driver = await driverDao.getById(driverId);
     if (driver == null) return;
 
-    await _accrueIfMissing(driver, month);
+    await _accrueIfMissing(driver, month, businessDate(DateTime.now()));
   }
 
   /// Compatibility delegates. The canonical formulas live in the domain and

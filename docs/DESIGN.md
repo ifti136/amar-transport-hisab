@@ -171,17 +171,23 @@ More (⋮ tab)
 
 ---
 
-### 2f. Open Monthly P&L for One Van
+### 2f. Open Vehicle P&L for One Van
 
 1. More → Reports → Vehicle P&L
-2. Month picker (default: current month), Vehicle picker
-3. Table loads:
+2. Date-range picker (default: current month), Vehicle picker (all non-deleted vehicles, including sold/retired)
+3. The selected end day is inclusive: the report queries `[start, end + 1 day)` as date-only business dates, so a late trip on the last day is included.
+4. Table loads per van, for every van with activity in the range:
+   - Trips
    - Revenue (completed trips)
-   - Expenses by category (Diesel, Toll, Repair, Maintenance, Insurance, Fitness, Tax Token, Other)
+   - Expenses (all operating expenses, including Diesel, Toll, Repair, Maintenance, Insurance, Fitness, Tax Token, Other)
+   - **Operating profit = Revenue - Expenses**
    - Loan Interest
-   - **Profit = Revenue - Expenses - Interest**
-   - Cash Received / Cash Paid / Cash Balance (separate card, visually distinct)
-4. Export buttons (Excel/PDF) at bottom
+   - **Net profit = Operating profit - Loan Interest**
+   - Totals row sums the same columns
+5. A vehicle with no trip, expense or loan interest in the selected range is omitted; an empty range shows an empty table.
+6. Company salary stays on the current-month dashboard and is never allocated to a van.
+7. Changing the date range or vehicle filter reloads the table immediately.
+8. Export buttons (Excel/PDF) at bottom.
 
 ---
 
@@ -229,13 +235,17 @@ More (⋮ tab)
 │  │     ৳5,67,890   │ │    ৳3,00,000   │ │   ৳45,000    │   │
 │  └─────────────┘ └─────────────┘ └─────────────┘           │
 ├────────────────────────────────────────────────────────────┤
-│  VAN SUMMARY CARDS (3, horizontal scroll if needed)        │
+│  VAN SUMMARY CARDS (active vans + sold/retired with        │
+│  activity, horizontal scroll if needed)                     │
 │  ┌──────────────────────────────────────────────────────┐  │
-│  │  🚐 WB-1234  |  Profit: ৳1,20,000  |  Cash: ৳-50,000  │  │
-│  │  Trips: 24  |  Expenses: ৳80,000  |  Outstanding: 2.5L │  │
+│  │  🚐 WB-1234  |  Profit: ৳1,20,000  |  Van net cash:   │  │
+│  │  Trips: 24  |  Expenses: ৳80,000  |  ৳-50,000         │  │
 │  │  [Expiry: 🔴 Ins 5d]  [Tap → Vehicle Detail]          │  │
 │  └──────────────────────────────────────────────────────┘  │
 │  (repeat for each van)                                     │
+│  Cash not attached to a live van: ৳X                       │
+│  (localized caption: opening cash + driver salary/         │
+│   advances/loans − repayments + cash not on a live van)    │
 ├────────────────────────────────────────────────────────────┤
 │  QUICK ACTIONS (FAB menu, bottom right)                    │
 │  [+ Trip] [+ Expense] [+ Fuel] [💰 Receive Payment]        │

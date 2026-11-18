@@ -70,7 +70,8 @@ class VehicleDetail extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.expiryDatesTitle, style: theme.textTheme.titleMedium),
+                  Text(l10n.expiryDatesTitle,
+                      style: theme.textTheme.titleMedium),
                   const SizedBox(height: 12),
                   expiryAsync.when(
                     data: (expiry) {
@@ -94,7 +95,8 @@ class VehicleDetail extends ConsumerWidget {
                         ],
                       );
                     },
-                    loading: () => const Center(child: CircularProgressIndicator()),
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
                     error: (_, __) => Text(l10n.errorLoadingExpiry),
                   ),
                 ],
@@ -166,7 +168,8 @@ class VehicleDetail extends ConsumerWidget {
             onPressed: () async {
               try {
                 final dao = ref.read(vehicleDaoProvider);
-                await dao.softDeleteWithAudit(vehicle.id, userNote: 'Vehicle deleted');
+                await dao.softDeleteWithAudit(vehicle.id,
+                    userNote: 'Vehicle deleted');
                 if (context.mounted) {
                   Navigator.pop(context); // Close dialog
                   Navigator.pop(context); // Close detail screen
@@ -177,11 +180,13 @@ class VehicleDetail extends ConsumerWidget {
                 }
               } catch (e) {
                 if (context.mounted) {
-                  AppToast.showError(context, l10n.operationFailed(e.toString()));
+                  AppToast.showError(
+                      context, l10n.operationFailed(e.toString()));
                 }
               }
             },
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error),
             child: Text(l10n.delete),
           ),
         ],
@@ -206,7 +211,9 @@ class _DetailRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 100,
-            child: Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            child: Text(label,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ),
           Expanded(child: Text(value, style: theme.textTheme.bodyMedium)),
         ],
@@ -220,7 +227,8 @@ class _ExpiryRow extends StatelessWidget {
   final int? days;
   final IconData icon;
 
-  const _ExpiryRow({required this.label, required this.days, required this.icon});
+  const _ExpiryRow(
+      {required this.label, required this.days, required this.icon});
 
   @override
   Widget build(BuildContext context) {
@@ -233,9 +241,10 @@ class _ExpiryRow extends StatelessWidget {
     if (days == null) {
       color = theme.colorScheme.onSurfaceVariant;
       text = l10n.notSetLabel;
-    } else if (days! <= 0) {
+    } else if (days! < 0) {
       color = semantic.danger;
-      text = '${AppLocalizations.of(context)!.expiryExpired} (${days!.abs()} days ago)';
+      text =
+          '${AppLocalizations.of(context)!.expiryExpired} (${days!.abs()} days ago)';
     } else if (days! <= 7) {
       color = semantic.danger;
       text = AppLocalizations.of(context)!.expiryDaysLeft(days!);
@@ -257,8 +266,12 @@ class _ExpiryRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                Text(text, style: theme.textTheme.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w500)),
+                Text(label,
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                Text(text,
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(color: color, fontWeight: FontWeight.w500)),
               ],
             ),
           ),
@@ -271,7 +284,8 @@ class _ExpiryRow extends StatelessWidget {
             ),
             child: Text(
               days == null ? '—' : '${days!}d',
-              style: theme.textTheme.labelLarge?.copyWith(color: color, fontWeight: FontWeight.bold),
+              style: theme.textTheme.labelLarge
+                  ?.copyWith(color: color, fontWeight: FontWeight.bold),
             ),
           ),
         ],

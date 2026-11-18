@@ -1891,5 +1891,12 @@
   "outflowLabel": "বহিঃপ্রবাহ",
   "netLabel": "নিট",
   "driverLedgerEmptyMessage": "বেতন, অগ্রিম ও ঋণ এখানে দেখা যাবে",
-  "errorLoadingReport": "রিপোর্ট লোড করতে সমস্যা হয়েছে"
+  "errorLoadingReport": "রিপোর্ট লোড করতে সমস্যা হয়েছে",
+  "revenueLabel": "আয়",
+  "expensesLabel": "খরচ",
+  "netProfitLabel": "নিট লাভ",
+  "vanNetCashLabel": "গাড়ির নেট ক্যাশ",
+  "unallocatedCashLabel": "কোনো চালু গাড়ির সাথে যুক্ত নয় এমন নগদ",
+  "vanCashReconciliationTitle": "গাড়ির নগদ মিলকরণ",
+  "vanCashReconciliationCaption": "মোট নগদ = গাড়িগুলোর নেট ক্যাশের যোগফল + এই পরিমাণ (প্রারম্ভিক নগদ + চালকের বেতন/অগ্রিম/ঋণ − পরিশোধ + কোনো চালু গাড়ির সাথে যুক্ত নয় এমন নগদ)।"
 }

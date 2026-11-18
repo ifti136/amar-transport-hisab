@@ -46,17 +46,20 @@ class _ReportViewerState extends ConsumerState<ReportViewer> {
   @override
   void initState() {
     super.initState();
-    _dateRange = widget.initialDateRange ?? DateTimeRange(
-      start: DateTime(DateTime.now().year, DateTime.now().month, 1),
-      end: DateTime(DateTime.now().year, DateTime.now().month + 1, 0, 23, 59, 59),
-    );
+    _dateRange = widget.initialDateRange ??
+        DateTimeRange(
+          start: DateTime(DateTime.now().year, DateTime.now().month, 1),
+          end: DateTime(
+              DateTime.now().year, DateTime.now().month + 1, 0, 23, 59, 59),
+        );
     _selectedVehicleId = widget.selectedVehicleId;
   }
 
   @override
   void didUpdateWidget(ReportViewer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialDateRange != null && widget.initialDateRange != oldWidget.initialDateRange) {
+    if (widget.initialDateRange != null &&
+        widget.initialDateRange != oldWidget.initialDateRange) {
       _dateRange = widget.initialDateRange!;
     }
     if (widget.selectedVehicleId != oldWidget.selectedVehicleId) {
@@ -173,13 +176,14 @@ class _FilterBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final vehicles = ref.watch(activeVehiclesProvider).asData?.value ?? [];
+    final vehicles = ref.watch(allVehiclesProvider).asData?.value ?? [];
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
-        border: Border(bottom: BorderSide(color: theme.colorScheme.outlineVariant)),
+        border:
+            Border(bottom: BorderSide(color: theme.colorScheme.outlineVariant)),
       ),
       child: Row(
         children: [
@@ -198,7 +202,8 @@ class _FilterBar extends ConsumerWidget {
                 }
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surface,
                   borderRadius: BorderRadius.circular(8),
@@ -207,7 +212,8 @@ class _FilterBar extends ConsumerWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.calendar_today, size: 18, color: theme.colorScheme.primary),
+                    Icon(Icons.calendar_today,
+                        size: 18, color: theme.colorScheme.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -229,18 +235,21 @@ class _FilterBar extends ConsumerWidget {
               isExpanded: true,
               decoration: InputDecoration(
                 labelText: l10n.vehicleLabel,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
               items: [
                 DropdownMenuItem<int?>(
                   value: null,
-                  child: Text(l10n.allVehicles, overflow: TextOverflow.ellipsis),
+                  child:
+                      Text(l10n.allVehicles, overflow: TextOverflow.ellipsis),
                 ),
                 ...vehicles.map((v) => DropdownMenuItem<int?>(
-                  value: v.id,
-                  child: Text(v.regNo, overflow: TextOverflow.ellipsis),
-                )),
+                      value: v.id,
+                      child: Text(v.regNo, overflow: TextOverflow.ellipsis),
+                    )),
               ],
               onChanged: onVehicleChanged,
             ),
@@ -271,9 +280,11 @@ class _ReportTable extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.table_chart_outlined, size: 64, color: Theme.of(context).colorScheme.outline),
+            Icon(Icons.table_chart_outlined,
+                size: 64, color: Theme.of(context).colorScheme.outline),
             const SizedBox(height: 16),
-            Text('No data for selected period', style: Theme.of(context).textTheme.headlineSmall), // i18n-ignore
+            Text('No data for selected period', // i18n-ignore
+                style: Theme.of(context).textTheme.headlineSmall),
           ],
         ),
       );
@@ -295,12 +306,21 @@ class _ReportTable extends StatelessWidget {
                 dataRowMaxHeight: 60,
                 columnSpacing: 16,
                 horizontalMargin: 16,
-                columns: headers.map((h) => DataColumn(
-                  label: Text(h, style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold)),
-                )).toList(),
-                rows: rows.map((row) => DataRow(
-                  cells: row.map((cell) => DataCell(Text(cell))).toList(),
-                )).toList(),
+                columns: headers
+                    .map((h) => DataColumn(
+                          label: Text(h,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold)),
+                        ))
+                    .toList(),
+                rows: rows
+                    .map((row) => DataRow(
+                          cells:
+                              row.map((cell) => DataCell(Text(cell))).toList(),
+                        ))
+                    .toList(),
               ),
             ),
           ),
@@ -310,20 +330,33 @@ class _ReportTable extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+            border: Border(
+                top: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant)),
           ),
           child: Row(
             children: [
-              Text(AppLocalizations.of(context)!.totalLabel, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              Text(AppLocalizations.of(context)!.totalLabel,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold)),
               const SizedBox(width: 16),
               Expanded(
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: totals.map((t) => Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(t, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                    )).toList(),
+                    children: totals
+                        .map((t) => Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                              child: Text(t,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.bold)),
+                            ))
+                        .toList(),
                   ),
                 ),
               ),

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/formatters.dart';
+import 'package:transport_hisab/features/reports/ledger_report_data.dart';
 import 'package:transport_hisab/features/reports/report_viewer.dart';
 import 'package:transport_hisab/features/reports/report_export_helper.dart';
-import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 
 class VehiclePnLReport extends ConsumerStatefulWidget {
   const VehiclePnLReport({super.key});
@@ -14,44 +15,87 @@ class VehiclePnLReport extends ConsumerStatefulWidget {
 }
 
 class _VehiclePnLReportState extends ConsumerState<VehiclePnLReport> {
+  late DateTimeRange _range;
   int? _vehicleId;
+  late Future<VehiclePnlData> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _range = DateTimeRange(
+      start: DateTime(now.year, now.month, 1),
+      end: DateTime(now.year, now.month + 1, 0),
+    );
+    _future = _load(_range, _vehicleId);
+  }
+
+  Future<VehiclePnlData> _load(DateTimeRange range, int? vehicleId) async {
+    final data = await loadLedgerReportData(ref.read(databaseProvider));
+    final toExclusive =
+        DateTime(range.end.year, range.end.month, range.end.day + 1);
+    return buildVehiclePnl(
+      data: data,
+      from: range.start,
+      toExclusive: toExclusive,
+      vehicleId: vehicleId,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final dashboardAsync = ref.watch(dashboardProvider);
 
-    return dashboardAsync.when(
-      data: (dashboard) {
+    return FutureBuilder<VehiclePnlData>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          if (snapshot.hasError) {
+            return Scaffold(
+              appBar: AppBar(title: Text(l10n.reportVehiclePL)),
+              body: Center(child: Text(l10n.errorLoadingReport)),
+            );
+          }
+          return Scaffold(
+            appBar: AppBar(title: Text(l10n.reportVehiclePL)),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final data = snapshot.data!;
         final headers = [
           l10n.vehicleLabel,
           l10n.tripsTab,
-          l10n.profit,
+          l10n.revenueLabel,
+          l10n.expensesLabel,
+          l10n.profitOperatingLabel,
+          l10n.loanInterestLabel,
+          l10n.netProfitLabel,
         ];
 
-        int totalTrips = 0;
-        int totalProfit = 0;
-        final rows = <List<String>>[];
+        String money(int paisa) =>
+            formatMoney(Money.paisa(paisa), context: context);
 
-        final filteredVans = _vehicleId != null
-            ? dashboard.vanSummaries.where((v) => v.vehicleId == _vehicleId).toList()
-            : dashboard.vanSummaries;
-
-        for (final van in filteredVans) {
-          totalTrips += van.tripCount;
-          totalProfit += van.profitPaisa;
-
-          rows.add([
-            van.regNo,
-            '${van.tripCount}',
-            formatMoney(Money.paisa(van.profitPaisa), context: context),
-          ]);
-        }
+        final rows = data.rows
+            .map((row) => <String>[
+                  row.regNo,
+                  '${row.figures.tripCount}',
+                  money(row.figures.revenuePaisa),
+                  money(row.figures.expensePaisa),
+                  money(row.figures.operatingProfitPaisa),
+                  money(row.figures.loanInterestPaisa),
+                  money(row.figures.netProfitPaisa),
+                ])
+            .toList();
 
         final totals = [
-          '${l10n.vehicleLabel}: ${filteredVans.length}',
-          '$totalTrips',
-          formatMoney(Money.paisa(totalProfit), context: context),
+          '${l10n.totalLabel}: ${data.rows.length}',
+          '${data.totals.tripCount}',
+          money(data.totals.revenuePaisa),
+          money(data.totals.expensePaisa),
+          money(data.totals.operatingProfitPaisa),
+          money(data.totals.loanInterestPaisa),
+          money(data.totals.netProfitPaisa),
         ];
 
         return ReportViewer(
@@ -59,15 +103,29 @@ class _VehiclePnLReportState extends ConsumerState<VehiclePnLReport> {
           headers: headers,
           rows: rows,
           totals: totals,
+          initialDateRange: _range,
           selectedVehicleId: _vehicleId,
-          onVehicleChanged: (id) => setState(() => _vehicleId = id),
-          onExportExcel: (range, vehicleId) => ReportExportHelper.exportAndShareExcel(
+          onDateRangeChanged: (range) {
+            setState(() {
+              _range = range;
+              _future = _load(range, _vehicleId);
+            });
+          },
+          onVehicleChanged: (id) {
+            setState(() {
+              _vehicleId = id;
+              _future = _load(_range, _vehicleId);
+            });
+          },
+          onExportExcel: (range, vehicleId) =>
+              ReportExportHelper.exportAndShareExcel(
             title: l10n.reportVehiclePL,
             headers: headers,
             rows: rows,
             totals: totals,
           ),
-          onExportPdf: (range, vehicleId) => ReportExportHelper.exportAndSharePdf(
+          onExportPdf: (range, vehicleId) =>
+              ReportExportHelper.exportAndSharePdf(
             title: l10n.reportVehiclePL,
             headers: headers,
             rows: rows,
@@ -75,8 +133,6 @@ class _VehiclePnLReportState extends ConsumerState<VehiclePnLReport> {
           ),
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(e.toString())),
     );
   }
 }

@@ -186,9 +186,7 @@ class VehicleExpiryBadges extends StatelessWidget {
                 : l10n.expiryTaxShort;
       }
 
-      final status = days <= 0
-          ? l10n.expiryExpired
-          : l10n.expiryDaysLeft(days);
+      final status = days < 0 ? l10n.expiryExpired : l10n.expiryDaysLeft(days);
 
       badges.add(
         Container(

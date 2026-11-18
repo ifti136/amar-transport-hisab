@@ -33,7 +33,8 @@ class DashboardScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final dashboardAsync = ref.watch(dashboardProvider);
     final customName = ref.watch(businessNameProvider);
-    final displayTitle = customName.trim().isNotEmpty ? customName.trim() : l10n.appTitle;
+    final displayTitle =
+        customName.trim().isNotEmpty ? customName.trim() : l10n.appTitle;
 
     return Scaffold(
       appBar: AppBar(
@@ -74,7 +75,8 @@ class DashboardScreen extends ConsumerWidget {
       body: dashboardAsync.when(
         data: (dashboard) => _DashboardContent(dashboard: dashboard),
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(child: Text('Error: $error')), // i18n-ignore
+        error: (error, stack) =>
+            Center(child: Text('Error: $error')), // i18n-ignore
       ),
       floatingActionButton: AddIconFab(
         onPressed: () => _showQuickActions(context),
@@ -168,7 +170,8 @@ class DashboardScreen extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => const ExpenseForm(initialMode: ExpenseEntryMode.fuel),
+      builder: (context) =>
+          const ExpenseForm(initialMode: ExpenseEntryMode.fuel),
     );
   }
 
@@ -257,15 +260,50 @@ class _DashboardContent extends ConsumerWidget {
                     '${l10n.cashClosingBalanceLabel}: ${money(dashboard.cashClosingBalancePaisa)}',
                   ].join('\n');
                   final figures = [
-                    _FigureData(l10n.totalRevenue, dashboard.totalRevenuePaisa, semantic.success, Icons.trending_up),
-                    _FigureData(l10n.totalExpense, dashboard.totalExpensePaisa, semantic.danger, Icons.trending_down),
-                    _FigureData(l10n.profit, dashboard.profitPaisa, dashboard.profitPaisa >= 0 ? semantic.success : semantic.danger, Icons.account_balance, caption: profitCaption),
-                    _FigureData(l10n.cashReceived, dashboard.cashReceivedPaisa, semantic.success, Icons.arrow_downward, caption: l10n.cashAllTimeLabel),
-                    _FigureData(l10n.cashPaid, dashboard.cashPaidPaisa, semantic.danger, Icons.arrow_upward, caption: l10n.cashAllTimeLabel),
-                    _FigureData(l10n.cashBalance, dashboard.cashBalancePaisa, dashboard.cashBalancePaisa >= 0 ? semantic.success : semantic.danger, Icons.account_balance_wallet, caption: cashBalanceCaption),
-                    _FigureData(l10n.totalOutstanding, dashboard.totalOutstandingPaisa, semantic.warning, Icons.people, caption: dashboard.totalCreditPaisa > 0 ? '${l10n.customerCreditLabel}: ${money(dashboard.totalCreditPaisa)}' : null),
-                    _FigureData(l10n.loanOutstanding, dashboard.loanOutstandingPaisa, semantic.danger, Icons.account_balance),
-                    _FigureData(l10n.driverBalance, dashboard.driverBalancePaisa, semantic.success, Icons.person),
+                    _FigureData(l10n.totalRevenue, dashboard.totalRevenuePaisa,
+                        semantic.success, Icons.trending_up),
+                    _FigureData(l10n.totalExpense, dashboard.totalExpensePaisa,
+                        semantic.danger, Icons.trending_down),
+                    _FigureData(
+                        l10n.profit,
+                        dashboard.profitPaisa,
+                        dashboard.profitPaisa >= 0
+                            ? semantic.success
+                            : semantic.danger,
+                        Icons.account_balance,
+                        caption: profitCaption),
+                    _FigureData(l10n.cashReceived, dashboard.cashReceivedPaisa,
+                        semantic.success, Icons.arrow_downward,
+                        caption: l10n.cashAllTimeLabel),
+                    _FigureData(l10n.cashPaid, dashboard.cashPaidPaisa,
+                        semantic.danger, Icons.arrow_upward,
+                        caption: l10n.cashAllTimeLabel),
+                    _FigureData(
+                        l10n.cashBalance,
+                        dashboard.cashBalancePaisa,
+                        dashboard.cashBalancePaisa >= 0
+                            ? semantic.success
+                            : semantic.danger,
+                        Icons.account_balance_wallet,
+                        caption: cashBalanceCaption),
+                    _FigureData(
+                        l10n.totalOutstanding,
+                        dashboard.totalOutstandingPaisa,
+                        semantic.warning,
+                        Icons.people,
+                        caption: dashboard.totalCreditPaisa > 0
+                            ? '${l10n.customerCreditLabel}: ${money(dashboard.totalCreditPaisa)}'
+                            : null),
+                    _FigureData(
+                        l10n.loanOutstanding,
+                        dashboard.loanOutstandingPaisa,
+                        semantic.danger,
+                        Icons.account_balance),
+                    _FigureData(
+                        l10n.driverBalance,
+                        dashboard.driverBalancePaisa,
+                        semantic.success,
+                        Icons.person),
                   ];
                   final figure = figures[index];
                   return _FigureCard(
@@ -274,7 +312,8 @@ class _DashboardContent extends ConsumerWidget {
                     icon: figure.icon,
                     color: figure.color,
                     caption: figure.caption,
-                    isProfitLoss: figure.label == l10n.profit || figure.label == l10n.cashBalance,
+                    isProfitLoss: figure.label == l10n.profit ||
+                        figure.label == l10n.cashBalance,
                   );
                 },
                 childCount: 9,
@@ -289,7 +328,8 @@ class _DashboardContent extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.vanSummaryTitle, style: Theme.of(context).textTheme.titleMedium),
+                  Text(l10n.vanSummaryTitle,
+                      style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 12),
                   if (dashboard.vanSummaries.isEmpty)
                     EmptyStateView(
@@ -304,6 +344,10 @@ class _DashboardContent extends ConsumerWidget {
                   else
                     for (final van in dashboard.vanSummaries)
                       _DashboardVanCard(van: van),
+                  if (dashboard.vanSummaries.isNotEmpty)
+                    _VanCashReconciliation(
+                      unallocatedCashPaisa: dashboard.unallocatedCashPaisa,
+                    ),
                 ],
               ),
             ),
@@ -348,8 +392,10 @@ class _FigureCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = theme.extension<AppSemanticColors>()!;
-    final isProfit = isProfitLoss && !value.startsWith('-') && !value.startsWith('−');
-    final isLoss = isProfitLoss && (value.startsWith('-') || value.startsWith('−'));
+    final isProfit =
+        isProfitLoss && !value.startsWith('-') && !value.startsWith('−');
+    final isLoss =
+        isProfitLoss && (value.startsWith('-') || value.startsWith('−'));
 
     return Card(
       elevation: 1,
@@ -378,7 +424,9 @@ class _FigureCard extends StatelessWidget {
               child: Text(
                 value,
                 style: theme.textTheme.titleSmall?.copyWith(
-                  color: isProfit ? semantic.success : (isLoss ? semantic.danger : color),
+                  color: isProfit
+                      ? semantic.success
+                      : (isLoss ? semantic.danger : color),
                   fontWeight: FontWeight.bold,
                 ),
                 textAlign: TextAlign.center,
@@ -414,13 +462,22 @@ class _DashboardVanCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final semantic = theme.extension<AppSemanticColors>()!;
-    final expiry = ref.watch(vehicleExpiryProvider(van.vehicleId)).asData?.value ?? const {};
+    final expiry =
+        ref.watch(vehicleExpiryProvider(van.vehicleId)).asData?.value ??
+            const {};
+    final statusLabel = switch (van.status) {
+      'sold' => l10n.statusSold,
+      'retired' => l10n.statusRetired,
+      _ => l10n.statusActive,
+    };
+    final displayType =
+        van.status == 'active' ? van.type : '${van.type} · $statusLabel';
 
     return VehicleSummaryCard(
       regNo: van.regNo,
-      type: van.type,
+      type: displayType,
       icon: Icons.directions_bus,
-      expiry: expiry,
+      expiry: van.status == 'active' ? expiry : const {},
       onTap: () => context.push('/vehicles'),
       metrics: [
         VehicleSummaryMetric(
@@ -433,16 +490,73 @@ class _DashboardVanCard extends ConsumerWidget {
           valueColor: van.profitPaisa >= 0 ? semantic.success : semantic.danger,
         ),
         VehicleSummaryMetric(
-          label: l10n.netCashAllTimeLabel,
-          value: formatMoney(Money.paisa(van.cashBalancePaisa), context: context),
-          valueColor: van.cashBalancePaisa >= 0 ? semantic.success : semantic.danger,
+          label: l10n.vanNetCashLabel,
+          value:
+              formatMoney(Money.paisa(van.cashBalancePaisa), context: context),
+          valueColor:
+              van.cashBalancePaisa >= 0 ? semantic.success : semantic.danger,
         ),
         VehicleSummaryMetric(
           label: l10n.tripOutstandingAllTimeLabel,
-          value: formatMoney(Money.paisa(van.outstandingPaisa), context: context),
+          value:
+              formatMoney(Money.paisa(van.outstandingPaisa), context: context),
           valueColor: semantic.warning,
         ),
       ],
+    );
+  }
+}
+
+class _VanCashReconciliation extends StatelessWidget {
+  final int unallocatedCashPaisa;
+
+  const _VanCashReconciliation({required this.unallocatedCashPaisa});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: const EdgeInsets.only(top: 4, bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.unallocatedCashLabel,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  formatMoney(
+                    Money.paisa(unallocatedCashPaisa),
+                    context: context,
+                  ),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              l10n.vanCashReconciliationCaption,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -483,7 +597,8 @@ class _CustomerPickerSheet extends ConsumerWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(l10n.receivePaymentAction, style: Theme.of(context).textTheme.titleMedium),
+                child: Text(l10n.receivePaymentAction,
+                    style: Theme.of(context).textTheme.titleMedium),
               ),
               Flexible(
                 child: ListView.builder(
@@ -494,7 +609,8 @@ class _CustomerPickerSheet extends ConsumerWidget {
                     return ListTile(
                       leading: const Icon(Icons.person_outline),
                       title: Text(customer.name),
-                      subtitle: customer.phone == null ? null : Text(customer.phone!),
+                      subtitle:
+                          customer.phone == null ? null : Text(customer.phone!),
                       onTap: () => onSelected(customer),
                     );
                   },
@@ -552,7 +668,8 @@ class _DriverPickerSheet extends ConsumerWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(l10n.paySalaryTitle, style: Theme.of(context).textTheme.titleMedium),
+                child: Text(l10n.paySalaryTitle,
+                    style: Theme.of(context).textTheme.titleMedium),
               ),
               Flexible(
                 child: ListView.builder(
@@ -563,7 +680,8 @@ class _DriverPickerSheet extends ConsumerWidget {
                     return ListTile(
                       leading: const Icon(Icons.person_outline),
                       title: Text(driver.name),
-                      subtitle: driver.phone == null ? null : Text(driver.phone!),
+                      subtitle:
+                          driver.phone == null ? null : Text(driver.phone!),
                       onTap: () => onSelected(driver),
                     );
                   },
@@ -610,15 +728,18 @@ class _ExpiryAlertStrip extends StatelessWidget {
           children: activeAlerts.map((alert) {
             Color color;
             String label;
-            if (alert.daysLeft <= 0) {
+            if (alert.daysLeft < 0) {
               color = semantic.danger;
-              label = '${alert.vehicleRegNo} • ${alert.type.toUpperCase()}: ${l10n.expiryExpired}';
+              label =
+                  '${alert.vehicleRegNo} • ${alert.type.toUpperCase()}: ${l10n.expiryExpired}';
             } else if (alert.daysLeft <= 7) {
               color = semantic.danger;
-              label = '${alert.vehicleRegNo} • ${alert.type.toUpperCase()}: ${l10n.expiryDaysLeft(alert.daysLeft)}';
+              label =
+                  '${alert.vehicleRegNo} • ${alert.type.toUpperCase()}: ${l10n.expiryDaysLeft(alert.daysLeft)}';
             } else {
               color = semantic.warning;
-              label = '${alert.vehicleRegNo} • ${alert.type.toUpperCase()}: ${l10n.expiryDaysLeft(alert.daysLeft)}';
+              label =
+                  '${alert.vehicleRegNo} • ${alert.type.toUpperCase()}: ${l10n.expiryDaysLeft(alert.daysLeft)}';
             }
             return Container(
               margin: const EdgeInsets.only(right: 8),
@@ -635,7 +756,8 @@ class _ExpiryAlertStrip extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     label,
-                    style: theme.textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w500),
+                    style: theme.textTheme.labelMedium
+                        ?.copyWith(color: color, fontWeight: FontWeight.w500),
                   ),
                 ],
               ),

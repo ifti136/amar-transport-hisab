@@ -1899,5 +1899,12 @@
   "outflowLabel": "Outflow",
   "netLabel": "Net",
   "driverLedgerEmptyMessage": "Salary, advances and loans will appear here",
-  "errorLoadingReport": "Error loading report"
+  "errorLoadingReport": "Error loading report",
+  "revenueLabel": "Revenue",
+  "expensesLabel": "Expenses",
+  "netProfitLabel": "Net profit",
+  "vanNetCashLabel": "Van net cash",
+  "unallocatedCashLabel": "Cash not attached to a live van",
+  "vanCashReconciliationTitle": "Van cash reconciliation",
+  "vanCashReconciliationCaption": "Global cash = sum of van net cash + this amount (opening cash + driver salary/advances/loans − repayments + cash not attached to a live van)."
 }

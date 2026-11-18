@@ -13,6 +13,18 @@ import 'dart:math' as math;
 DateTime businessDate(DateTime value) =>
     DateTime(value.year, value.month, value.day);
 
+/// Calendar-day difference between an expiry date and today.
+///
+/// Both sides are reduced to their date parts and normalised to UTC before
+/// subtraction, so a 23/25-hour DST day cannot truncate the result. Positive
+/// means days remain, `0` means the document is valid through today, and a
+/// negative value means it has expired.
+int daysUntil(DateTime expiry, DateTime today) {
+  final expiryDay = DateTime.utc(expiry.year, expiry.month, expiry.day);
+  final todayDay = DateTime.utc(today.year, today.month, today.day);
+  return expiryDay.difference(todayDay).inDays;
+}
+
 bool _inRange(DateTime value, DateTime? from, DateTime? toExclusive) {
   final day = businessDate(value);
   if (from != null && day.isBefore(businessDate(from))) return false;
@@ -491,9 +503,8 @@ CustomerAccount customerAccount({
       billableAdvance -
       billablePayments;
   final outstanding = math.max(0, billable);
-  final credit = math.max(0, -billable) +
-      nonBillableAdvances +
-      nonBillablePayments;
+  final credit =
+      math.max(0, -billable) + nonBillableAdvances + nonBillablePayments;
 
   return CustomerAccount(
     customerId: customer.id,
@@ -690,7 +701,8 @@ DriverAccount driverAccount({
   for (final txn in transactions) {
     if (txn.deletedAt != null || txn.driverId != driverId) continue;
     // Opening balances are included in every range until A26 fixes their date.
-    if (txn.type != 'opening_balance' && !_before(txn.transactionDate, before)) {
+    if (txn.type != 'opening_balance' &&
+        !_before(txn.transactionDate, before)) {
       continue;
     }
     switch (txn.type) {
@@ -724,7 +736,8 @@ DriverAccount driverAccount({
   final salaryPending = earned - paid - advanceDeducted;
   final advanceOutstanding = advanceGiven - advanceDeducted;
   final loanOutstanding = loanGiven - loanRepaid;
-  final balance = opening + salaryPending - advanceOutstanding - loanOutstanding;
+  final balance =
+      opening + salaryPending - advanceOutstanding - loanOutstanding;
 
   return DriverAccount(
     driverId: driverId,
@@ -767,8 +780,8 @@ DriverLedgerResult driverLedger({
           _inRange(txn.transactionDate, fromDay, toExclusive))
       .toList()
     ..sort((a, b) {
-      final byDate =
-          businessDate(a.transactionDate).compareTo(businessDate(b.transactionDate));
+      final byDate = businessDate(a.transactionDate)
+          .compareTo(businessDate(b.transactionDate));
       if (byDate != 0) return byDate;
       final byType = a.type.compareTo(b.type);
       if (byType != 0) return byType;
@@ -858,8 +871,7 @@ class _CashParts {
   int driverLoansGiven = 0;
   int vehicleLoanInstallments = 0;
 
-  int get receipts =>
-      customerCollections + tripAdvances + driverLoanRepayments;
+  int get receipts => customerCollections + tripAdvances + driverLoanRepayments;
   int get payments =>
       operatingExpenses +
       driverSalaryPaid +

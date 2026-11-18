@@ -50,7 +50,7 @@ class AccessibilityUtils {
   /// Semantic label for Expiry Badge
   static String expiryBadgeLabel(BuildContext context, String type, int days) {
     final l10n = AppLocalizations.of(context)!;
-    if (days <= 0) {
+    if (days < 0) {
       return '$type: ${l10n.expiryExpired}'; // "মেয়াদোত্তীর্ণ" / "Expired"
     } else if (days <= 7) {
       return '$type: ${l10n.expiryDaysLeft(days)}'; // "X দিন বাকি" / "X days left"

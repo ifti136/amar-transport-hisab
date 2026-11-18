@@ -103,6 +103,22 @@ Driver salary is a company-level period cost and is **not** allocated to vans.
 Van P&L (`van_monthly_profit`) therefore stops at operating profit minus that
 van's loan interest.
 
+### 2.7a Salary Earned for a Month
+```
+salary_for_month(monthly_salary_paisa, month, joined_date) =
+  0                                      -- month before the joining month
+  round(monthly_salary_paisa * days_worked / days_in_month)
+                                         -- joining month, inclusive calendar days
+  monthly_salary_paisa                   -- every later month
+```
+`days_worked = days_in_month - joined_day + 1`, and the integer rounding is
+`(salary * days_worked + days_in_month ~/ 2) ~/ days_in_month`. The same pure
+helper (`lib/domain/accounting/salary_schedule.dart`) is used by the automatic
+catch-up loop and by the manual month accrual. A soft-deleted `salary_earned`
+row still counts as existing, so a deliberate deletion is never recreated.
+Only active drivers are accrued; there is no left-date column, so an inactive
+driver's missing months are not backfilled.
+
 ### 2.8 Cash Received in Period
 ```
 cash_received(from, to_exclusive) =
@@ -113,6 +129,11 @@ cash_received(from, to_exclusive) =
 ```
 Business dates are date-only. The period is `[from, to_exclusive)`; callers
 with an inclusive UI end date add one calendar day.
+
+**A35 decision (option a):** vehicle-loan principal received is deliberately
+**not** cash in. Van purchase is not tracked, so a disbursement would have no
+matching outflow and would make cash look higher for no business reason. Only
+loan installments are cash out (§2.9); principal is never an operating expense.
 
 ### 2.9 Cash Paid in Period
 ```
@@ -133,6 +154,25 @@ closing_cash = opening_cash(from) + cash_change
 ```
 All-time cash is the same formula with no lower bound and
 `opening_cash = opening_cash_paisa`.
+
+**A35 reminder:** the loan principal is not a receipt here, for the reason given
+in §2.8. Cash looks lower than the amount borrowed only because the van purchase
+that consumed the loan is out of scope; this is a documented limitation, not a
+missing ledger row.
+
+**Van cash reconciliation (A34).** The dashboard shows every active van and
+every sold/retired van with activity. Its vehicle figure is **Van net cash**
+(§2.x), which is intentionally narrower than global cash. The dashboard shows a
+localized "cash not attached to a live van" row so that:
+
+```
+sum(van net cash for listed vans) + unallocated_cash = global cash
+```
+
+`unallocated_cash` covers global opening cash, driver salary/advances/loans net
+of repayments, and cash attached to soft-deleted (or otherwise unlisted)
+vehicles. It is a derived residual, not a typed ledger field.
+
 ### 2.11 Driver Account and Balance
 ```
 salary_pending      = salary_earned - salary_paid - advance_deducted
@@ -191,7 +231,7 @@ max(0, SUM over that van's completed, non-deleted trips of
     (agreed_fare_paisa - advance_paisa - SUM(non-deleted payments for that trip)))
 ```
 
-**Net cash (all time)** for a van:
+**Van net cash (all time)** for a van (the UI label; formerly "Net cash"):
 
 ```
 SUM(advance_paisa of that van's non-deleted trips)
@@ -393,7 +433,10 @@ test/domain/accounting/
 | Expense without vehicle | Validation error (vehicle_id required) |
 | Diesel expense without fuel record | Allowed (manual diesel entry) |
 | Fuel record without diesel expense | NOT allowed (fuel_record.expense_id FK required) |
-| Salary earned for driver who joined mid-month | Prorated or full month? → Full month from join date (configurable) |
+| Salary earned for driver who joined mid-month | Prorated by inclusive calendar days worked (`salary_for_month`); later months are full salary |
+| Salary accrual run twice / deleted accrual | No duplicate month is inserted; a soft-deleted `salary_earned` row still blocks re-creation |
+| Driver joined in a future month or future day of this month | Nothing is accrued |
+| Inactive driver with missed months | Not backfilled; there is no left-date column to prorate or stop at |
 | Loan with 0 interest | interest_portion = 0 allowed |
 | Multiple loans per vehicle | Supported, summed in reports |
 | Report for future month | Returns 0/empty (no data) |

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:transport_hisab/core/db/database.dart';
+import 'package:transport_hisab/domain/accounting/ledger.dart';
 import 'package:transport_hisab/features/vehicles/vehicle_provider.dart';
 
 const String _kExpiryAlertsKey = 'expiry_alerts_enabled';
@@ -22,7 +23,8 @@ class ExpiryAlertsEnabledNotifier extends StateNotifier<bool> {
   }
 }
 
-final expiryAlertsEnabledProvider = StateNotifierProvider<ExpiryAlertsEnabledNotifier, bool>((ref) {
+final expiryAlertsEnabledProvider =
+    StateNotifierProvider<ExpiryAlertsEnabledNotifier, bool>((ref) {
   return ExpiryAlertsEnabledNotifier();
 });
 
@@ -47,7 +49,8 @@ class DocumentExpiryItem {
 }
 
 /// Provider calculating active document expiry alerts across all vehicles
-final vehicleExpiryAlertsListProvider = Provider<List<DocumentExpiryItem>>((ref) {
+final vehicleExpiryAlertsListProvider =
+    Provider<List<DocumentExpiryItem>>((ref) {
   final isEnabled = ref.watch(expiryAlertsEnabledProvider);
   if (!isEnabled) return [];
 
@@ -60,7 +63,8 @@ final vehicleExpiryAlertsListProvider = Provider<List<DocumentExpiryItem>>((ref)
 
       for (final v in vehicles) {
         _checkExpiry(v.id, v.regNo, 'Fitness', v.fitnessExpiry, today, alerts);
-        _checkExpiry(v.id, v.regNo, 'Insurance', v.insuranceExpiry, today, alerts);
+        _checkExpiry(
+            v.id, v.regNo, 'Insurance', v.insuranceExpiry, today, alerts);
         _checkExpiry(v.id, v.regNo, 'Tax Token', v.taxExpiry, today, alerts);
       }
 
@@ -80,19 +84,18 @@ void _checkExpiry(
   List<DocumentExpiryItem> list,
 ) {
   if (date == null) return;
-  final expiryDate = DateTime(date.year, date.month, date.day);
-  final days = expiryDate.difference(today).inDays;
+  final days = daysUntil(date, today);
 
   if (days <= 30) {
     list.add(DocumentExpiryItem(
       vehicleId: vehicleId,
       regNo: regNo,
       documentType: docType,
-      expiryDate: '${expiryDate.year}-${expiryDate.month.toString().padLeft(2, '0')}-${expiryDate.day.toString().padLeft(2, '0')}',
+      expiryDate:
+          '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
       daysRemaining: days,
       isExpired: days < 0,
       isUrgent: days >= 0 && days <= 7,
     ));
   }
 }
-

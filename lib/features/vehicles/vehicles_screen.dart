@@ -23,8 +23,7 @@ class VehiclesScreen extends ConsumerWidget {
       for (final summary in dashboard?.vanSummaries ?? const <VanSummaryData>[])
         summary.vehicleId: summary,
     };
-    final hasVehicles =
-        vehiclesAsync.asData?.value.isNotEmpty ?? false;
+    final hasVehicles = vehiclesAsync.asData?.value.isNotEmpty ?? false;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.vehicleLabel)),
@@ -43,10 +42,15 @@ class VehiclesScreen extends ConsumerWidget {
                 regNo: vehicle.regNo,
                 type: vehicle.type,
                 icon: Icons.directions_bus,
-                expiry: ref.watch(vehicleExpiryProvider(vehicle.id)).asData?.value ?? const {},
+                expiry: ref
+                        .watch(vehicleExpiryProvider(vehicle.id))
+                        .asData
+                        ?.value ??
+                    const {},
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => VehicleDetail(vehicle: vehicle)),
+                  MaterialPageRoute(
+                      builder: (_) => VehicleDetail(vehicle: vehicle)),
                 ),
                 metrics: [
                   VehicleSummaryMetric(
@@ -61,7 +65,7 @@ class VehiclesScreen extends ConsumerWidget {
                     ),
                   ),
                   VehicleSummaryMetric(
-                    label: l10n.netCashAllTimeLabel,
+                    label: l10n.vanNetCashLabel,
                     value: formatMoney(
                       Money.paisa(summary?.cashBalancePaisa ?? 0),
                       context: context,
@@ -80,7 +84,8 @@ class VehiclesScreen extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => _errorState(context, ref, l10n, error.toString()),
+        error: (error, stack) =>
+            _errorState(context, ref, l10n, error.toString()),
       ),
       floatingActionButton: hasVehicles
           ? AddIconFab(
@@ -103,18 +108,23 @@ class VehiclesScreen extends ConsumerWidget {
     );
   }
 
-  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n, String error) {
+  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n,
+      String error) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 64, color: Theme.of(context).colorScheme.error),
+            Icon(Icons.error_outline,
+                size: 64, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 16),
-            Text(l10n.errorTitle, style: Theme.of(context).textTheme.headlineSmall),
+            Text(l10n.errorTitle,
+                style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 8),
-            Text(error, style: Theme.of(context).textTheme.bodyMedium, textAlign: TextAlign.center),
+            Text(error,
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => ref.invalidate(activeVehiclesProvider),

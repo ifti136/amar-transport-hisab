@@ -8,8 +8,10 @@ import 'package:transport_hisab/core/audit/audit_log.dart';
 import 'package:transport_hisab/domain/accounting/ledger.dart' as ledger;
 import 'base_dao.dart';
 
-class DriverTransactionDao extends BaseDao<DriverTransactions, DriverTransactionsCompanion> {
-  DriverTransactionDao(super.db, super.audit) : super(tableName: 'driver_transactions');
+class DriverTransactionDao
+    extends BaseDao<DriverTransactions, DriverTransactionsCompanion> {
+  DriverTransactionDao(super.db, super.audit)
+      : super(tableName: 'driver_transactions');
 
   @override
   TableInfo get table => db.driverTransactions;
@@ -20,7 +22,8 @@ class DriverTransactionDao extends BaseDao<DriverTransactions, DriverTransaction
       'driver_id': companion.driverId.valueOrNull,
       'type': companion.type.valueOrNull,
       'amount_paisa': companion.amountPaisa.valueOrNull,
-      'transaction_date': companion.transactionDate.valueOrNull?.toIso8601String(),
+      'transaction_date':
+          companion.transactionDate.valueOrNull?.toIso8601String(),
       'note': companion.note.valueOrNull,
       'created_at': companion.createdAt.valueOrNull?.toIso8601String(),
       'updated_at': companion.updatedAt.valueOrNull?.toIso8601String(),
@@ -47,19 +50,26 @@ class DriverTransactionDao extends BaseDao<DriverTransactions, DriverTransaction
   Stream<List<DriverTransaction>> watchTransactionsForDriver(int driverId) {
     return (db.select(db.driverTransactions)
           ..where((t) => t.driverId.equals(driverId) & t.deletedAt.isNull())
-          ..orderBy([(t) => OrderingTerm.desc(t.transactionDate), (t) => OrderingTerm.desc(t.id)]))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.transactionDate),
+            (t) => OrderingTerm.desc(t.id)
+          ]))
         .watch();
   }
 
   Future<List<DriverTransaction>> getTransactionsForDriver(int driverId) async {
     return (db.select(db.driverTransactions)
           ..where((t) => t.driverId.equals(driverId) & t.deletedAt.isNull())
-          ..orderBy([(t) => OrderingTerm.desc(t.transactionDate), (t) => OrderingTerm.desc(t.id)]))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.transactionDate),
+            (t) => OrderingTerm.desc(t.id)
+          ]))
         .get();
   }
 
   // Get transactions for a driver in a date range
-  Future<List<DriverTransaction>> getTransactionsForDriverInRange(int driverId, DateTime from, DateTime to) async {
+  Future<List<DriverTransaction>> getTransactionsForDriverInRange(
+      int driverId, DateTime from, DateTime to) async {
     return (db.select(db.driverTransactions)
           ..where((t) =>
               t.driverId.equals(driverId) &
@@ -70,18 +80,20 @@ class DriverTransactionDao extends BaseDao<DriverTransactions, DriverTransaction
         .get();
   }
 
-  // Check if salary_earned exists for a driver in a month
+  /// Check if a salary_earned row exists for a driver in a month.
+  ///
+  /// Soft-deleted rows count: a user who deleted an accrual must not have it
+  /// recreated on the next launch. The range is half-open `[month, nextMonth)`.
   Future<bool> hasSalaryEarnedForMonth(int driverId, DateTime month) async {
     final startOfMonth = DateTime(month.year, month.month, 1);
-    final endOfMonth = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
+    final nextMonth = DateTime(month.year, month.month + 1, 1);
 
     final result = await (db.select(db.driverTransactions)
           ..where((t) =>
               t.driverId.equals(driverId) &
-              t.deletedAt.isNull() &
               t.type.equals('salary_earned') &
               t.transactionDate.isBiggerOrEqualValue(startOfMonth) &
-              t.transactionDate.isSmallerOrEqualValue(endOfMonth)))
+              t.transactionDate.isSmallerThanValue(nextMonth)))
         .get();
 
     return result.isNotEmpty;
@@ -283,13 +295,16 @@ class VehicleLoanDao extends BaseDao<VehicleLoans, VehicleLoansCompanion> {
               t.installmentDate.isSmallerOrEqualValue(upTo)))
         .get();
 
-    final totalPrincipalPaid = installments.fold(0, (sum, i) => sum + i.principalPortionPaisa);
+    final totalPrincipalPaid =
+        installments.fold(0, (sum, i) => sum + i.principalPortionPaisa);
     return loan.principalPaisa - totalPrincipalPaid;
   }
 }
 
-class LoanInstallmentDao extends BaseDao<LoanInstallments, LoanInstallmentsCompanion> {
-  LoanInstallmentDao(super.db, super.audit) : super(tableName: 'loan_installments');
+class LoanInstallmentDao
+    extends BaseDao<LoanInstallments, LoanInstallmentsCompanion> {
+  LoanInstallmentDao(super.db, super.audit)
+      : super(tableName: 'loan_installments');
 
   @override
   TableInfo get table => db.loanInstallments;
@@ -298,7 +313,8 @@ class LoanInstallmentDao extends BaseDao<LoanInstallments, LoanInstallmentsCompa
   Map<String, dynamic> companionToMap(LoanInstallmentsCompanion companion) {
     return {
       'loan_id': companion.loanId.valueOrNull,
-      'installment_date': companion.installmentDate.valueOrNull?.toIso8601String(),
+      'installment_date':
+          companion.installmentDate.valueOrNull?.toIso8601String(),
       'total_paid_paisa': companion.totalPaidPaisa.valueOrNull,
       'principal_portion_paisa': companion.principalPortionPaisa.valueOrNull,
       'interest_portion_paisa': companion.interestPortionPaisa.valueOrNull,
@@ -363,7 +379,8 @@ class LoanInstallmentDao extends BaseDao<LoanInstallments, LoanInstallmentsCompa
   }
 
   // Get loan schedule for a vehicle
-  Future<List<LoanScheduleEntry>> getLoanScheduleForVehicle(int vehicleId) async {
+  Future<List<LoanScheduleEntry>> getLoanScheduleForVehicle(
+      int vehicleId) async {
     final loans = await (db.select(db.vehicleLoans)
           ..where((t) => t.vehicleId.equals(vehicleId) & t.deletedAt.isNull()))
         .get();

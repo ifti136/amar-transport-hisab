@@ -26,7 +26,7 @@ class ExpiryAlert {
   });
 
   String get status {
-    if (daysLeft <= 0) return 'expired';
+    if (daysLeft < 0) return 'expired';
     if (daysLeft <= 7) return 'critical';
     if (daysLeft <= 30) return 'warning';
     return 'ok';

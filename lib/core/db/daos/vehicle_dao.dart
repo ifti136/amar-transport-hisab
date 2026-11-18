@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import '../database.dart';
 import '../tables/vehicles.dart';
 import 'package:transport_hisab/core/audit/audit_log.dart';
+import 'package:transport_hisab/domain/accounting/ledger.dart';
 import 'base_dao.dart';
 
 class VehicleDao extends BaseDao<Vehicles, VehiclesCompanion> {
@@ -15,7 +16,8 @@ class VehicleDao extends BaseDao<Vehicles, VehiclesCompanion> {
     return {
       'reg_no': companion.regNo.valueOrNull,
       'type': companion.type.valueOrNull,
-      'insurance_expiry': companion.insuranceExpiry.valueOrNull?.toIso8601String(),
+      'insurance_expiry':
+          companion.insuranceExpiry.valueOrNull?.toIso8601String(),
       'fitness_expiry': companion.fitnessExpiry.valueOrNull?.toIso8601String(),
       'tax_expiry': companion.taxExpiry.valueOrNull?.toIso8601String(),
       'status': companion.status.valueOrNull,
@@ -68,7 +70,10 @@ class VehicleDao extends BaseDao<Vehicles, VehiclesCompanion> {
   Future<int?> getLastOdometer(int vehicleId) async {
     // Check trips for end_odo
     final tripOdo = await (db.select(db.trips)
-          ..where((t) => t.vehicleId.equals(vehicleId) & t.deletedAt.isNull() & t.endOdo.isNotNull())
+          ..where((t) =>
+              t.vehicleId.equals(vehicleId) &
+              t.deletedAt.isNull() &
+              t.endOdo.isNotNull())
           ..orderBy([(t) => OrderingTerm.desc(t.tripDate)])
           ..limit(1))
         .getSingleOrNull();
@@ -90,32 +95,35 @@ class VehicleDao extends BaseDao<Vehicles, VehiclesCompanion> {
     final vehicle = await getById(vehicleId);
     if (vehicle == null) return {};
 
-    final now = DateTime.now();
+    final today = DateTime.now();
     return {
       'insurance': vehicle.insuranceExpiry != null
-          ? (vehicle.insuranceExpiry as DateTime).difference(now).inDays
+          ? daysUntil(vehicle.insuranceExpiry as DateTime, today)
           : null,
       'fitness': vehicle.fitnessExpiry != null
-          ? (vehicle.fitnessExpiry as DateTime).difference(now).inDays
+          ? daysUntil(vehicle.fitnessExpiry as DateTime, today)
           : null,
       'tax': vehicle.taxExpiry != null
-          ? (vehicle.taxExpiry as DateTime).difference(now).inDays
+          ? daysUntil(vehicle.taxExpiry as DateTime, today)
           : null,
     };
   }
 
-  // Get vehicles with expiring documents (≤30 days)
+  // Get vehicles with expiring documents (≤30 days), date-only.
   Future<List<Vehicle>> getVehiclesWithExpiringDocs() async {
-    final now = DateTime.now();
-    final thirtyDaysLater = now.add(const Duration(days: 30));
+    final today = businessDate(DateTime.now());
+    final cutoff = DateTime(today.year, today.month, today.day + 31);
 
     return (db.select(db.vehicles)
           ..where((t) =>
               t.deletedAt.isNull() &
               t.status.equals('active') &
-              ((t.insuranceExpiry.isNotNull() & t.insuranceExpiry.isSmallerOrEqualValue(thirtyDaysLater)) |
-                  (t.fitnessExpiry.isNotNull() & t.fitnessExpiry.isSmallerOrEqualValue(thirtyDaysLater)) |
-                  (t.taxExpiry.isNotNull() & t.taxExpiry.isSmallerOrEqualValue(thirtyDaysLater)))))
+              ((t.insuranceExpiry.isNotNull() &
+                      t.insuranceExpiry.isSmallerThanValue(cutoff)) |
+                  (t.fitnessExpiry.isNotNull() &
+                      t.fitnessExpiry.isSmallerThanValue(cutoff)) |
+                  (t.taxExpiry.isNotNull() &
+                      t.taxExpiry.isSmallerThanValue(cutoff)))))
         .get();
   }
 }

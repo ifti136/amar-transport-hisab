@@ -18,6 +18,8 @@ class DashboardData {
   final int cashBalancePaisa;
   final int cashOpeningBalancePaisa;
   final int cashClosingBalancePaisa;
+  final int vanNetCashTotalPaisa;
+  final int unallocatedCashPaisa;
   final int totalOutstandingPaisa;
   final int totalCreditPaisa;
   final int loanOutstandingPaisa;
@@ -37,6 +39,8 @@ class DashboardData {
     required this.cashBalancePaisa,
     required this.cashOpeningBalancePaisa,
     required this.cashClosingBalancePaisa,
+    required this.vanNetCashTotalPaisa,
+    required this.unallocatedCashPaisa,
     required this.totalOutstandingPaisa,
     required this.totalCreditPaisa,
     required this.loanOutstandingPaisa,
@@ -50,6 +54,7 @@ class VanSummaryData {
   final int vehicleId;
   final String regNo;
   final String type;
+  final String status;
   final int tripCount;
   final int profitPaisa;
   final int cashBalancePaisa;
@@ -59,6 +64,7 @@ class VanSummaryData {
     required this.vehicleId,
     required this.regNo,
     required this.type,
+    required this.status,
     required this.tripCount,
     required this.profitPaisa,
     required this.cashBalancePaisa,
@@ -75,7 +81,8 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
   final nextMonth = DateTime(now.year, now.month + 1, 1);
 
   final vehicles = await (db.select(db.vehicles)
-        ..where((t) => t.deletedAt.isNull() & t.status.equals('active')))
+        ..where((t) => t.deletedAt.isNull())
+        ..orderBy([(t) => OrderingTerm.asc(t.regNo)]))
       .get();
 
   final openingCashSetting = await (db.select(db.appSettings)
@@ -86,21 +93,19 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
       : int.tryParse(openingCashSetting.value) ?? 0;
 
   // One all-time snapshot. The domain functions decide the periods.
-  final trips = (await (db.select(db.trips)
-            ..where((t) => t.deletedAt.isNull()))
-          .get())
-      .map((t) => t.toLedgerRow())
-      .toList();
+  final trips =
+      (await (db.select(db.trips)..where((t) => t.deletedAt.isNull())).get())
+          .map((t) => t.toLedgerRow())
+          .toList();
   final payments = (await (db.select(db.customerPayments)
             ..where((t) => t.deletedAt.isNull()))
           .get())
       .map((p) => p.toLedgerRow())
       .toList();
-  final expenses = (await (db.select(db.expenses)
-            ..where((t) => t.deletedAt.isNull()))
-          .get())
-      .map((e) => e.toLedgerRow())
-      .toList();
+  final expenses =
+      (await (db.select(db.expenses)..where((t) => t.deletedAt.isNull())).get())
+          .map((e) => e.toLedgerRow())
+          .toList();
   final driverTransactions = (await (db.select(db.driverTransactions)
             ..where((t) => t.deletedAt.isNull()))
           .get())
@@ -121,11 +126,10 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
           .get())
       .map((c) => c.toLedgerRow())
       .toList();
-  final drivers = (await (db.select(db.drivers)
-            ..where((t) => t.deletedAt.isNull()))
-          .get())
-      .map((d) => d.toLedgerRow())
-      .toList();
+  final drivers =
+      (await (db.select(db.drivers)..where((t) => t.deletedAt.isNull())).get())
+          .map((d) => d.toLedgerRow())
+          .toList();
 
   final allTimeCash = cashFlowReport(
     openingCashPaisa: openingCashPaisa,
@@ -165,7 +169,17 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
   );
 
   final vanSummaries = <VanSummaryData>[];
+  var vanNetCashTotalPaisa = 0;
   for (final vehicle in vehicles) {
+    final hasActivity = vanHasActivity(
+      vehicleId: vehicle.id,
+      trips: trips,
+      expenses: expenses,
+      loans: loans,
+      installments: installments,
+    );
+    if (vehicle.status != 'active' && !hasActivity) continue;
+
     final vehicleProfit = vanProfitFigures(
       vehicleId: vehicle.id,
       trips: trips,
@@ -184,10 +198,12 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
       installments: installments,
     );
 
+    vanNetCashTotalPaisa += metrics.netCashPaisa;
     vanSummaries.add(VanSummaryData(
       vehicleId: vehicle.id,
       regNo: vehicle.regNo,
       type: vehicle.type,
+      status: vehicle.status,
       tripCount: vehicleProfit.tripCount,
       profitPaisa: vehicleProfit.netProfitPaisa,
       cashBalancePaisa: metrics.netCashPaisa,
@@ -195,12 +211,19 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
     ));
   }
 
-  // Expiry alerts
+  // Every non-deleted vehicle is either in vanSummaries or wholly excluded
+  // (soft-deleted, or sold/retired with no activity). The remainder is cash the
+  // van cards cannot explain: opening cash, driver flows and excluded vehicles.
+  final unallocatedCashPaisa =
+      allTimeCash.closingCashPaisa - vanNetCashTotalPaisa;
+
+  // Expiry alerts are for vans in service.
   final expiryAlerts = <ExpiryAlert>[];
   final alertNow = DateTime.now();
   for (final vehicle in vehicles) {
+    if (vehicle.status != 'active') continue;
     if (vehicle.insuranceExpiry != null) {
-      final days = vehicle.insuranceExpiry!.difference(alertNow).inDays;
+      final days = daysUntil(vehicle.insuranceExpiry!, alertNow);
       if (days <= 30) {
         expiryAlerts.add(ExpiryAlert(
           vehicleId: vehicle.id,
@@ -212,7 +235,7 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
       }
     }
     if (vehicle.fitnessExpiry != null) {
-      final days = vehicle.fitnessExpiry!.difference(alertNow).inDays;
+      final days = daysUntil(vehicle.fitnessExpiry!, alertNow);
       if (days <= 30) {
         expiryAlerts.add(ExpiryAlert(
           vehicleId: vehicle.id,
@@ -224,7 +247,7 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
       }
     }
     if (vehicle.taxExpiry != null) {
-      final days = vehicle.taxExpiry!.difference(alertNow).inDays;
+      final days = daysUntil(vehicle.taxExpiry!, alertNow);
       if (days <= 30) {
         expiryAlerts.add(ExpiryAlert(
           vehicleId: vehicle.id,
@@ -249,6 +272,8 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
     cashBalancePaisa: allTimeCash.closingCashPaisa,
     cashOpeningBalancePaisa: monthCash.openingCashPaisa,
     cashClosingBalancePaisa: monthCash.closingCashPaisa,
+    vanNetCashTotalPaisa: vanNetCashTotalPaisa,
+    unallocatedCashPaisa: unallocatedCashPaisa,
     totalOutstandingPaisa: customerTotalsResult.outstandingPaisa,
     totalCreditPaisa: customerTotalsResult.creditPaisa,
     loanOutstandingPaisa: totalLoanOutstanding(
