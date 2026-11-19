@@ -59,32 +59,47 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
 
     if (widget.fuel != null) {
       _mode = ExpenseEntryMode.fuel;
+      _category = 'diesel';
       _vehicleId = widget.fuel!.vehicleId;
       _expenseDate = widget.fuel!.fuelDate;
       _litresController.text = widget.fuel!.litres.toStringAsFixed(1);
-      _rateController.text = (widget.fuel!.ratePerLitrePaisa / 100).toStringAsFixed(2);
-      _amountController.text = ((widget.fuel!.ratePerLitrePaisa * widget.fuel!.litres) / 100).toStringAsFixed(2);
-    } else if (widget.expense != null) {
-      if (widget.expense!.category == 'diesel') {
-        _mode = ExpenseEntryMode.fuel;
-      } else if (widget.expense!.tripId != null) {
-        _mode = ExpenseEntryMode.trip;
-      } else {
-        _mode = ExpenseEntryMode.general;
+    }
+
+    if (widget.expense != null) {
+      if (widget.fuel == null) {
+        if (widget.expense!.category == 'diesel') {
+          _mode = ExpenseEntryMode.fuel;
+        } else if (widget.expense!.tripId != null) {
+          _mode = ExpenseEntryMode.trip;
+        } else {
+          _mode = ExpenseEntryMode.general;
+        }
       }
       _category = widget.expense!.category;
       _vehicleId = widget.expense!.vehicleId;
       _tripId = widget.expense!.tripId;
       _expenseDate = widget.expense!.expenseDate;
-      _amountController.text = (widget.expense!.amountPaisa / 100).toStringAsFixed(2);
       _noteController.text = widget.expense!.note ?? '';
       _photoPath = widget.expense!.photoPath;
-    } else {
+    } else if (widget.fuel == null) {
       if (widget.preselectedTripId != null) {
         _mode = ExpenseEntryMode.trip;
         _tripId = widget.preselectedTripId;
       }
       _category = _mode == ExpenseEntryMode.trip ? 'toll' : 'maintenance';
+    }
+
+    if (_mode == ExpenseEntryMode.fuel) {
+      // The linked expense amount is the source of truth; the rate is derived.
+      final totalPaisa = widget.expense?.amountPaisa ??
+          (widget.fuel != null
+              ? (widget.fuel!.ratePerLitrePaisa * widget.fuel!.litres).round()
+              : 0);
+      _amountController.text = (totalPaisa / 100).toStringAsFixed(2);
+      _syncRateFromAmount();
+    } else if (widget.expense != null) {
+      _amountController.text =
+          (widget.expense!.amountPaisa / 100).toStringAsFixed(2);
     }
   }
 
@@ -97,11 +112,15 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
     super.dispose();
   }
 
-  void _updateFuelTotal() {
-    final litres = double.tryParse(toEnDigits(_litresController.text.trim())) ?? 0;
-    final rate = double.tryParse(toEnDigits(_rateController.text.trim())) ?? 0;
-    if (litres > 0 && rate > 0) {
-      _amountController.text = (litres * rate).toStringAsFixed(2);
+  /// Total is authoritative: rate is always total / litres, never the other
+  /// way around.
+  void _syncRateFromAmount() {
+    final litres =
+        double.tryParse(toEnDigits(_litresController.text.trim())) ?? 0;
+    final total = parseMoneyInput(_amountController.text);
+    if (litres > 0 && total is Success) {
+      final ratePaisa = (total.value.paisa / litres).round();
+      _rateController.text = (ratePaisa / 100).toStringAsFixed(2);
     }
   }
 
@@ -112,11 +131,14 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
     final tripCategories = ref.watch(tripCategoriesProvider);
     final vehicleCategories = ref.watch(vehicleCategoriesProvider);
 
-    final activeCategories = _mode == ExpenseEntryMode.trip ? tripCategories : vehicleCategories;
+    final activeCategories =
+        _mode == ExpenseEntryMode.trip ? tripCategories : vehicleCategories;
 
     // Ensure _category is in current active categories when not fuel
-    if (_mode != ExpenseEntryMode.fuel && !activeCategories.contains(_category)) {
-      _category = activeCategories.isNotEmpty ? activeCategories.first : 'other';
+    if (_mode != ExpenseEntryMode.fuel &&
+        !activeCategories.contains(_category)) {
+      _category =
+          activeCategories.isNotEmpty ? activeCategories.first : 'other';
     }
 
     final vehiclesAsync = ref.watch(activeVehiclesProvider);
@@ -162,20 +184,25 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                   ),
                 ],
                 selected: {_mode},
-                onSelectionChanged: (set) {
-                  setState(() {
-                    _mode = set.first;
-                    if (_mode == ExpenseEntryMode.trip) {
-                      _category = tripCategories.first;
-                    } else if (_mode == ExpenseEntryMode.general) {
-                      _tripId = null;
-                      _category = vehicleCategories.first;
-                    } else {
-                      _tripId = null;
-                      _category = 'diesel';
-                    }
-                  });
-                },
+                // A linked diesel fuel row cannot be converted to another
+                // mode without splitting one event into two records.
+                onSelectionChanged: (widget.fuel != null ||
+                        widget.expense?.category == 'diesel')
+                    ? null
+                    : (set) {
+                        setState(() {
+                          _mode = set.first;
+                          if (_mode == ExpenseEntryMode.trip) {
+                            _category = tripCategories.first;
+                          } else if (_mode == ExpenseEntryMode.general) {
+                            _tripId = null;
+                            _category = vehicleCategories.first;
+                          } else {
+                            _tripId = null;
+                            _category = 'diesel';
+                          }
+                        });
+                      },
               ),
               const SizedBox(height: 16),
 
@@ -183,9 +210,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
               if (_mode == ExpenseEntryMode.trip) ...[
                 tripsAsync.when(
                   data: (trips) {
-                    final selectableTrips = trips
-                        .where((t) => t.status != 'cancelled')
-                        .toList();
+                    final selectableTrips =
+                        trips.where((t) => t.status != 'cancelled').toList();
                     if (selectableTrips.isEmpty) {
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -194,12 +220,16 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                           children: [
                             Text(
                               l10n.noTripsForExpenseMessage,
-                              style: TextStyle(color: Theme.of(context).colorScheme.error),
+                              style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               l10n.selectTripError,
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
                                     color: Theme.of(context).colorScheme.error,
                                   ),
                             ),
@@ -211,8 +241,9 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                     // Keep the vehicle in sync with the selected trip. This is
                     // important when the form is opened from Trip Detail with
                     // a preselected trip but no explicit vehicle.
-                    final selectedTrip =
-                        selectableTrips.where((t) => t.id == _tripId).firstOrNull;
+                    final selectedTrip = selectableTrips
+                        .where((t) => t.id == _tripId)
+                        .firstOrNull;
                     if (selectedTrip != null &&
                         _vehicleId != selectedTrip.vehicleId) {
                       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -224,33 +255,42 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
 
                     return DropdownButtonFormField<int>(
                       value: _tripId,
+                      isExpanded: true,
                       decoration: InputDecoration(
                         labelText: l10n.tripLabel,
                         prefixIcon: const Icon(Icons.local_shipping),
                       ),
                       items: selectableTrips.map((t) {
-                        final custName = t.customCustomerName != null && t.customCustomerName!.isNotEmpty
+                        final custName = t.customCustomerName != null &&
+                                t.customCustomerName!.isNotEmpty
                             ? ' • ${t.customCustomerName}'
-                            : (t.customerId != null ? ' • #${t.customerId}' : '');
+                            : (t.customerId != null
+                                ? ' • #${t.customerId}'
+                                : '');
                         return DropdownMenuItem(
                           value: t.id,
-                          child: Text('Trip #${t.id}$custName (${formatDate(t.tripDate, short: true, context: context)})'), // i18n-ignore
+                          child: Text(
+                              'Trip #${t.id}$custName (${formatDate(t.tripDate, short: true, context: context)})'), // i18n-ignore
                         );
                       }).toList(),
                       onChanged: (id) {
                         setState(() {
                           _tripId = id;
-                          final selectedTrip = selectableTrips.firstWhereOrNull((t) => t.id == id);
+                          final selectedTrip = selectableTrips
+                              .firstWhereOrNull((t) => t.id == id);
                           if (selectedTrip != null) {
                             _vehicleId = selectedTrip.vehicleId;
                           }
                         });
                       },
-                      validator: (id) => id == null ? l10n.selectTripError : null,
+                      validator: (id) =>
+                          id == null ? l10n.selectTripError : null,
                     );
                   },
-                  loading: () => const Center(child: CircularProgressIndicator()),
-                  error: (_, __) => Text(l10n.errorLoadingItems(l10n.tripLabel)),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (_, __) =>
+                      Text(l10n.errorLoadingItems(l10n.tripLabel)),
                 ),
                 const SizedBox(height: 16),
               ],
@@ -262,7 +302,9 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                 asyncValue: vehiclesAsync,
                 getLabel: (v) => '${v.regNo} (${v.type})',
                 getId: (v) => v.id,
-                onChanged: _mode == ExpenseEntryMode.trip ? null : (id) => setState(() => _vehicleId = id),
+                onChanged: _mode == ExpenseEntryMode.trip
+                    ? null
+                    : (id) => setState(() => _vehicleId = id),
                 validator: (id) => id == null ? l10n.errorRequired : null,
               ),
               const SizedBox(height: 16),
@@ -271,14 +313,17 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
               if (_mode != ExpenseEntryMode.fuel) ...[
                 DropdownButtonFormField<String>(
                   value: _category,
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: l10n.categoryLabel,
                     prefixIcon: const Icon(Icons.category_outlined),
                   ),
-                  items: activeCategories.map((c) => DropdownMenuItem(
-                    value: c,
-                    child: Text(getCategoryDisplayName(c, context)),
-                  )).toList(),
+                  items: activeCategories
+                      .map((c) => DropdownMenuItem(
+                            value: c,
+                            child: Text(getCategoryDisplayName(c, context)),
+                          ))
+                      .toList(),
                   onChanged: (value) {
                     if (value != null) setState(() => _category = value);
                   },
@@ -298,12 +343,16 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                           hintText: l10n.litresHint,
                           suffixText: 'L', // i18n-ignore
                         ),
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        onChanged: (_) => _updateFuelTotal(),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        onChanged: (_) => _syncRateFromAmount(),
                         validator: (value) {
-                          if (value == null || value.trim().isEmpty) return l10n.errorRequired;
-                          final parsed = double.tryParse(toEnDigits(value.trim()));
-                          if (parsed == null || parsed <= 0) return l10n.errorInvalidNumber;
+                          if (value == null || value.trim().isEmpty)
+                            return l10n.errorRequired;
+                          final parsed =
+                              double.tryParse(toEnDigits(value.trim()));
+                          if (parsed == null || parsed <= 0)
+                            return l10n.errorInvalidNumber;
                           return null;
                         },
                       ),
@@ -317,13 +366,16 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                           hintText: l10n.rateHint,
                           prefixText: '৳ ',
                         ),
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        onChanged: (_) => _updateFuelTotal(),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        readOnly: true,
                         validator: (value) {
-                          if (value == null || value.trim().isEmpty) return l10n.errorRequired;
+                          if (value == null || value.trim().isEmpty)
+                            return l10n.errorRequired;
                           final res = parseMoneyInput(value);
                           if (res is Failure) return res.error;
-                          if (res is Success && res.value.paisa <= 0) return l10n.errorPositiveAmount;
+                          if (res is Success && res.value.paisa <= 0)
+                            return l10n.errorPositiveAmount;
                           return null;
                         },
                       ),
@@ -337,16 +389,26 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
               TextFormField(
                 controller: _amountController,
                 decoration: InputDecoration(
-                  labelText: _mode == ExpenseEntryMode.fuel ? l10n.totalLabel : l10n.amountLabel,
-                  hintText: _mode == ExpenseEntryMode.fuel ? l10n.totalHint : l10n.amountHint,
+                  labelText: _mode == ExpenseEntryMode.fuel
+                      ? l10n.totalLabel
+                      : l10n.amountLabel,
+                  hintText: _mode == ExpenseEntryMode.fuel
+                      ? l10n.totalHint
+                      : l10n.amountHint,
                   prefixText: '৳ ',
                 ),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                onChanged: _mode == ExpenseEntryMode.fuel
+                    ? (_) => _syncRateFromAmount()
+                    : null,
                 validator: (value) {
-                  if (value == null || value.trim().isEmpty) return l10n.errorRequired;
+                  if (value == null || value.trim().isEmpty)
+                    return l10n.errorRequired;
                   final res = parseMoneyInput(value);
                   if (res is Failure) return res.error;
-                  if (res is Success && res.value.paisa <= 0) return l10n.errorPositiveAmount;
+                  if (res is Success && res.value.paisa <= 0)
+                    return l10n.errorPositiveAmount;
                   return null;
                 },
               ),
@@ -402,7 +464,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                 children: [
                   if (_mode == ExpenseEntryMode.trip && !isEditing) ...[
                     FilledButton.tonalIcon(
-                      onPressed: _isSaving ? null : () => _save(addAnother: true),
+                      onPressed:
+                          _isSaving ? null : () => _save(addAnother: true),
                       icon: const Icon(Icons.add_circle_outline),
                       label: Text(l10n.saveAndAddAnother),
                     ),
@@ -412,16 +475,22 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                     children: [
                       Expanded(
                         child: OutlinedButton(
-                          onPressed: _isSaving ? null : () => Navigator.pop(context),
+                          onPressed:
+                              _isSaving ? null : () => Navigator.pop(context),
                           child: Text(l10n.cancel),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: FilledButton(
-                          onPressed: _isSaving ? null : () => _save(addAnother: false),
+                          onPressed:
+                              _isSaving ? null : () => _save(addAnother: false),
                           child: _isSaving
-                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white))
                               : Text(isEditing ? l10n.save : l10n.add),
                         ),
                       ),
@@ -448,8 +517,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
       }
       final trips = ref.read(tripsProvider(const TripFilter())).asData?.value ??
           const <Trip>[];
-      final selectedTrip =
-          trips.where((t) => t.id == _tripId).firstOrNull;
+      final selectedTrip = trips.where((t) => t.id == _tripId).firstOrNull;
       if (selectedTrip == null || selectedTrip.status == 'cancelled') {
         AppToast.showWarning(context, l10n.selectTripError);
         return;
@@ -473,54 +541,51 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
 
       if (_mode == ExpenseEntryMode.fuel) {
         final litres = double.parse(toEnDigits(_litresController.text.trim()));
-        final rateRes = parseMoneyInput(_rateController.text);
-        final ratePaisa = rateRes is Success ? rateRes.value.paisa : (litres > 0 ? (amountPaisa / litres).round() : 0);
+        final ratePaisa = litres > 0 ? (amountPaisa / litres).round() : 0;
 
-        if (widget.fuel != null) {
-          // Update linked diesel expense
-          final expenseCompanion = ExpensesCompanion(
-            vehicleId: Value(vehicleId),
-            category: const Value('diesel'),
-            amountPaisa: Value(amountPaisa),
-            expenseDate: Value(_expenseDate),
-            note: Value(_noteController.text.trim().isEmpty ? 'Fuel purchase' : _noteController.text.trim()),
-            updatedAt: Value(DateTime.now()),
-          );
-          await expenseDao.updateWithAudit(expenseCompanion, id: widget.fuel!.expenseId, userNote: 'Fuel expense updated');
-
-          // Update fuel record
-          final fuelCompanion = FuelRecordsCompanion(
-            vehicleId: Value(vehicleId),
-            litres: Value(litres),
-            ratePerLitrePaisa: Value(ratePaisa),
-            odometer: const Value(0),
-            fuelDate: Value(_expenseDate),
-            updatedAt: Value(DateTime.now()),
-          );
-          await fuelDao.updateWithAudit(fuelCompanion, id: widget.fuel!.id, userNote: 'Fuel record updated');
+        // Any edit of a linked diesel row must update the existing expense.
+        // `widget.expense` covers a diesel expense opened without its fuel;
+        // `widget.fuel` covers a fuel row opened from the fuel screens.
+        final existingExpenseId = widget.fuel?.expenseId ?? widget.expense?.id;
+        final note = _noteController.text.trim();
+        final expenseCompanion = ExpensesCompanion(
+          vehicleId: Value(vehicleId),
+          category: const Value('diesel'),
+          amountPaisa: Value(amountPaisa),
+          expenseDate: Value(_expenseDate),
+          note: (widget.expense != null || existingExpenseId == null)
+              ? Value(note.isEmpty ? 'Fuel purchase' : note)
+              : (note.isEmpty ? const Value.absent() : Value(note)),
+          updatedAt: Value(DateTime.now()),
+        );
+        final fuelCompanion = FuelRecordsCompanion(
+          vehicleId: Value(vehicleId),
+          litres: Value(litres),
+          ratePerLitrePaisa: Value(ratePaisa),
+          odometer: Value(widget.fuel?.odometer ?? 0),
+          fuelDate: Value(_expenseDate),
+          updatedAt: Value(DateTime.now()),
+        );
+        if (existingExpenseId != null) {
+          await expenseDao.updateWithAudit(expenseCompanion,
+              id: existingExpenseId, userNote: 'Fuel expense updated');
+          if (widget.fuel != null) {
+            await fuelDao.updateWithAudit(fuelCompanion,
+                id: widget.fuel!.id, userNote: 'Fuel record updated');
+          } else {
+            await fuelDao.insertWithAudit(
+              fuelCompanion.copyWith(expenseId: Value(existingExpenseId)),
+              userNote: 'Fuel record added',
+            );
+          }
         } else {
-          // Insert linked diesel expense first
-          final expenseCompanion = ExpensesCompanion(
-            vehicleId: Value(vehicleId),
-            category: const Value('diesel'),
-            amountPaisa: Value(amountPaisa),
-            expenseDate: Value(_expenseDate),
-            note: Value(_noteController.text.trim().isEmpty ? 'Fuel purchase' : _noteController.text.trim()),
-            updatedAt: Value(DateTime.now()),
+          // Brand-new fuel purchase: create exactly one expense and one fuel.
+          final expenseId = await expenseDao.insertWithAudit(expenseCompanion,
+              userNote: 'Fuel expense added');
+          await fuelDao.insertWithAudit(
+            fuelCompanion.copyWith(expenseId: Value(expenseId)),
+            userNote: 'Fuel record added',
           );
-          final expenseId = await expenseDao.insertWithAudit(expenseCompanion, userNote: 'Fuel expense added');
-
-          // Insert fuel record linked to expense
-          final fuelCompanion = FuelRecordsCompanion(
-            vehicleId: Value(vehicleId),
-            expenseId: Value(expenseId),
-            litres: Value(litres),
-            ratePerLitrePaisa: Value(ratePaisa),
-            odometer: const Value(0),
-            fuelDate: Value(_expenseDate),
-            updatedAt: Value(DateTime.now()),
-          );
-          await fuelDao.insertWithAudit(fuelCompanion, userNote: 'Fuel record added');
         }
       } else {
         // General or Trip Expense
@@ -530,20 +595,24 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
           category: Value(_category),
           amountPaisa: Value(amountPaisa),
           expenseDate: Value(_expenseDate),
-          note: Value(_noteController.text.trim().isEmpty ? null : _noteController.text.trim()),
+          note: Value(_noteController.text.trim().isEmpty
+              ? null
+              : _noteController.text.trim()),
           photoPath: Value(_photoPath),
           updatedAt: Value(DateTime.now()),
         );
 
         if (widget.expense != null) {
-          await expenseDao.updateWithAudit(companion, id: widget.expense!.id, userNote: 'Expense updated');
+          await expenseDao.updateWithAudit(companion,
+              id: widget.expense!.id, userNote: 'Expense updated');
         } else {
-          await expenseDao.insertWithAudit(companion, userNote: 'Expense added');
+          await expenseDao.insertWithAudit(companion,
+              userNote: 'Expense added');
         }
       }
 
       ref.invalidate(expensesProvider(const ExpenseFilter()));
-      ref.invalidate(fuelRecordsProvider(const FuelFilter()));
+      ref.invalidate(fuelRecordsWithAmountsProvider(const FuelFilter()));
       ref.invalidate(dashboardProvider);
       if (_tripId != null) {
         ref.invalidate(tripWithOutstandingProvider(_tripId!));
@@ -552,7 +621,9 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
       if (mounted) {
         AppToast.showSuccess(
           context,
-          _mode == ExpenseEntryMode.fuel ? l10n.fuelAddedSuccess : l10n.expenseAddedSuccess,
+          _mode == ExpenseEntryMode.fuel
+              ? l10n.fuelAddedSuccess
+              : l10n.expenseAddedSuccess,
         );
 
         if (addAnother) {
@@ -608,18 +679,22 @@ class _PickerField<T> extends StatelessWidget {
             children: [
               Text(label, style: Theme.of(context).textTheme.labelMedium),
               const SizedBox(height: 8),
-              Text(l10n.noItemsAvailable(label), style: Theme.of(context).textTheme.bodyMedium),
+              Text(l10n.noItemsAvailable(label),
+                  style: Theme.of(context).textTheme.bodyMedium),
             ],
           );
         }
 
         return DropdownButtonFormField<int>(
           value: value,
+          isExpanded: true,
           decoration: InputDecoration(labelText: label),
-          items: items.map((item) => DropdownMenuItem(
-            value: getId(item),
-            child: Text(getLabel(item)),
-          )).toList(),
+          items: items
+              .map((item) => DropdownMenuItem(
+                    value: getId(item),
+                    child: Text(getLabel(item)),
+                  ))
+              .toList(),
           onChanged: onChanged,
           validator: validator,
         );
@@ -648,7 +723,8 @@ class _PhotoPicker extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(l10n.receiptPhotoLabel, style: Theme.of(context).textTheme.labelMedium),
+        Text(l10n.receiptPhotoLabel,
+            style: Theme.of(context).textTheme.labelMedium),
         const SizedBox(height: 8),
         if (currentPhotoPath != null) ...[
           Stack(

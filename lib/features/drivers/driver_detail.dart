@@ -53,29 +53,41 @@ class DriverDetail extends ConsumerWidget {
                       CircleAvatar(
                         radius: 30,
                         backgroundColor: theme.colorScheme.primaryContainer,
-                        child: Icon(Icons.person, size: 30, color: theme.colorScheme.primary),
+                        child: Icon(Icons.person,
+                            size: 30, color: theme.colorScheme.primary),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(driver.name, style: theme.textTheme.headlineSmall),
-                            if (driver.phone != null && driver.phone!.isNotEmpty)
-                              Text(driver.phone!, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                            Text(driver.name,
+                                style: theme.textTheme.headlineSmall),
+                            if (driver.phone != null &&
+                                driver.phone!.isNotEmpty)
+                              Text(driver.phone!,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                      color:
+                                          theme.colorScheme.onSurfaceVariant)),
                           ],
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
                           color: driver.status == 'active'
-                              ? theme.extension<AppSemanticColors>()!.success.withValues(alpha: 0.1)
+                              ? theme
+                                  .extension<AppSemanticColors>()!
+                                  .success
+                                  .withValues(alpha: 0.1)
                               : theme.colorScheme.outlineVariant,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          driver.status == 'active' ? l10n.driverStatusActive : l10n.driverStatusInactive,
+                          driver.status == 'active'
+                              ? l10n.driverStatusActive
+                              : l10n.driverStatusInactive,
                           style: theme.textTheme.labelLarge?.copyWith(
                             color: driver.status == 'active'
                                 ? theme.extension<AppSemanticColors>()!.success
@@ -86,10 +98,21 @@ class DriverDetail extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  _DetailRow(label: l10n.monthlySalaryLabel, value: formatMoney(Money.paisa(driver.monthlySalaryPaisa), context: context)),
-                  _DetailRow(label: l10n.joinedDateLabel, value: formatDate(driver.joinedDate, context: context)),
-                  _DetailRow(label: l10n.driverStatusLabel, value: driver.status == 'active' ? l10n.driverStatusActive : l10n.driverStatusInactive),
-                  _DetailRow(label: l10n.createdAtLabel, value: formatDate(driver.createdAt, context: context)),
+                  _DetailRow(
+                      label: l10n.monthlySalaryLabel,
+                      value: formatMoney(Money.paisa(driver.monthlySalaryPaisa),
+                          context: context)),
+                  _DetailRow(
+                      label: l10n.joinedDateLabel,
+                      value: formatDate(driver.joinedDate, context: context)),
+                  _DetailRow(
+                      label: l10n.driverStatusLabel,
+                      value: driver.status == 'active'
+                          ? l10n.driverStatusActive
+                          : l10n.driverStatusInactive),
+                  _DetailRow(
+                      label: l10n.createdAtLabel,
+                      value: formatDate(driver.createdAt, context: context)),
                 ],
               ),
             ),
@@ -107,7 +130,8 @@ class DriverDetail extends ConsumerWidget {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => DriverLedgerScreen(driver: driver)),
+                      MaterialPageRoute(
+                          builder: (_) => DriverLedgerScreen(driver: driver)),
                     );
                   },
                 ),
@@ -169,7 +193,15 @@ class DriverDetail extends ConsumerWidget {
             onPressed: () async {
               try {
                 final dao = ref.read(driverDaoProvider);
-                await dao.softDeleteWithAudit(driver.id, userNote: 'Driver deleted');
+                final deleted = await dao.softDeleteWithAudit(driver.id,
+                    userNote: 'Driver deleted');
+                if (!deleted) {
+                  if (context.mounted) {
+                    Navigator.pop(context); // Close dialog
+                    AppToast.showWarning(context, l10n.driverHasHistory);
+                  }
+                  return;
+                }
                 if (context.mounted) {
                   Navigator.pop(context); // Close dialog
                   Navigator.pop(context); // Close detail screen
@@ -180,11 +212,13 @@ class DriverDetail extends ConsumerWidget {
                 }
               } catch (e) {
                 if (context.mounted) {
-                  AppToast.showError(context, l10n.operationFailed(e.toString()));
+                  AppToast.showError(
+                      context, l10n.operationFailed(e.toString()));
                 }
               }
             },
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error),
             child: Text(l10n.delete),
           ),
         ],
@@ -209,7 +243,9 @@ class _DetailRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 100,
-            child: Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            child: Text(label,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ),
           Expanded(child: Text(value, style: theme.textTheme.bodyMedium)),
         ],

@@ -46,7 +46,9 @@ class ExpenseDao extends BaseDao<Expenses, ExpensesCompanion> {
 
   @override
   Future<Expense?> getById(int id) async {
-    return (db.select(db.expenses)..where((t) => t.id.equals(id) & t.deletedAt.isNull())).getSingleOrNull();
+    return (db.select(db.expenses)
+          ..where((t) => t.id.equals(id) & t.deletedAt.isNull()))
+        .getSingleOrNull();
   }
 
   // Get expenses with filters
@@ -75,7 +77,11 @@ class ExpenseDao extends BaseDao<Expenses, ExpensesCompanion> {
       query = query..where((t) => t.category.equals(category));
     }
 
-    query = query..orderBy([(t) => OrderingTerm.desc(t.expenseDate), (t) => OrderingTerm.desc(t.id)]);
+    query = query
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.expenseDate),
+        (t) => OrderingTerm.desc(t.id)
+      ]);
     return query.watch();
   }
 
@@ -104,7 +110,11 @@ class ExpenseDao extends BaseDao<Expenses, ExpensesCompanion> {
       query = query..where((t) => t.category.equals(category));
     }
 
-    query = query..orderBy([(t) => OrderingTerm.desc(t.expenseDate), (t) => OrderingTerm.desc(t.id)]);
+    query = query
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.expenseDate),
+        (t) => OrderingTerm.desc(t.id)
+      ]);
     return query.get();
   }
 
@@ -117,7 +127,8 @@ class ExpenseDao extends BaseDao<Expenses, ExpensesCompanion> {
   }
 
   // Get total expenses for a vehicle in a period
-  Future<int> getTotalExpensesForVehicle(int vehicleId, DateTime from, DateTime to) async {
+  Future<int> getTotalExpensesForVehicle(
+      int vehicleId, DateTime from, DateTime to) async {
     final expenses = await (db.select(db.expenses)
           ..where((t) =>
               t.vehicleId.equals(vehicleId) &
@@ -129,7 +140,8 @@ class ExpenseDao extends BaseDao<Expenses, ExpensesCompanion> {
   }
 
   // Get expenses by category for a vehicle in a period
-  Future<Map<String, int>> getExpensesByCategory(int vehicleId, DateTime from, DateTime to) async {
+  Future<Map<String, int>> getExpensesByCategory(
+      int vehicleId, DateTime from, DateTime to) async {
     final expenses = await (db.select(db.expenses)
           ..where((t) =>
               t.vehicleId.equals(vehicleId) &
@@ -201,7 +213,11 @@ class FuelDao extends BaseDao<FuelRecords, FuelRecordsCompanion> {
       query = query..where((t) => t.vehicleId.equals(vehicleId));
     }
 
-    query = query..orderBy([(t) => OrderingTerm.desc(t.fuelDate), (t) => OrderingTerm.desc(t.id)]);
+    query = query
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.fuelDate),
+        (t) => OrderingTerm.desc(t.id)
+      ]);
     return query.watch();
   }
 
@@ -222,7 +238,11 @@ class FuelDao extends BaseDao<FuelRecords, FuelRecordsCompanion> {
       query = query..where((t) => t.vehicleId.equals(vehicleId));
     }
 
-    query = query..orderBy([(t) => OrderingTerm.desc(t.fuelDate), (t) => OrderingTerm.desc(t.id)]);
+    query = query
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.fuelDate),
+        (t) => OrderingTerm.desc(t.id)
+      ]);
     return query.get();
   }
 
@@ -243,16 +263,85 @@ class FuelDao extends BaseDao<FuelRecords, FuelRecordsCompanion> {
         .getSingleOrNull();
   }
 
+  /// Fuel records joined to their linked diesel expense in one query.
+  ///
+  /// The expense amount is authoritative (A28/D2). The stored rate is only a
+  /// fallback for genuinely orphaned fuel rows.
+  Future<List<FuelRecordWithAmount>> getFuelRecordsWithAmounts({
+    DateTime? from,
+    DateTime? to,
+    int? vehicleId,
+  }) async {
+    final query = _fuelAmountsQuery(from: from, to: to, vehicleId: vehicleId);
+    final rows = await query.get();
+    return rows.map(_fuelRow).toList();
+  }
+
+  Stream<List<FuelRecordWithAmount>> watchFuelRecordsWithAmounts({
+    DateTime? from,
+    DateTime? to,
+    int? vehicleId,
+  }) {
+    final query = _fuelAmountsQuery(from: from, to: to, vehicleId: vehicleId);
+    return query.watch().map((rows) => rows.map(_fuelRow).toList());
+  }
+
+  /// One shared map of `fuel record id -> linked expense amount`.
+  Stream<Map<int, int>> watchFuelAmounts() {
+    return watchFuelRecordsWithAmounts().map(
+      (records) => {
+        for (final record in records) record.record.id: record.amountPaisa,
+      },
+    );
+  }
+
+  JoinedSelectStatement<HasResultSet, dynamic> _fuelAmountsQuery({
+    DateTime? from,
+    DateTime? to,
+    int? vehicleId,
+  }) {
+    final query = db.select(db.fuelRecords).join([
+      leftOuterJoin(
+        db.expenses,
+        db.expenses.id.equalsExp(db.fuelRecords.expenseId) &
+            db.expenses.deletedAt.isNull(),
+      ),
+    ]);
+    query.where(db.fuelRecords.deletedAt.isNull());
+    if (from != null) {
+      query.where(db.fuelRecords.fuelDate.isBiggerOrEqualValue(from));
+    }
+    if (to != null) {
+      query.where(db.fuelRecords.fuelDate.isSmallerOrEqualValue(to));
+    }
+    if (vehicleId != null) {
+      query.where(db.fuelRecords.vehicleId.equals(vehicleId));
+    }
+    query.orderBy([
+      OrderingTerm.desc(db.fuelRecords.fuelDate),
+      OrderingTerm.desc(db.fuelRecords.id),
+    ]);
+    return query;
+  }
+
+  FuelRecordWithAmount _fuelRow(TypedResult row) {
+    final fuel = row.readTable(db.fuelRecords);
+    final expense = row.readTableOrNull(db.expenses);
+    return FuelRecordWithAmount(
+      record: fuel,
+      amountPaisa: expense?.amountPaisa ??
+          (fuel.ratePerLitrePaisa * fuel.litres).round(),
+    );
+  }
+
   // Get fuel consumption for a vehicle in a period
-  Future<FuelConsumption?> getFuelConsumption(int vehicleId, DateTime from, DateTime to) async {
-    final records = await (db.select(db.fuelRecords)
-          ..where((t) =>
-              t.vehicleId.equals(vehicleId) &
-              t.deletedAt.isNull() &
-              t.fuelDate.isBiggerOrEqualValue(from) &
-              t.fuelDate.isSmallerOrEqualValue(to))
-          ..orderBy([(t) => OrderingTerm.asc(t.fuelDate)]))
-        .get();
+  Future<FuelConsumption?> getFuelConsumption(
+      int vehicleId, DateTime from, DateTime to) async {
+    final records = await getFuelRecordsWithAmounts(
+      vehicleId: vehicleId,
+      from: from,
+      to: to,
+    );
 
     if (records.length < 2) return null;
 
@@ -260,14 +349,20 @@ class FuelDao extends BaseDao<FuelRecords, FuelRecordsCompanion> {
     int totalKm = 0;
     int totalCostPaisa = 0;
 
-    for (int i = 1; i < records.length; i++) {
-      final prev = records[i - 1];
-      final curr = records[i];
+    final amountById = {
+      for (final record in records) record.record.id: record.amountPaisa,
+    };
+    final ordered = records.map((r) => r.record).toList()
+      ..sort((a, b) => a.fuelDate.compareTo(b.fuelDate));
+
+    for (int i = 1; i < ordered.length; i++) {
+      final prev = ordered[i - 1];
+      final curr = ordered[i];
       final km = curr.odometer - prev.odometer;
       if (km > 0) {
         totalKm += km;
         totalLitres += curr.litres;
-        totalCostPaisa += (curr.ratePerLitrePaisa * curr.litres).round();
+        totalCostPaisa += amountById[curr.id] ?? 0;
       }
     }
 
@@ -281,6 +376,22 @@ class FuelDao extends BaseDao<FuelRecords, FuelRecordsCompanion> {
       costPerKm: totalCostPaisa / totalKm,
     );
   }
+}
+
+/// A fuel row paired with the amount of its linked diesel expense.
+class FuelRecordWithAmount {
+  final FuelRecord record;
+  final int amountPaisa;
+
+  const FuelRecordWithAmount({
+    required this.record,
+    required this.amountPaisa,
+  });
+
+  /// Rate derived from the authoritative total so a stale stored rate can
+  /// never disagree with the expense.
+  int get ratePerLitrePaisa =>
+      record.litres > 0 ? (amountPaisa / record.litres).round() : 0;
 }
 
 class FuelConsumption {

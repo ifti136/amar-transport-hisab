@@ -27,7 +27,8 @@ class TripDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final tripWithOutstandingAsync = ref.watch(tripWithOutstandingProvider(trip.id));
+    final tripWithOutstandingAsync =
+        ref.watch(tripWithOutstandingProvider(trip.id));
 
     return Scaffold(
       appBar: AppBar(
@@ -51,7 +52,8 @@ class TripDetailScreen extends ConsumerWidget {
           return _TripDetailContent(trip: tripData.trip, tripData: tripData);
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(child: Text(l10n.errorLoadingTrip(error.toString()))),
+        error: (error, stack) =>
+            Center(child: Text(l10n.errorLoadingTrip(error.toString()))),
       ),
     );
   }
@@ -61,9 +63,11 @@ class TripDetailScreen extends ConsumerWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.error_outline, size: 64, color: Theme.of(context).colorScheme.error),
+          Icon(Icons.error_outline,
+              size: 64, color: Theme.of(context).colorScheme.error),
           const SizedBox(height: 16),
-          Text(l10n.errorTitle, style: Theme.of(context).textTheme.headlineSmall),
+          Text(l10n.errorTitle,
+              style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () => Navigator.pop(context),
@@ -82,13 +86,34 @@ class TripDetailScreen extends ConsumerWidget {
     );
   }
 
-  void _confirmDelete(BuildContext context, WidgetRef ref) {
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context)!;
+    final dao = ref.read(tripDaoProvider);
+
+    TripDeleteImpact impact;
+    try {
+      impact = await dao.getDeleteImpact(trip.id);
+    } catch (e) {
+      if (context.mounted) {
+        AppToast.showError(context, l10n.operationFailed(e.toString()));
+      }
+      return;
+    }
+    if (!context.mounted) return;
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.delete),
-        content: Text(l10n.confirmDeleteTrip),
+        content: Text(
+          impact.hasChildren
+              ? l10n.confirmDeleteTripWithChildren(
+                  impact.paymentCount,
+                  impact.expenseCount,
+                  impact.fuelCount,
+                )
+              : l10n.confirmDeleteTrip,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -97,22 +122,33 @@ class TripDetailScreen extends ConsumerWidget {
           FilledButton(
             onPressed: () async {
               try {
-                final dao = ref.read(tripDaoProvider);
-                await dao.softDeleteWithAudit(trip.id, userNote: 'Trip deleted');
+                await dao.softDeleteCascade(
+                  trip.id,
+                  userNote: 'Trip deleted',
+                );
                 if (context.mounted) {
                   Navigator.pop(context);
                   Navigator.pop(context);
                   ref.invalidate(tripsProvider(const TripFilter()));
+                  ref.invalidate(tripWithOutstandingProvider(trip.id));
+                  ref.invalidate(expensesProvider(const ExpenseFilter()));
+                  ref.invalidate(
+                      fuelRecordsWithAmountsProvider(const FuelFilter()));
                   ref.invalidate(dashboardProvider);
+                  if (trip.customerId != null) {
+                    ref.invalidate(customerAccountProvider(trip.customerId!));
+                  }
                   AppToast.showSuccess(context, l10n.deleteSuccess);
                 }
               } catch (e) {
                 if (context.mounted) {
-                  AppToast.showError(context, l10n.operationFailed(e.toString()));
+                  AppToast.showError(
+                      context, l10n.operationFailed(e.toString()));
                 }
               }
             },
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error),
             child: Text(l10n.delete),
           ),
         ],
@@ -137,12 +173,20 @@ class _TripDetailContent extends ConsumerWidget {
     final vehicles = ref.watch(activeVehiclesProvider).asData?.value;
     final drivers = ref.watch(activeDriversProvider).asData?.value;
 
-    final customer = customers?.firstWhereOrNull((c) => c.id == trip.customerId);
+    final customer =
+        customers?.firstWhereOrNull((c) => c.id == trip.customerId);
     final vehicle = vehicles?.firstWhereOrNull((v) => v.id == trip.vehicleId);
     final driver = drivers?.firstWhereOrNull((d) => d.id == trip.driverId);
 
-    final customerDisplay = customer?.name ?? (trip.customCustomerName != null && trip.customCustomerName!.isNotEmpty ? trip.customCustomerName! : (trip.customerId != null ? 'Customer #${trip.customerId}' : l10n.noCustomer));
-    final vehicleDisplay = vehicle != null ? '${vehicle.regNo} (${vehicle.type})' : 'Vehicle #${trip.vehicleId}';
+    final customerDisplay = customer?.name ??
+        (trip.customCustomerName != null && trip.customCustomerName!.isNotEmpty
+            ? trip.customCustomerName!
+            : (trip.customerId != null
+                ? 'Customer #${trip.customerId}'
+                : l10n.noCustomer));
+    final vehicleDisplay = vehicle != null
+        ? '${vehicle.regNo} (${vehicle.type})'
+        : 'Vehicle #${trip.vehicleId}';
     final driverDisplay = driver?.name ?? 'Driver #${trip.driverId}';
 
     String statusDisplay;
@@ -174,17 +218,20 @@ class _TripDetailContent extends ConsumerWidget {
                   children: [
                     CircleAvatar(
                       backgroundColor: theme.colorScheme.primaryContainer,
-                      child: Icon(Icons.local_shipping, color: theme.colorScheme.primary),
+                      child: Icon(Icons.local_shipping,
+                          color: theme.colorScheme.primary),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(l10n.tripDetailHeader(trip.id), style: theme.textTheme.headlineSmall),
+                          Text(l10n.tripDetailHeader(trip.id),
+                              style: theme.textTheme.headlineSmall),
                           Text(
                             formatDate(trip.tripDate, context: context),
-                            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -196,11 +243,23 @@ class _TripDetailContent extends ConsumerWidget {
                 _DetailRow(label: l10n.customerLabel, value: customerDisplay),
                 _DetailRow(label: l10n.vehicleLabel, value: vehicleDisplay),
                 _DetailRow(label: l10n.driverLabel, value: driverDisplay),
-                _DetailRow(label: l10n.fareLabel, value: formatMoney(Money.paisa(trip.agreedFarePaisa), context: context)),
-                _DetailRow(label: l10n.advanceLabel, value: formatMoney(Money.paisa(trip.advancePaisa), context: context)),
+                _DetailRow(
+                    label: l10n.fareLabel,
+                    value: formatMoney(Money.paisa(trip.agreedFarePaisa),
+                        context: context)),
+                _DetailRow(
+                    label: l10n.advanceLabel,
+                    value: formatMoney(Money.paisa(trip.advancePaisa),
+                        context: context)),
                 if (trip.endOdo != null && trip.endOdo! > trip.startOdo)
-                  _DetailRow(label: l10n.distanceKmLabel, value: '${trip.endOdo! - trip.startOdo} km'), // i18n-ignore
-                _DetailRow(label: l10n.outstandingLabel, value: formatMoney(Money.paisa(tripData.outstanding), context: context)),
+                  _DetailRow(
+                      label: l10n.distanceKmLabel,
+                      value:
+                          '${trip.endOdo! - trip.startOdo} km'), // i18n-ignore
+                _DetailRow(
+                    label: l10n.outstandingLabel,
+                    value: formatMoney(Money.paisa(tripData.outstanding),
+                        context: context)),
                 _DetailRow(label: l10n.statusLabel, value: statusDisplay),
 
                 if (trip.status != 'cancelled') ...[
@@ -211,12 +270,14 @@ class _TripDetailContent extends ConsumerWidget {
                         ? FilledButton.icon(
                             icon: const Icon(Icons.check_circle_outline),
                             label: Text(l10n.markCompletedAction),
-                            onPressed: () => _toggleStatus(context, ref, 'completed'),
+                            onPressed: () =>
+                                _toggleStatus(context, ref, 'completed'),
                           )
                         : OutlinedButton.icon(
                             icon: const Icon(Icons.pending_actions),
                             label: Text(l10n.markPendingAction),
-                            onPressed: () => _toggleStatus(context, ref, 'pending'),
+                            onPressed: () =>
+                                _toggleStatus(context, ref, 'pending'),
                           ),
                   ),
                 ],
@@ -226,94 +287,102 @@ class _TripDetailContent extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
 
-          // Financial Summary
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.reportTripRegister, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _SummaryItem(
-                          label: l10n.fareLabel,
-                          value: formatMoney(Money.paisa(trip.agreedFarePaisa), context: context),
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                      Expanded(
-                        child: _SummaryItem(
-                          label: l10n.advanceLabel,
-                          value: formatMoney(Money.paisa(trip.advancePaisa), context: context),
-                          color: theme.extension<AppSemanticColors>()!.success,
-                        ),
-                      ),
-                      Expanded(
-                        child: _SummaryItem(
-                          label: l10n.outstandingLabel,
-                          value: formatMoney(Money.paisa(tripData.outstanding), context: context),
-                          color: theme.extension<AppSemanticColors>()!.danger,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Payments
-          Card(
+        // Financial Summary
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ListTile(
-                  title: Text(l10n.reportCustomerLedger),
-                  subtitle: Text(tripData.totalPaid > 0 ? l10n.paidAmount(formatMoney(Money.paisa(tripData.totalPaid), context: context)) : l10n.noPaymentsYet),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _showPaymentHistory(context, ref),
+                Text(l10n.reportTripRegister,
+                    style: theme.textTheme.titleMedium),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _SummaryItem(
+                        label: l10n.fareLabel,
+                        value: formatMoney(Money.paisa(trip.agreedFarePaisa),
+                            context: context),
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    Expanded(
+                      child: _SummaryItem(
+                        label: l10n.advanceLabel,
+                        value: formatMoney(Money.paisa(trip.advancePaisa),
+                            context: context),
+                        color: theme.extension<AppSemanticColors>()!.success,
+                      ),
+                    ),
+                    Expanded(
+                      child: _SummaryItem(
+                        label: l10n.outstandingLabel,
+                        value: formatMoney(Money.paisa(tripData.outstanding),
+                            context: context),
+                        color: theme.extension<AppSemanticColors>()!.danger,
+                      ),
+                    ),
+                  ],
                 ),
-                if (trip.status != 'cancelled') ...[
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.payments_outlined),
-                    title: Text(l10n.receivePaymentAction),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _showReceivePayment(context),
-                  ),
-                ],
               ],
             ),
           ),
-          const SizedBox(height: 16),
+        ),
+        const SizedBox(height: 16),
 
-          // Expenses
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.receipt_long),
-                  title: Text(l10n.reportExpenseRegister),
-                  subtitle: Text(l10n.viewTripExpensesAction),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _showTripExpenses(context, ref),
-                ),
+        // Payments
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                title: Text(l10n.reportCustomerLedger),
+                subtitle: Text(tripData.totalPaid > 0
+                    ? l10n.paidAmount(formatMoney(
+                        Money.paisa(tripData.totalPaid),
+                        context: context))
+                    : l10n.noPaymentsYet),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showPaymentHistory(context, ref),
+              ),
+              if (trip.status != 'cancelled') ...[
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.add_circle_outline),
-                  title: Text(l10n.add),
-                  subtitle: Text(l10n.tripExpenseOption),
+                  leading: const Icon(Icons.payments_outlined),
+                  title: Text(l10n.receivePaymentAction),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _showAddTripExpense(context),
+                  onTap: () => _showReceivePayment(context),
                 ),
               ],
-            ),
+            ],
           ),
-        ],
-      );
+        ),
+        const SizedBox(height: 16),
+
+        // Expenses
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.receipt_long),
+                title: Text(l10n.reportExpenseRegister),
+                subtitle: Text(l10n.viewTripExpensesAction),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showTripExpenses(context, ref),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.add_circle_outline),
+                title: Text(l10n.add),
+                subtitle: Text(l10n.tripExpenseOption),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _showAddTripExpense(context),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   void _showPaymentHistory(BuildContext context, WidgetRef ref) {
@@ -361,7 +430,8 @@ class _TripDetailContent extends ConsumerWidget {
                       final item = list[idx];
                       return ListTile(
                         leading: const CircleAvatar(child: Icon(Icons.payment)),
-                        title: Text(formatMoney(Money.paisa(item.amountPaisa), context: context)),
+                        title: Text(formatMoney(Money.paisa(item.amountPaisa),
+                            context: context)),
                         subtitle: Text(
                           '${formatDate(item.paymentDate, context: context)}${item.note != null && item.note!.isNotEmpty ? ' • ${item.note}' : ''}',
                         ),
@@ -410,7 +480,8 @@ class _TripDetailContent extends ConsumerWidget {
                   if (list.isEmpty) {
                     return const Padding(
                       padding: EdgeInsets.all(16.0),
-                      child: Text('No expenses recorded for this trip'), // i18n-ignore
+                      child: Text(
+                          'No expenses recorded for this trip'), // i18n-ignore
                     );
                   }
                   return ListView.separated(
@@ -421,9 +492,12 @@ class _TripDetailContent extends ConsumerWidget {
                     itemBuilder: (context, idx) {
                       final item = list[idx];
                       return ListTile(
-                        leading: const CircleAvatar(child: Icon(Icons.receipt_long)),
-                        title: Text('${item.category}: ${formatMoney(Money.paisa(item.amountPaisa), context: context)}'), // i18n-ignore
-                        subtitle: Text(formatDate(item.expenseDate, context: context)),
+                        leading:
+                            const CircleAvatar(child: Icon(Icons.receipt_long)),
+                        title: Text(
+                            '${item.category}: ${formatMoney(Money.paisa(item.amountPaisa), context: context)}'), // i18n-ignore
+                        subtitle: Text(
+                            formatDate(item.expenseDate, context: context)),
                       );
                     },
                   );
@@ -455,7 +529,8 @@ class _TripDetailContent extends ConsumerWidget {
     );
   }
 
-  Future<void> _toggleStatus(BuildContext context, WidgetRef ref, String newStatus) async {
+  Future<void> _toggleStatus(
+      BuildContext context, WidgetRef ref, String newStatus) async {
     final l10n = AppLocalizations.of(context)!;
     try {
       final dao = ref.read(tripDaoProvider);
@@ -471,7 +546,9 @@ class _TripDetailContent extends ConsumerWidget {
       ref.invalidate(tripsProvider(const TripFilter()));
       ref.invalidate(dashboardProvider);
       if (context.mounted) {
-        final label = newStatus == 'completed' ? l10n.statusCompleted : l10n.statusPending;
+        final label = newStatus == 'completed'
+            ? l10n.statusCompleted
+            : l10n.statusPending;
         AppToast.showSuccess(context, '$label: #${trip.id}');
       }
     } catch (e) {
@@ -522,7 +599,8 @@ class _TripStatusBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: theme.textTheme.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w500),
+        style: theme.textTheme.labelSmall
+            ?.copyWith(color: color, fontWeight: FontWeight.w500),
       ),
     );
   }
@@ -544,7 +622,9 @@ class _DetailRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 100,
-            child: Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            child: Text(label,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ),
           Expanded(child: Text(value, style: theme.textTheme.bodyMedium)),
         ],
@@ -558,7 +638,8 @@ class _SummaryItem extends StatelessWidget {
   final String value;
   final Color color;
 
-  const _SummaryItem({required this.label, required this.value, required this.color});
+  const _SummaryItem(
+      {required this.label, required this.value, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -566,9 +647,13 @@ class _SummaryItem extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        Text(label,
+            style: theme.textTheme.labelMedium
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         const SizedBox(height: 4),
-        Text(value, style: theme.textTheme.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w500)),
+        Text(value,
+            style: theme.textTheme.titleMedium
+                ?.copyWith(color: color, fontWeight: FontWeight.w500)),
       ],
     );
   }

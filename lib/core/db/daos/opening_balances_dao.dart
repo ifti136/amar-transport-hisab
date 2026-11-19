@@ -4,7 +4,10 @@ import '../tables/app_settings.dart';
 import '../tables/customers.dart';
 import '../tables/drivers.dart';
 import 'package:transport_hisab/core/audit/audit_log.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'base_dao.dart';
+import 'customer_dao.dart';
+import 'driver_loan_dao.dart';
 
 class OpeningBalancesDao {
   final AppDatabase db;
@@ -31,11 +34,11 @@ class OpeningBalancesDao {
     final newValue = amountPaisa.toString();
 
     await db.into(db.appSettings).insertOnConflictUpdate(
-      AppSettingsCompanion.insert(
-        key: _openingCashKey,
-        value: newValue,
-      ),
-    );
+          AppSettingsCompanion.insert(
+            key: _openingCashKey,
+            value: newValue,
+          ),
+        );
 
     await audit.logUpdate(
       tableName: 'app_settings',
@@ -54,26 +57,18 @@ class OpeningBalancesDao {
     return customer?.openingBalancePaisa ?? 0;
   }
 
-  Future<void> setCustomerOpeningBalance(int customerId, int amountPaisa) async {
-    final oldCustomer = await (db.select(db.customers)
-          ..where((t) => t.id.equals(customerId) & t.deletedAt.isNull()))
-        .getSingleOrNull();
-
-    if (oldCustomer == null) return;
-
-    final oldValue = oldCustomer.openingBalancePaisa.toString();
-    final newValue = amountPaisa.toString();
-
-    await (db.update(db.customers)..where((t) => t.id.equals(customerId)))
-        .write(CustomersCompanion(openingBalancePaisa: Value(amountPaisa)));
-
-    await audit.logUpdate(
-      tableName: 'customers',
-      rowId: customerId,
-      oldValues: {'opening_balance_paisa': oldValue},
-      newValues: {'opening_balance_paisa': newValue},
+  Future<void> setCustomerOpeningBalance(
+      int customerId, int amountPaisa) async {
+    final customerDao = CustomerDao(db, audit);
+    final updated = await customerDao.updateWithAudit(
+      CustomersCompanion(
+        openingBalancePaisa: Value(amountPaisa),
+        updatedAt: Value(DateTime.now()),
+      ),
+      id: customerId,
       userNote: 'Customer opening balance updated',
     );
+    if (!updated) return;
   }
 
   // Driver Opening Balances (stored as driver_transaction type 'opening_balance')
@@ -91,39 +86,47 @@ class OpeningBalancesDao {
   }
 
   Future<void> setDriverOpeningBalance(int driverId, int amountPaisa) async {
-    // Check if opening balance already exists
+    final transactionDao = DriverTransactionDao(db, audit);
+
+    // `.get()` (not `getSingleOrNull`) is deliberate: an older bug could have
+    // left more than one opening row. Keep the first and soft-delete the rest
+    // through the audited path so exactly one active row remains.
     final existing = await (db.select(db.driverTransactions)
           ..where((t) =>
               t.driverId.equals(driverId) &
               t.deletedAt.isNull() &
-              t.type.equals(_driverOpeningBalanceType)))
-        .getSingleOrNull();
+              t.type.equals(_driverOpeningBalanceType))
+          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+        .get();
 
-    if (existing != null) {
-      // Update existing
-      final oldValue = existing.amountPaisa.toString();
-      final newValue = amountPaisa.toString();
+    if (existing.isNotEmpty) {
+      final keep = existing.first;
+      for (final duplicate in existing.skip(1)) {
+        await transactionDao.softDeleteWithAudit(
+          duplicate.id,
+          userNote: 'Duplicate driver opening balance removed',
+        );
+      }
 
-      await (db.update(db.driverTransactions)..where((t) => t.id.equals(existing.id)))
-          .write(DriverTransactionsCompanion(amountPaisa: Value(amountPaisa)));
-
-      await audit.logUpdate(
-        tableName: 'driver_transactions',
-        rowId: existing.id,
-        oldValues: {'amount_paisa': oldValue},
-        newValues: {'amount_paisa': newValue},
+      await transactionDao.updateWithAudit(
+        DriverTransactionsCompanion(
+          amountPaisa: Value(amountPaisa),
+          transactionDate: Value(kBooksStartDate),
+          updatedAt: Value(DateTime.now()),
+        ),
+        id: keep.id,
         userNote: 'Driver opening balance updated',
       );
     } else if (amountPaisa != 0) {
-      // Insert new
-      await db.into(db.driverTransactions).insert(
+      await transactionDao.insertWithAudit(
         DriverTransactionsCompanion(
           driverId: Value(driverId),
           type: const Value(_driverOpeningBalanceType),
           amountPaisa: Value(amountPaisa),
-          transactionDate: Value(DateTime.now()),
+          transactionDate: Value(kBooksStartDate),
           note: const Value('Driver opening balance'),
         ),
+        userNote: 'Driver opening balance added',
       );
     }
   }
@@ -132,13 +135,14 @@ class OpeningBalancesDao {
   Future<Map<String, dynamic>> getAllOpeningBalances() async {
     final cash = await getOpeningCash();
 
+    // Include credit (negative) balances as well as debits; zero rows add no
+    // information and are omitted.
     final customers = await (db.select(db.customers)
-          ..where((t) => t.deletedAt.isNull() & t.openingBalancePaisa.isBiggerThanValue(0)))
-        .get();
-
-    final drivers = await (db.select(db.drivers)
           ..where((t) => t.deletedAt.isNull()))
         .get();
+
+    final drivers =
+        await (db.select(db.drivers)..where((t) => t.deletedAt.isNull())).get();
 
     final driverBalances = <int, int>{};
     for (final driver in drivers) {
@@ -150,7 +154,10 @@ class OpeningBalancesDao {
 
     return {
       'cash': cash,
-      'customers': {for (var c in customers) c.id: c.openingBalancePaisa},
+      'customers': {
+        for (var c in customers)
+          if (c.openingBalancePaisa != 0) c.id: c.openingBalancePaisa,
+      },
       'drivers': driverBalances,
     };
   }

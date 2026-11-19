@@ -168,8 +168,15 @@ class VehicleDetail extends ConsumerWidget {
             onPressed: () async {
               try {
                 final dao = ref.read(vehicleDaoProvider);
-                await dao.softDeleteWithAudit(vehicle.id,
+                final deleted = await dao.softDeleteWithAudit(vehicle.id,
                     userNote: 'Vehicle deleted');
+                if (!deleted) {
+                  if (context.mounted) {
+                    Navigator.pop(context); // Close dialog
+                    AppToast.showWarning(context, l10n.vehicleHasHistory);
+                  }
+                  return;
+                }
                 if (context.mounted) {
                   Navigator.pop(context); // Close dialog
                   Navigator.pop(context); // Close detail screen

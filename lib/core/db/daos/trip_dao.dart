@@ -82,7 +82,11 @@ class TripDao extends BaseDao<Trips, TripsCompanion> {
       query = query..where((t) => t.status.equals(status));
     }
 
-    query = query..orderBy([(t) => OrderingTerm.desc(t.tripDate), (t) => OrderingTerm.desc(t.id)]);
+    query = query
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.tripDate),
+        (t) => OrderingTerm.desc(t.id)
+      ]);
     return query.watch();
   }
 
@@ -115,7 +119,11 @@ class TripDao extends BaseDao<Trips, TripsCompanion> {
       query = query..where((t) => t.status.equals(status));
     }
 
-    query = query..orderBy([(t) => OrderingTerm.desc(t.tripDate), (t) => OrderingTerm.desc(t.id)]);
+    query = query
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.tripDate),
+        (t) => OrderingTerm.desc(t.id)
+      ]);
     return query.get();
   }
 
@@ -141,7 +149,8 @@ class TripDao extends BaseDao<Trips, TripsCompanion> {
   }
 
   // Get trips with outstanding > 0 for a customer
-  Future<List<TripWithOutstanding>> getTripsWithOutstandingForCustomer(int customerId) async {
+  Future<List<TripWithOutstanding>> getTripsWithOutstandingForCustomer(
+      int customerId) async {
     final trips = await (db.select(db.trips)
           ..where((t) =>
               t.customerId.equals(customerId) &
@@ -169,6 +178,106 @@ class TripDao extends BaseDao<Trips, TripsCompanion> {
     return result;
   }
 
+  /// Counts of financial children that a trip delete would remove.
+  Future<TripDeleteImpact> getDeleteImpact(int tripId) async {
+    final payments = await (db.select(db.customerPayments)
+          ..where((t) => t.tripId.equals(tripId) & t.deletedAt.isNull()))
+        .get();
+    final expenses = await (db.select(db.expenses)
+          ..where((t) => t.tripId.equals(tripId) & t.deletedAt.isNull()))
+        .get();
+    final expenseIds = expenses.map((e) => e.id).toList();
+    final fuel = expenseIds.isEmpty
+        ? const <FuelRecord>[]
+        : await (db.select(db.fuelRecords)
+              ..where(
+                  (t) => t.expenseId.isIn(expenseIds) & t.deletedAt.isNull()))
+            .get();
+
+    return TripDeleteImpact(
+      paymentCount: payments.length,
+      expenseCount: expenses.length,
+      fuelCount: fuel.length,
+    );
+  }
+
+  /// Atomically soft-deletes a trip, its customer payments, its trip expenses,
+  /// and any fuel rows linked to those expenses.
+  Future<void> softDeleteCascade(int tripId, {String? userNote}) async {
+    await db.transaction(() async {
+      final trip = await getById(tripId);
+      if (trip == null) return;
+
+      final now = DateTime.now();
+      final payments = await (db.select(db.customerPayments)
+            ..where((t) => t.tripId.equals(tripId) & t.deletedAt.isNull()))
+          .get();
+      final expenses = await (db.select(db.expenses)
+            ..where((t) => t.tripId.equals(tripId) & t.deletedAt.isNull()))
+          .get();
+      final expenseIds = expenses.map((e) => e.id).toList();
+      final fuel = expenseIds.isEmpty
+          ? const <FuelRecord>[]
+          : await (db.select(db.fuelRecords)
+                ..where(
+                    (t) => t.expenseId.isIn(expenseIds) & t.deletedAt.isNull()))
+              .get();
+
+      for (final payment in payments) {
+        await (db.update(db.customerPayments)
+              ..where((t) => t.id.equals(payment.id)))
+            .write(CustomerPaymentsCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+        ));
+        await audit.logSoftDelete(
+          tableName: 'customer_payments',
+          rowId: payment.id,
+          userNote: userNote ?? 'Trip cascade delete',
+        );
+      }
+
+      for (final fuelRecord in fuel) {
+        await (db.update(db.fuelRecords)
+              ..where((t) => t.id.equals(fuelRecord.id)))
+            .write(FuelRecordsCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+        ));
+        await audit.logSoftDelete(
+          tableName: 'fuel_records',
+          rowId: fuelRecord.id,
+          userNote: userNote ?? 'Trip cascade delete',
+        );
+      }
+
+      for (final expense in expenses) {
+        await (db.update(db.expenses)..where((t) => t.id.equals(expense.id)))
+            .write(ExpensesCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+        ));
+        await audit.logSoftDelete(
+          tableName: 'expenses',
+          rowId: expense.id,
+          userNote: userNote ?? 'Trip cascade delete',
+        );
+      }
+
+      await (db.update(db.trips)
+            ..where((t) => t.id.equals(tripId) & t.deletedAt.isNull()))
+          .write(TripsCompanion(
+        deletedAt: Value(now),
+        updatedAt: Value(now),
+      ));
+      await audit.logSoftDelete(
+        tableName: 'trips',
+        rowId: tripId,
+        userNote: userNote ?? 'Trip deleted',
+      );
+    });
+  }
+
   // Get trip profit (fare - expenses)
   Future<int> getTripProfit(int tripId) async {
     final trip = await getById(tripId);
@@ -193,4 +302,18 @@ class TripWithOutstanding {
     required this.totalPaid,
     required this.outstanding,
   });
+}
+
+class TripDeleteImpact {
+  final int paymentCount;
+  final int expenseCount;
+  final int fuelCount;
+
+  const TripDeleteImpact({
+    required this.paymentCount,
+    required this.expenseCount,
+    required this.fuelCount,
+  });
+
+  bool get hasChildren => paymentCount > 0 || expenseCount > 0 || fuelCount > 0;
 }

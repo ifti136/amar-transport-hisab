@@ -9,12 +9,14 @@ const _enDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 /// Converts Latin digits to Bengali digits.
 String toBnDigits(String input) {
-  return input.replaceAllMapped(RegExp(r'[0-9]'), (m) => _bnDigits[int.parse(m.group(0)!)]);
+  return input.replaceAllMapped(
+      RegExp(r'[0-9]'), (m) => _bnDigits[int.parse(m.group(0)!)]);
 }
 
 /// Converts Bengali digits to Latin digits.
 String toEnDigits(String input) {
-  return input.replaceAllMapped(RegExp(r'[০-৯]'), (m) => _enDigits[_bnDigits.indexOf(m.group(0)!)]);
+  return input.replaceAllMapped(
+      RegExp(r'[০-৯]'), (m) => _enDigits[_bnDigits.indexOf(m.group(0)!)]);
 }
 
 /// Checks if the current locale is Bengali.
@@ -30,9 +32,12 @@ String _formatGrouped(num value, {int? decimals, required bool isBn}) {
   final sign = value < 0 ? '-' : '';
   final absValue = value.abs();
 
-  // Split integer and fractional parts
-  final intPart = absValue.floor();
-  final fracPart = decimals != null ? (absValue - intPart).toStringAsFixed(decimals).substring(2) : '';
+  // Round first, then split integer and fractional parts. Rounding afterwards
+  // used to leave 45.96 at decimals:1 as "45.0" instead of "46.0".
+  final fixed = decimals != null ? absValue.toStringAsFixed(decimals) : null;
+  final parts = fixed?.split('.');
+  final intPart = parts != null ? int.parse(parts[0]) : absValue.floor();
+  final fracPart = parts != null && parts.length > 1 ? parts[1] : '';
 
   // Indian grouping: 1,00,000 (lakh), 1,00,00,000 (crore)
   String groupedInt;
@@ -41,13 +46,16 @@ String _formatGrouped(num value, {int? decimals, required bool isBn}) {
     groupedInt = intStr;
   } else if (intStr.length <= 5) {
     // Lakh: 12,345
-    groupedInt = '${intStr.substring(0, intStr.length - 3)},${intStr.substring(intStr.length - 3)}';
+    groupedInt =
+        '${intStr.substring(0, intStr.length - 3)},${intStr.substring(intStr.length - 3)}';
   } else if (intStr.length <= 7) {
     // Lakh: 1,23,456
-    groupedInt = '${intStr.substring(0, intStr.length - 5)},${intStr.substring(intStr.length - 5, intStr.length - 3)},${intStr.substring(intStr.length - 3)}';
+    groupedInt =
+        '${intStr.substring(0, intStr.length - 5)},${intStr.substring(intStr.length - 5, intStr.length - 3)},${intStr.substring(intStr.length - 3)}';
   } else {
     // Crore: 1,23,45,678
-    groupedInt = '${intStr.substring(0, intStr.length - 7)},${intStr.substring(intStr.length - 7, intStr.length - 5)},${intStr.substring(intStr.length - 5, intStr.length - 3)},${intStr.substring(intStr.length - 3)}';
+    groupedInt =
+        '${intStr.substring(0, intStr.length - 7)},${intStr.substring(intStr.length - 7, intStr.length - 5)},${intStr.substring(intStr.length - 5, intStr.length - 3)},${intStr.substring(intStr.length - 3)}';
   }
 
   final result = '$sign$groupedInt${fracPart.isNotEmpty ? '.$fracPart' : ''}';
@@ -63,7 +71,8 @@ String _formatGrouped(num value, {int? decimals, required bool isBn}) {
 /// [context] - used to determine locale (Bengali vs English)
 String formatMoney(Money m, {bool symbol = true, BuildContext? context}) {
   final isBn = _isBnLocale(context);
-  final formatted = _formatGrouped(m.taka, decimals: m.paisa % 100 == 0 ? null : 2, isBn: isBn);
+  final formatted = _formatGrouped(m.taka,
+      decimals: m.paisa % 100 == 0 ? null : 2, isBn: isBn);
 
   if (!symbol) return formatted;
 
@@ -144,7 +153,9 @@ String formatDateRange(DateTime start, DateTime end, {BuildContext? context}) {
     final startDay = dayFmt.format(start);
     final endDay = dayFmt.format(end);
     final monthYear = monthFmt.format(start);
-    final range = isBn ? '$startDay – $endDay $monthYear' : '$startDay–$endDay $monthYear';
+    final range = isBn
+        ? '$startDay – $endDay $monthYear'
+        : '$startDay–$endDay $monthYear';
     return isBn ? toBnDigits(range) : range;
   } else {
     // Different months: "22 Oct – 28 Nov 2026"
@@ -152,7 +163,8 @@ String formatDateRange(DateTime start, DateTime end, {BuildContext? context}) {
     final startStr = fmt.format(start);
     final endStr = fmt.format(end);
     final yearStr = DateFormat('yyyy', locale).format(end);
-    final range = isBn ? '$startStr – $endStr $yearStr' : '$startStr – $endStr $yearStr';
+    final range =
+        isBn ? '$startStr – $endStr $yearStr' : '$startStr – $endStr $yearStr';
     return isBn ? toBnDigits(range) : range;
   }
 }
@@ -161,7 +173,8 @@ String formatDateRange(DateTime start, DateTime end, {BuildContext? context}) {
 /// Returns [Money] in paisa or a validation error string.
 Result<Money, String> parseMoneyInput(String input) {
   // Normalize: Bengali digits → Latin, remove commas and spaces
-  String normalized = toEnDigits(input.trim().replaceAll(',', '').replaceAll(' ', ''));
+  String normalized =
+      toEnDigits(input.trim().replaceAll(',', '').replaceAll(' ', ''));
 
   if (normalized.isEmpty) {
     return const Failure('Amount is required');
@@ -203,6 +216,7 @@ Result<Money, String> parseMoneyInput(String input) {
 /// Formats a [Money] for display in a TextField (with symbol, for input fields).
 String formatMoneyForInput(Money m, {BuildContext? context}) {
   final isBn = _isBnLocale(context);
-  final formatted = _formatGrouped(m.taka, decimals: m.paisa % 100 == 0 ? null : 2, isBn: isBn);
+  final formatted = _formatGrouped(m.taka,
+      decimals: m.paisa % 100 == 0 ? null : 2, isBn: isBn);
   return isBn ? '$formatted ৳' : '৳$formatted';
 }

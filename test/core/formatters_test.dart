@@ -23,6 +23,7 @@ void main() {
       expect(formatNumber(1234.5, decimals: 1), '1,234.5');
       expect(formatNumber(1234.56, decimals: 2), '1,234.56');
       expect(formatNumber(1234.567, decimals: 2), '1,234.57'); // rounds
+      expect(formatNumber(45.96, decimals: 1), '46.0');
     });
 
     test('formatNumber - negative', () {

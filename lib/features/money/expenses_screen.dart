@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
+import 'package:transport_hisab/core/db/daos/expense_dao.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/features/money/money_provider.dart';
@@ -23,7 +24,8 @@ class ExpensesScreen extends ConsumerStatefulWidget {
   ConsumerState<ExpensesScreen> createState() => _ExpensesScreenState();
 }
 
-class _ExpensesScreenState extends ConsumerState<ExpensesScreen> with SingleTickerProviderStateMixin {
+class _ExpensesScreenState extends ConsumerState<ExpensesScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   ExpenseFilter _expenseFilter = const ExpenseFilter();
   FuelFilter _fuelFilter = const FuelFilter();
@@ -75,18 +77,23 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> with SingleTick
             filter: _expenseFilter,
             onFilterChanged: (f) => setState(() => _expenseFilter = f),
           ),
-          _FuelTab(filter: _fuelFilter, onFilterChanged: (f) => setState(() => _fuelFilter = f)),
+          _FuelTab(
+              filter: _fuelFilter,
+              onFilterChanged: (f) => setState(() => _fuelFilter = f)),
         ],
       ),
-
     );
   }
 
-  void _showExpenseForm(BuildContext context, {Expense? expense, FuelRecord? fuel, ExpenseEntryMode initialMode = ExpenseEntryMode.general}) {
+  void _showExpenseForm(BuildContext context,
+      {Expense? expense,
+      FuelRecord? fuel,
+      ExpenseEntryMode initialMode = ExpenseEntryMode.general}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => ExpenseForm(expense: expense, fuel: fuel, initialMode: initialMode),
+      builder: (context) =>
+          ExpenseForm(expense: expense, fuel: fuel, initialMode: initialMode),
     );
   }
 
@@ -94,7 +101,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> with SingleTick
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => ExpenseForm(fuel: fuel, initialMode: ExpenseEntryMode.fuel),
+      builder: (context) =>
+          ExpenseForm(fuel: fuel, initialMode: ExpenseEntryMode.fuel),
     );
   }
 
@@ -150,7 +158,8 @@ class _ExpensesTab extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => _errorState(context, ref, l10n, error.toString()),
+        error: (error, stack) =>
+            _errorState(context, ref, l10n, error.toString()),
       ),
       floatingActionButton: filtered.isNotEmpty
           ? AddIconFab(
@@ -179,18 +188,23 @@ class _ExpensesTab extends ConsumerWidget {
     );
   }
 
-  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n, String error) {
+  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n,
+      String error) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 64, color: Theme.of(context).colorScheme.error),
+            Icon(Icons.error_outline,
+                size: 64, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 16),
-            Text(l10n.errorTitle, style: Theme.of(context).textTheme.headlineSmall),
+            Text(l10n.errorTitle,
+                style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 8),
-            Text(error, style: Theme.of(context).textTheme.bodyMedium, textAlign: TextAlign.center),
+            Text(error,
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => ref.invalidate(expensesProvider(filter)),
@@ -225,7 +239,8 @@ class _TripExpensesTab extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final expensesAsync = ref.watch(expensesProvider(filter));
     final tripsAsync = ref.watch(tripsProvider(const TripFilter()));
-    final vehicles = ref.watch(activeVehiclesProvider).asData?.value ?? const <Vehicle>[];
+    final vehicles =
+        ref.watch(activeVehiclesProvider).asData?.value ?? const <Vehicle>[];
 
     final expenses = expensesAsync.asData?.value ?? const <Expense>[];
     final trips = (tripsAsync.asData?.value ?? const <Trip>[])
@@ -291,8 +306,10 @@ class _TripExpensesTab extends ConsumerWidget {
           itemCount: groups.length,
           itemBuilder: (context, index) {
             final group = groups[index];
-            final vehicle = vehicles.where((v) => v.id == group.trip.vehicleId).firstOrNull;
-            final vehicleDisplay = vehicle?.regNo ?? '${l10n.vehicleLabel} #${group.trip.vehicleId}';
+            final vehicle =
+                vehicles.where((v) => v.id == group.trip.vehicleId).firstOrNull;
+            final vehicleDisplay = vehicle?.regNo ??
+                '${l10n.vehicleLabel} #${group.trip.vehicleId}';
             return Card(
               margin: const EdgeInsets.only(bottom: 12),
               child: ListTile(
@@ -305,7 +322,8 @@ class _TripExpensesTab extends ConsumerWidget {
                     Text(
                       vehicleDisplay,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
                   ],
@@ -335,18 +353,23 @@ class _TripExpensesTab extends ConsumerWidget {
     );
   }
 
-  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n, String error) {
+  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n,
+      String error) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 64, color: Theme.of(context).colorScheme.error),
+            Icon(Icons.error_outline,
+                size: 64, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 16),
-            Text(l10n.errorTitle, style: Theme.of(context).textTheme.headlineSmall),
+            Text(l10n.errorTitle,
+                style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 8),
-            Text(error, style: Theme.of(context).textTheme.bodyMedium, textAlign: TextAlign.center),
+            Text(error,
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () {
@@ -373,7 +396,8 @@ class _TripExpensesTab extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => const ExpenseForm(initialMode: ExpenseEntryMode.trip),
+      builder: (context) =>
+          const ExpenseForm(initialMode: ExpenseEntryMode.trip),
     );
   }
 
@@ -434,9 +458,10 @@ class _TripExpensesTab extends ConsumerWidget {
                                   context,
                                 ),
                               ),
-                              subtitle: expense.note == null || expense.note!.isEmpty
-                                  ? null
-                                  : Text(expense.note!),
+                              subtitle:
+                                  expense.note == null || expense.note!.isEmpty
+                                      ? null
+                                      : Text(expense.note!),
                               trailing: Text(
                                 formatMoney(
                                   Money.paisa(expense.amountPaisa),
@@ -450,7 +475,8 @@ class _TripExpensesTab extends ConsumerWidget {
                               Expanded(
                                 child: Text(
                                   l10n.tripExpensesTotalLabel,
-                                  style: Theme.of(context).textTheme.titleMedium,
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium,
                                 ),
                               ),
                               Text(
@@ -458,7 +484,10 @@ class _TripExpensesTab extends ConsumerWidget {
                                   Money.paisa(totalPaisa),
                                   context: context,
                                 ),
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(
                                       fontWeight: FontWeight.bold,
                                     ),
                               ),
@@ -499,12 +528,11 @@ class _FuelTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final fuelAsync = ref.watch(fuelRecordsProvider(filter));
+    final fuelAsync = ref.watch(fuelRecordsWithAmountsProvider(filter));
 
-    final records = fuelAsync.asData?.value ?? const <FuelRecord>[];
-    final hasFilter = filter.from != null ||
-        filter.to != null ||
-        filter.vehicleId != null;
+    final records = fuelAsync.asData?.value ?? const <FuelRecordWithAmount>[];
+    final hasFilter =
+        filter.from != null || filter.to != null || filter.vehicleId != null;
 
     return Scaffold(
       body: fuelAsync.when(
@@ -517,12 +545,13 @@ class _FuelTab extends ConsumerWidget {
             itemCount: records.length,
             itemBuilder: (context, index) {
               final record = records[index];
-              return _FuelCard(record: record);
+              return _FuelCard(item: record);
             },
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => _errorState(context, ref, l10n, error.toString()),
+        error: (error, stack) =>
+            _errorState(context, ref, l10n, error.toString()),
       ),
       floatingActionButton: records.isNotEmpty
           ? AddIconFab(
@@ -541,9 +570,8 @@ class _FuelTab extends ConsumerWidget {
     return EmptyStateView(
       icon: Icons.local_gas_station_outlined,
       title: hasFilter ? l10n.noFuelMatchFilter : l10n.emptyFuelTitle,
-      message: hasFilter
-          ? l10n.noFuelMatchFilterMessage
-          : l10n.emptyFuelMessage,
+      message:
+          hasFilter ? l10n.noFuelMatchFilterMessage : l10n.emptyFuelMessage,
       action: AddActionButton(
         onPressed: () => _showFuelForm(context),
         label: l10n.addFuelTitle,
@@ -551,21 +579,27 @@ class _FuelTab extends ConsumerWidget {
     );
   }
 
-  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n, String error) {
+  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n,
+      String error) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 64, color: Theme.of(context).colorScheme.error),
+            Icon(Icons.error_outline,
+                size: 64, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 16),
-            Text(l10n.errorTitle, style: Theme.of(context).textTheme.headlineSmall),
+            Text(l10n.errorTitle,
+                style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 8),
-            Text(error, style: Theme.of(context).textTheme.bodyMedium, textAlign: TextAlign.center),
+            Text(error,
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: () => ref.invalidate(fuelRecordsProvider(FuelFilter())),
+              onPressed: () =>
+                  ref.invalidate(fuelRecordsWithAmountsProvider(FuelFilter())),
               child: Text(l10n.save),
             ),
           ],
@@ -578,7 +612,8 @@ class _FuelTab extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => ExpenseForm(fuel: fuel, initialMode: ExpenseEntryMode.fuel),
+      builder: (context) =>
+          ExpenseForm(fuel: fuel, initialMode: ExpenseEntryMode.fuel),
     );
   }
 }
@@ -593,7 +628,8 @@ class _ExpenseCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final vehicles = ref.watch(activeVehiclesProvider).asData?.value;
-    final vehicle = vehicles?.firstWhereOrNull((v) => v.id == expense.vehicleId);
+    final vehicle =
+        vehicles?.firstWhereOrNull((v) => v.id == expense.vehicleId);
     final vehicleDisplay = vehicle?.regNo ?? 'Vehicle #${expense.vehicleId}';
 
     return Card(
@@ -618,8 +654,10 @@ class _ExpenseCard extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          formatMoney(Money.paisa(expense.amountPaisa), context: context),
-                          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                          formatMoney(Money.paisa(expense.amountPaisa),
+                              context: context),
+                          style: theme.textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         Text(
                           formatDate(expense.expenseDate, context: context),
@@ -670,25 +708,34 @@ class _ExpenseCard extends ConsumerWidget {
 
   String _getCategoryLabel(AppLocalizations l10n, String category) {
     switch (category) {
-      case 'diesel': return l10n.category_diesel;
-      case 'toll': return l10n.category_toll;
-      case 'repair': return l10n.category_repair;
-      case 'maintenance': return l10n.category_maintenance;
-      case 'insurance': return l10n.category_insurance;
-      case 'fitness': return l10n.category_fitness;
-      case 'tax_token': return l10n.category_tax_token;
-      default: return l10n.category_other;
+      case 'diesel':
+        return l10n.category_diesel;
+      case 'toll':
+        return l10n.category_toll;
+      case 'repair':
+        return l10n.category_repair;
+      case 'maintenance':
+        return l10n.category_maintenance;
+      case 'insurance':
+        return l10n.category_insurance;
+      case 'fitness':
+        return l10n.category_fitness;
+      case 'tax_token':
+        return l10n.category_tax_token;
+      default:
+        return l10n.category_other;
     }
   }
 }
 
 class _FuelCard extends ConsumerWidget {
-  final FuelRecord record;
+  final FuelRecordWithAmount item;
 
-  const _FuelCard({required this.record});
+  const _FuelCard({required this.item});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final record = item.record;
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final vehicles = ref.watch(activeVehiclesProvider).asData?.value;
@@ -700,7 +747,12 @@ class _FuelCard extends ConsumerWidget {
       child: InkWell(
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => FuelDetail(record: record)),
+          MaterialPageRoute(
+            builder: (_) => FuelDetail(
+              record: record,
+              amountPaisa: item.amountPaisa,
+            ),
+          ),
         ),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
@@ -712,7 +764,8 @@ class _FuelCard extends ConsumerWidget {
                 children: [
                   CircleAvatar(
                     backgroundColor: theme.colorScheme.primaryContainer,
-                    child: Icon(Icons.local_gas_station, color: theme.colorScheme.primary),
+                    child: Icon(Icons.local_gas_station,
+                        color: theme.colorScheme.primary),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -721,7 +774,8 @@ class _FuelCard extends ConsumerWidget {
                       children: [
                         Text(
                           'Fuel #${record.id}',
-                          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                          style: theme.textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         Text(
                           formatDate(record.fuelDate, context: context),
@@ -748,14 +802,21 @@ class _FuelCard extends ConsumerWidget {
                     child: _InfoItem(
                       icon: Icons.attach_money,
                       label: l10n.rateLabel,
-                      value: formatMoney(Money.paisa(record.ratePerLitrePaisa), context: context) + '/L',
+                      value: formatMoney(
+                            Money.paisa(item.ratePerLitrePaisa),
+                            context: context,
+                          ) +
+                          '/L',
                     ),
                   ),
                   Expanded(
                     child: _InfoItem(
                       icon: Icons.attach_money,
                       label: l10n.totalLabel,
-                      value: formatMoney(Money.paisa((record.ratePerLitrePaisa * record.litres).round()), context: context),
+                      value: formatMoney(
+                        Money.paisa(item.amountPaisa),
+                        context: context,
+                      ),
                     ),
                   ),
                 ],
@@ -843,7 +904,8 @@ class _CategoryChip extends StatelessWidget {
 
     return Chip(
       avatar: Icon(icon, size: 18, color: color),
-      label: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w500)),
+      label: Text(label,
+          style: TextStyle(color: color, fontWeight: FontWeight.w500)),
       backgroundColor: color.withValues(alpha: 0.1),
       side: BorderSide(color: color),
     );
@@ -855,7 +917,8 @@ class _InfoItem extends StatelessWidget {
   final String label;
   final String value;
 
-  const _InfoItem({required this.icon, required this.label, required this.value});
+  const _InfoItem(
+      {required this.icon, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -867,10 +930,14 @@ class _InfoItem extends StatelessWidget {
           children: [
             Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
             const SizedBox(width: 4),
-            Text(label, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            Text(label,
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ],
         ),
-        Text(value, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
+        Text(value,
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w500)),
       ],
     );
   }
@@ -949,7 +1016,8 @@ class _FilterDialogState extends ConsumerState<_FilterDialog> {
                 decoration: InputDecoration(labelText: l10n.vehicleFilterLabel),
                 items: [
                   DropdownMenuItem(value: null, child: Text(l10n.allVehicles)),
-                  ...vehicles.map((v) => DropdownMenuItem(value: v.id, child: Text(v.regNo))),
+                  ...vehicles.map((v) =>
+                      DropdownMenuItem(value: v.id, child: Text(v.regNo))),
                 ],
                 onChanged: (id) => setState(() => _vehicleId = id),
               ),

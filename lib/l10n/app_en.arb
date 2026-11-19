@@ -822,6 +822,32 @@
   "@confirmDeleteVehicle": {
     "description": "Confirm delete vehicle dialog"
   },
+  "confirmDeleteTripWithChildren": "Deleting this trip will also delete {payments} payment(s), {expenses} expense(s), and {fuel} fuel record(s). This cannot be undone.",
+  "@confirmDeleteTripWithChildren": {
+    "description": "Confirm cascade delete of a trip with financial children",
+    "placeholders": {
+      "payments": {
+        "type": "int",
+        "description": "Number of customer payments"
+      },
+      "expenses": {
+        "type": "int",
+        "description": "Number of trip expenses"
+      },
+      "fuel": {
+        "type": "int",
+        "description": "Number of linked fuel records"
+      }
+    }
+  },
+  "vehicleHasHistory": "This vehicle has financial history and cannot be deleted. Mark it Sold or Retired instead.",
+  "@vehicleHasHistory": {
+    "description": "Guidance when a vehicle has history and cannot be deleted"
+  },
+  "driverHasHistory": "This driver has financial history and cannot be deleted. Mark the driver Inactive instead.",
+  "@driverHasHistory": {
+    "description": "Guidance when a driver has history and cannot be deleted"
+  },
   "driverNameHint": "Driver name",
   "@driverNameHint": {
     "description": "Driver name hint"

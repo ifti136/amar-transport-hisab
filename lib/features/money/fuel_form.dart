@@ -12,7 +12,11 @@ import 'package:transport_hisab/features/vehicles/vehicle_provider.dart';
 class FuelForm extends ConsumerStatefulWidget {
   final FuelRecord? fuel;
 
-  const FuelForm({super.key, this.fuel});
+  /// Authoritative linked-expense amount when editing. Falls back to the
+  /// stored rate only for a newly created row.
+  final int? amountPaisa;
+
+  const FuelForm({super.key, this.fuel, this.amountPaisa});
 
   @override
   ConsumerState<FuelForm> createState() => _FuelFormState();
@@ -35,8 +39,10 @@ class _FuelFormState extends ConsumerState<FuelForm> {
       _vehicleId = widget.fuel!.vehicleId;
       _fuelDate = widget.fuel!.fuelDate;
       _litresController.text = widget.fuel!.litres.toStringAsFixed(1);
-      _rateController.text = (widget.fuel!.ratePerLitrePaisa / 100).toStringAsFixed(2);
-      _totalController.text = ((widget.fuel!.ratePerLitrePaisa * widget.fuel!.litres) / 100).toStringAsFixed(2);
+      final totalPaisa = widget.amountPaisa ??
+          (widget.fuel!.ratePerLitrePaisa * widget.fuel!.litres).round();
+      _totalController.text = (totalPaisa / 100).toStringAsFixed(2);
+      _syncRateFromTotal();
     }
   }
 
@@ -48,14 +54,14 @@ class _FuelFormState extends ConsumerState<FuelForm> {
     super.dispose();
   }
 
-  void _updateTotal() {
-    final litresStr = toEnDigits(_litresController.text.trim());
-    final rateStr = toEnDigits(_rateController.text.trim());
-    final litres = double.tryParse(litresStr) ?? 0;
-    final rate = double.tryParse(rateStr) ?? 0;
-    if (litres > 0 && rate > 0) {
-      final total = litres * rate;
-      _totalController.text = total.toStringAsFixed(2);
+  /// Total is authoritative; the displayed rate is derived from total/litres.
+  void _syncRateFromTotal() {
+    final litres =
+        double.tryParse(toEnDigits(_litresController.text.trim())) ?? 0;
+    final total = parseMoneyInput(_totalController.text);
+    if (litres > 0 && total is Success) {
+      final ratePaisa = (total.value.paisa / litres).round();
+      _rateController.text = (ratePaisa / 100).toStringAsFixed(2);
     }
   }
 
@@ -102,7 +108,8 @@ class _FuelFormState extends ConsumerState<FuelForm> {
                   final picked = await showDatePicker(
                     context: context,
                     initialDate: _fuelDate,
-                    firstDate: DateTime.now().subtract(const Duration(days: 365)),
+                    firstDate:
+                        DateTime.now().subtract(const Duration(days: 365)),
                     lastDate: DateTime.now().add(const Duration(days: 30)),
                   );
                   if (picked != null) setState(() => _fuelDate = picked);
@@ -125,12 +132,15 @@ class _FuelFormState extends ConsumerState<FuelForm> {
                   hintText: l10n.litresHint,
                   suffixText: 'L', // i18n-ignore
                 ),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                onChanged: (_) => _updateTotal(),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => _syncRateFromTotal(),
                 validator: (value) {
-                  if (value == null || value.trim().isEmpty) return l10n.errorRequired;
+                  if (value == null || value.trim().isEmpty)
+                    return l10n.errorRequired;
                   final parsed = double.tryParse(toEnDigits(value.trim()));
-                  if (parsed == null || parsed <= 0) return l10n.errorPositiveAmount;
+                  if (parsed == null || parsed <= 0)
+                    return l10n.errorPositiveAmount;
                   return null;
                 },
               ),
@@ -144,19 +154,22 @@ class _FuelFormState extends ConsumerState<FuelForm> {
                   hintText: l10n.rateHint,
                   prefixText: '৳ ',
                 ),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                onChanged: (_) => _updateTotal(),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                readOnly: true,
                 validator: (value) {
-                  if (value == null || value.trim().isEmpty) return l10n.errorRequired;
+                  if (value == null || value.trim().isEmpty)
+                    return l10n.errorRequired;
                   final res = parseMoneyInput(value);
                   if (res is Failure) return res.error;
-                  if (res is Success && res.value.paisa <= 0) return l10n.errorPositiveAmount;
+                  if (res is Success && res.value.paisa <= 0)
+                    return l10n.errorPositiveAmount;
                   return null;
                 },
               ),
               const SizedBox(height: 16),
 
-              // Total (auto-calculated, editable)
+              // Total (authoritative, editable)
               TextFormField(
                 controller: _totalController,
                 decoration: InputDecoration(
@@ -164,12 +177,16 @@ class _FuelFormState extends ConsumerState<FuelForm> {
                   hintText: l10n.totalHint,
                   prefixText: '৳ ',
                 ),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => _syncRateFromTotal(),
                 validator: (value) {
-                  if (value == null || value.trim().isEmpty) return l10n.errorRequired;
+                  if (value == null || value.trim().isEmpty)
+                    return l10n.errorRequired;
                   final res = parseMoneyInput(value);
                   if (res is Failure) return res.error;
-                  if (res is Success && res.value.paisa <= 0) return l10n.errorPositiveAmount;
+                  if (res is Success && res.value.paisa <= 0)
+                    return l10n.errorPositiveAmount;
                   return null;
                 },
               ),
@@ -179,7 +196,8 @@ class _FuelFormState extends ConsumerState<FuelForm> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: _isSaving ? null : () => Navigator.pop(context),
+                      onPressed:
+                          _isSaving ? null : () => Navigator.pop(context),
                       child: Text(l10n.cancel),
                     ),
                   ),
@@ -188,7 +206,11 @@ class _FuelFormState extends ConsumerState<FuelForm> {
                     child: FilledButton(
                       onPressed: _isSaving ? null : _save,
                       child: _isSaving
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white))
                           : Text(isEditing ? l10n.save : l10n.add),
                     ),
                   ),
@@ -211,37 +233,37 @@ class _FuelFormState extends ConsumerState<FuelForm> {
 
     try {
       final litres = double.parse(toEnDigits(_litresController.text.trim()));
-      final rateRes = parseMoneyInput(_rateController.text);
       final totalRes = parseMoneyInput(_totalController.text);
-
-      final ratePaisa = rateRes is Success ? rateRes.value.paisa : (litres > 0 ? (totalRes is Success ? (totalRes.value.paisa / litres).round() : 0) : 0);
-      final totalPaisa = totalRes is Success ? totalRes.value.paisa : (litres * ratePaisa).round();
+      final totalPaisa = totalRes is Success ? totalRes.value.paisa : 0;
+      final ratePaisa = litres > 0 ? (totalPaisa / litres).round() : 0;
 
       final dao = ref.read(fuelDaoProvider);
       final expenseDao = ref.read(expenseDaoProvider);
 
       if (widget.fuel != null) {
-        // Update linked diesel expense
+        // Update the linked diesel expense without touching its note: this
+        // form does not edit the note, so a partial update must leave it as-is.
         final expenseCompanion = ExpensesCompanion(
           vehicleId: Value(_vehicleId!),
           category: const Value('diesel'),
           amountPaisa: Value(totalPaisa),
           expenseDate: Value(_fuelDate),
-          note: const Value('Fuel purchase'),
           updatedAt: Value(DateTime.now()),
         );
-        await expenseDao.updateWithAudit(expenseCompanion, id: widget.fuel!.expenseId, userNote: 'Fuel expense updated');
+        await expenseDao.updateWithAudit(expenseCompanion,
+            id: widget.fuel!.expenseId, userNote: 'Fuel expense updated');
 
-        // Update fuel record
+        // Update fuel record and preserve its odometer reading.
         final fuelCompanion = FuelRecordsCompanion(
           vehicleId: Value(_vehicleId!),
           litres: Value(litres),
           ratePerLitrePaisa: Value(ratePaisa),
-          odometer: const Value(0),
+          odometer: Value(widget.fuel!.odometer),
           fuelDate: Value(_fuelDate),
           updatedAt: Value(DateTime.now()),
         );
-        await dao.updateWithAudit(fuelCompanion, id: widget.fuel!.id, userNote: 'Fuel record updated');
+        await dao.updateWithAudit(fuelCompanion,
+            id: widget.fuel!.id, userNote: 'Fuel record updated');
       } else {
         // 1. Insert expense first to obtain expense_id
         final expenseCompanion = ExpensesCompanion(
@@ -252,7 +274,8 @@ class _FuelFormState extends ConsumerState<FuelForm> {
           note: const Value('Fuel purchase'),
           updatedAt: Value(DateTime.now()),
         );
-        final expenseId = await expenseDao.insertWithAudit(expenseCompanion, userNote: 'Fuel expense added');
+        final expenseId = await expenseDao.insertWithAudit(expenseCompanion,
+            userNote: 'Fuel expense added');
 
         // 2. Insert fuel record with valid expenseId
         final fuelCompanion = FuelRecordsCompanion(
@@ -270,7 +293,7 @@ class _FuelFormState extends ConsumerState<FuelForm> {
       if (mounted) {
         AppToast.showSuccess(context, l10n.fuelAddedSuccess);
         Navigator.pop(context);
-        ref.invalidate(fuelRecordsProvider(const FuelFilter()));
+        ref.invalidate(fuelRecordsWithAmountsProvider(const FuelFilter()));
         ref.invalidate(expensesProvider(const ExpenseFilter()));
         ref.invalidate(dashboardProvider);
       }
@@ -317,18 +340,22 @@ class _PickerField<T> extends StatelessWidget {
             children: [
               Text(label, style: Theme.of(context).textTheme.labelMedium),
               const SizedBox(height: 8),
-              Text(l10n.noItemsAvailable(label), style: Theme.of(context).textTheme.bodyMedium),
+              Text(l10n.noItemsAvailable(label),
+                  style: Theme.of(context).textTheme.bodyMedium),
             ],
           );
         }
 
         return DropdownButtonFormField<int>(
           value: value,
+          isExpanded: true,
           decoration: InputDecoration(labelText: label),
-          items: items.map((item) => DropdownMenuItem(
-            value: getId(item),
-            child: Text(getLabel(item)),
-          )).toList(),
+          items: items
+              .map((item) => DropdownMenuItem(
+                    value: getId(item),
+                    child: Text(getLabel(item)),
+                  ))
+              .toList(),
           onChanged: onChanged,
           validator: validator,
         );

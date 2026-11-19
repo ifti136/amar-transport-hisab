@@ -32,8 +32,16 @@ abstract class BaseDao<T, C extends Insertable> {
     if (oldRow == null) return false;
 
     final oldValues = rowToMap(oldRow);
-    await (db.update(table)..where((t) => ((t as dynamic).id as Expression<int>).equals(id))).write(companion);
-    final newValues = companionToMap(companion);
+    await (db.update(table)
+          ..where((t) => ((t as dynamic).id as Expression<int>).equals(id)))
+        .write(companion);
+
+    // Audit the final persisted row, not the partial companion. Absent
+    // companion fields are not changes; comparing the full rows avoids
+    // writing false "field cleared" audit entries for untouched columns.
+    final newRow = await getByIdIncludingDeleted(id);
+    final newValues =
+        newRow != null ? rowToMap(newRow) : companionToMap(companion);
     await audit.logUpdate(
       tableName: tableName,
       rowId: id,
@@ -103,14 +111,16 @@ abstract class BaseDao<T, C extends Insertable> {
   // Watch all active rows
   Stream<List<dynamic>> watchAll() {
     return (db.select(table)
-          ..where((t) => ((t as dynamic).deletedAt as Expression<DateTime>).isNull()))
+          ..where((t) =>
+              ((t as dynamic).deletedAt as Expression<DateTime>).isNull()))
         .watch();
   }
 
   // Get all active rows
   Future<List<dynamic>> getAll() async {
     return (db.select(table)
-          ..where((t) => ((t as dynamic).deletedAt as Expression<DateTime>).isNull()))
+          ..where((t) =>
+              ((t as dynamic).deletedAt as Expression<DateTime>).isNull()))
         .get();
   }
 

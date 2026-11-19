@@ -22,7 +22,8 @@ final fuelDaoProvider = Provider<FuelDao>((ref) {
 final photoServiceProvider = Provider<PhotoService>((ref) => PhotoService());
 
 /// Stream of expenses with filters
-final expensesProvider = StreamProvider.family<List<Expense>, ExpenseFilter>((ref, filter) {
+final expensesProvider =
+    StreamProvider.family<List<Expense>, ExpenseFilter>((ref, filter) {
   final dao = ref.watch(expenseDaoProvider);
   return dao.watchExpenses(
     from: filter.from,
@@ -86,9 +87,23 @@ class ExpenseFilter {
 }
 
 /// Stream of fuel records with filters
-final fuelRecordsProvider = StreamProvider.family<List<FuelRecord>, FuelFilter>((ref, filter) {
+final fuelRecordsProvider =
+    StreamProvider.family<List<FuelRecord>, FuelFilter>((ref, filter) {
   final dao = ref.watch(fuelDaoProvider);
   return dao.watchFuelRecords(
+    from: filter.from,
+    to: filter.to,
+    vehicleId: filter.vehicleId,
+  );
+});
+
+/// Stream of fuel records paired with the authoritative linked expense
+/// amount (A28/D2). Prefer this over rate * litres for every display.
+final fuelRecordsWithAmountsProvider =
+    StreamProvider.family<List<FuelRecordWithAmount>, FuelFilter>(
+        (ref, filter) {
+  final dao = ref.watch(fuelDaoProvider);
+  return dao.watchFuelRecordsWithAmounts(
     from: filter.from,
     to: filter.to,
     vehicleId: filter.vehicleId,
@@ -129,14 +144,13 @@ class FuelFilter {
           vehicleId == other.vehicleId;
 
   @override
-  int get hashCode =>
-      from.hashCode ^
-      to.hashCode ^
-      vehicleId.hashCode;
+  int get hashCode => from.hashCode ^ to.hashCode ^ vehicleId.hashCode;
 }
 
 /// Provider for fuel consumption
-final fuelConsumptionProvider = FutureProvider.family<FuelConsumption?, FuelConsumptionFilter>((ref, filter) async {
+final fuelConsumptionProvider =
+    FutureProvider.family<FuelConsumption?, FuelConsumptionFilter>(
+        (ref, filter) async {
   final dao = ref.watch(fuelDaoProvider);
   return dao.getFuelConsumption(filter.vehicleId, filter.from, filter.to);
 });

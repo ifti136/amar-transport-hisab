@@ -32,7 +32,7 @@ class _FuelRegisterReportState extends ConsumerState<FuelRegisterReport> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final fuelAsync = ref.watch(fuelRecordsProvider(FuelFilter(
+    final fuelAsync = ref.watch(fuelRecordsWithAmountsProvider(FuelFilter(
       from: _dateRange.start,
       to: _dateRange.end,
       vehicleId: _vehicleId,
@@ -54,15 +54,17 @@ class _FuelRegisterReportState extends ConsumerState<FuelRegisterReport> {
         final rows = <List<String>>[];
 
         for (final r in records) {
-          totalLitres += r.litres;
-          final cost = (r.litres * r.ratePerLitrePaisa).round();
+          final record = r.record;
+          totalLitres += record.litres;
+          final cost = r.amountPaisa;
           totalCost += cost;
-          final vehicle = vehicles.firstWhereOrNull((v) => v.id == r.vehicleId);
+          final vehicle =
+              vehicles.firstWhereOrNull((v) => v.id == record.vehicleId);
 
           rows.add([
-            formatDate(r.fuelDate, short: true, context: context),
-            vehicle?.regNo ?? 'Vehicle #${r.vehicleId}', // i18n-ignore
-            formatLitres(r.litres, context: context),
+            formatDate(record.fuelDate, short: true, context: context),
+            vehicle?.regNo ?? 'Vehicle #${record.vehicleId}', // i18n-ignore
+            formatLitres(record.litres, context: context),
             formatMoney(Money.paisa(r.ratePerLitrePaisa), context: context),
             formatMoney(Money.paisa(cost), context: context),
           ]);
@@ -85,13 +87,15 @@ class _FuelRegisterReportState extends ConsumerState<FuelRegisterReport> {
           selectedVehicleId: _vehicleId,
           onDateRangeChanged: (range) => setState(() => _dateRange = range),
           onVehicleChanged: (id) => setState(() => _vehicleId = id),
-          onExportExcel: (range, vehicleId) => ReportExportHelper.exportAndShareExcel(
+          onExportExcel: (range, vehicleId) =>
+              ReportExportHelper.exportAndShareExcel(
             title: l10n.reportFuelRegister,
             headers: headers,
             rows: rows,
             totals: totals,
           ),
-          onExportPdf: (range, vehicleId) => ReportExportHelper.exportAndSharePdf(
+          onExportPdf: (range, vehicleId) =>
+              ReportExportHelper.exportAndSharePdf(
             title: l10n.reportFuelRegister,
             headers: headers,
             rows: rows,

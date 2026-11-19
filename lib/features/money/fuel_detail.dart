@@ -11,12 +11,20 @@ import 'package:transport_hisab/features/money/fuel_form.dart';
 class FuelDetail extends ConsumerWidget {
   final FuelRecord record;
 
-  const FuelDetail({super.key, required this.record});
+  /// Authoritative linked-expense amount when available.
+  final int? amountPaisa;
+
+  const FuelDetail({super.key, required this.record, this.amountPaisa});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final totalPaisa =
+        amountPaisa ?? (record.ratePerLitrePaisa * record.litres).round();
+    final ratePaisa = record.litres > 0
+        ? (totalPaisa / record.litres).round()
+        : record.ratePerLitrePaisa;
 
     return Scaffold(
       appBar: AppBar(
@@ -48,17 +56,20 @@ class FuelDetail extends ConsumerWidget {
                     children: [
                       CircleAvatar(
                         backgroundColor: theme.colorScheme.primaryContainer,
-                        child: Icon(Icons.local_gas_station, color: theme.colorScheme.primary),
+                        child: Icon(Icons.local_gas_station,
+                            color: theme.colorScheme.primary),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(l10n.fuelDetailTitle(record.id), style: theme.textTheme.headlineSmall),
+                            Text(l10n.fuelDetailTitle(record.id),
+                                style: theme.textTheme.headlineSmall),
                             Text(
                               formatDate(record.fuelDate, context: context),
-                              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -66,12 +77,27 @@ class FuelDetail extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  _DetailRow(label: l10n.vehicleLabel, value: 'Vehicle #${record.vehicleId}'),
-                  _DetailRow(label: l10n.litresLabel, value: formatLitres(record.litres, context: context)),
-                  _DetailRow(label: l10n.rateLabel, value: formatMoney(Money.paisa(record.ratePerLitrePaisa), context: context) + '/L'),
-                  _DetailRow(label: l10n.totalLabel, value: formatMoney(Money.paisa((record.ratePerLitrePaisa * record.litres).round()), context: context)),
-                  _DetailRow(label: l10n.odometerLabel, value: '${record.odometer} km'),
-                  _DetailRow(label: l10n.dateLabel, value: formatDate(record.fuelDate, context: context)),
+                  _DetailRow(
+                      label: l10n.vehicleLabel,
+                      value: 'Vehicle #${record.vehicleId}'),
+                  _DetailRow(
+                      label: l10n.litresLabel,
+                      value: formatLitres(record.litres, context: context)),
+                  _DetailRow(
+                      label: l10n.rateLabel,
+                      value: formatMoney(Money.paisa(ratePaisa),
+                              context: context) +
+                          '/L'),
+                  _DetailRow(
+                      label: l10n.totalLabel,
+                      value: formatMoney(Money.paisa(totalPaisa),
+                          context: context)),
+                  _DetailRow(
+                      label: l10n.odometerLabel,
+                      value: '${record.odometer} km'),
+                  _DetailRow(
+                      label: l10n.dateLabel,
+                      value: formatDate(record.fuelDate, context: context)),
                 ],
               ),
             ),
@@ -89,7 +115,11 @@ class FuelDetail extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => FuelForm(fuel: record),
+      builder: (context) => FuelForm(
+        fuel: record,
+        amountPaisa:
+            amountPaisa ?? (record.ratePerLitrePaisa * record.litres).round(),
+      ),
     );
   }
 
@@ -110,23 +140,28 @@ class FuelDetail extends ConsumerWidget {
               try {
                 final dao = ref.read(fuelDaoProvider);
                 final expenseDao = ref.read(expenseDaoProvider);
-                await dao.softDeleteWithAudit(record.id, userNote: 'Fuel record deleted');
-                await expenseDao.softDeleteWithAudit(record.expenseId, userNote: 'Linked fuel expense deleted');
+                await dao.softDeleteWithAudit(record.id,
+                    userNote: 'Fuel record deleted');
+                await expenseDao.softDeleteWithAudit(record.expenseId,
+                    userNote: 'Linked fuel expense deleted');
                 if (context.mounted) {
                   Navigator.pop(context);
                   Navigator.pop(context);
-                  ref.invalidate(fuelRecordsProvider(const FuelFilter()));
+                  ref.invalidate(
+                      fuelRecordsWithAmountsProvider(const FuelFilter()));
                   ref.invalidate(expensesProvider(const ExpenseFilter()));
                   ref.invalidate(dashboardProvider);
                   AppToast.showSuccess(context, l10n.deleteSuccess);
                 }
               } catch (e) {
                 if (context.mounted) {
-                  AppToast.showError(context, l10n.operationFailed(e.toString()));
+                  AppToast.showError(
+                      context, l10n.operationFailed(e.toString()));
                 }
               }
             },
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error),
             child: Text(l10n.delete),
           ),
         ],
@@ -151,7 +186,9 @@ class _DetailRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 100,
-            child: Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            child: Text(label,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ),
           Expanded(child: Text(value, style: theme.textTheme.bodyMedium)),
         ],
@@ -173,7 +210,8 @@ class _LinkedExpense extends ConsumerWidget {
     return FutureBuilder<Expense?>(
       future: ref.read(expenseDaoProvider).getById(expenseId),
       builder: (context, snapshot) {
-        if (!snapshot.hasData || snapshot.data == null) return const SizedBox.shrink();
+        if (!snapshot.hasData || snapshot.data == null)
+          return const SizedBox.shrink();
         final expense = snapshot.data!;
 
         return Card(
@@ -185,9 +223,16 @@ class _LinkedExpense extends ConsumerWidget {
               children: [
                 Text(l10n.addExpenseTitle, style: theme.textTheme.titleMedium),
                 const SizedBox(height: 12),
-                _DetailRow(label: l10n.categoryLabel, value: _getCategoryLabel(l10n, expense.category)),
-                _DetailRow(label: l10n.amountLabel, value: formatMoney(Money.paisa(expense.amountPaisa), context: context)),
-                _DetailRow(label: l10n.dateLabel, value: formatDate(expense.expenseDate, context: context)),
+                _DetailRow(
+                    label: l10n.categoryLabel,
+                    value: _getCategoryLabel(l10n, expense.category)),
+                _DetailRow(
+                    label: l10n.amountLabel,
+                    value: formatMoney(Money.paisa(expense.amountPaisa),
+                        context: context)),
+                _DetailRow(
+                    label: l10n.dateLabel,
+                    value: formatDate(expense.expenseDate, context: context)),
                 if (expense.note != null && expense.note!.isNotEmpty)
                   _DetailRow(label: l10n.noteLabel, value: expense.note!),
               ],
@@ -200,14 +245,22 @@ class _LinkedExpense extends ConsumerWidget {
 
   String _getCategoryLabel(AppLocalizations l10n, String category) {
     switch (category) {
-      case 'diesel': return l10n.category_diesel;
-      case 'toll': return l10n.category_toll;
-      case 'repair': return l10n.category_repair;
-      case 'maintenance': return l10n.category_maintenance;
-      case 'insurance': return l10n.category_insurance;
-      case 'fitness': return l10n.category_fitness;
-      case 'tax_token': return l10n.category_tax_token;
-      default: return l10n.category_other;
+      case 'diesel':
+        return l10n.category_diesel;
+      case 'toll':
+        return l10n.category_toll;
+      case 'repair':
+        return l10n.category_repair;
+      case 'maintenance':
+        return l10n.category_maintenance;
+      case 'insurance':
+        return l10n.category_insurance;
+      case 'fitness':
+        return l10n.category_fitness;
+      case 'tax_token':
+        return l10n.category_tax_token;
+      default:
+        return l10n.category_other;
     }
   }
 }

@@ -66,6 +66,51 @@ class VehicleDao extends BaseDao<Vehicles, VehiclesCompanion> {
         .watch();
   }
 
+  /// True when the vehicle owns any financial history. Deleting such a
+  /// vehicle would orphan money rows, so the UI asks the owner to mark it
+  /// sold/retired instead.
+  Future<bool> hasHistory(int vehicleId) async {
+    final trips = await (db.select(db.trips)
+          ..where((t) => t.vehicleId.equals(vehicleId) & t.deletedAt.isNull())
+          ..limit(1))
+        .get();
+    if (trips.isNotEmpty) return true;
+
+    final expenses = await (db.select(db.expenses)
+          ..where((t) => t.vehicleId.equals(vehicleId) & t.deletedAt.isNull())
+          ..limit(1))
+        .get();
+    if (expenses.isNotEmpty) return true;
+
+    final fuel = await (db.select(db.fuelRecords)
+          ..where((t) => t.vehicleId.equals(vehicleId) & t.deletedAt.isNull())
+          ..limit(1))
+        .get();
+    if (fuel.isNotEmpty) return true;
+
+    final loans = await (db.select(db.vehicleLoans)
+          ..where((t) => t.vehicleId.equals(vehicleId) & t.deletedAt.isNull()))
+        .get();
+    if (loans.isNotEmpty) {
+      final loanIds = loans.map((l) => l.id).toList();
+      final installments = await (db.select(db.loanInstallments)
+            ..where((t) => t.loanId.isIn(loanIds) & t.deletedAt.isNull())
+            ..limit(1))
+          .get();
+      if (installments.isNotEmpty) return true;
+      // The loan row itself is historical even before the first installment.
+      return true;
+    }
+
+    return false;
+  }
+
+  @override
+  Future<bool> softDeleteWithAudit(int id, {String? userNote}) async {
+    if (await hasHistory(id)) return false;
+    return super.softDeleteWithAudit(id, userNote: userNote);
+  }
+
   // Get last odometer reading for a vehicle
   Future<int?> getLastOdometer(int vehicleId) async {
     // Check trips for end_odo

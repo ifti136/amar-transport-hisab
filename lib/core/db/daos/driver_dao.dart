@@ -63,6 +63,28 @@ class DriverDao extends BaseDao<Drivers, DriversCompanion> {
         .watch();
   }
 
+  /// True when the driver owns trips or transaction history. Such drivers
+  /// must be marked inactive rather than deleted.
+  Future<bool> hasHistory(int driverId) async {
+    final trips = await (db.select(db.trips)
+          ..where((t) => t.driverId.equals(driverId) & t.deletedAt.isNull())
+          ..limit(1))
+        .get();
+    if (trips.isNotEmpty) return true;
+
+    final transactions = await (db.select(db.driverTransactions)
+          ..where((t) => t.driverId.equals(driverId) & t.deletedAt.isNull())
+          ..limit(1))
+        .get();
+    return transactions.isNotEmpty;
+  }
+
+  @override
+  Future<bool> softDeleteWithAudit(int id, {String? userNote}) async {
+    if (await hasHistory(id)) return false;
+    return super.softDeleteWithAudit(id, userNote: userNote);
+  }
+
   // Check if salary_earned exists for a driver in a given month
   Future<bool> hasSalaryEarnedForMonth(int driverId, DateTime month) async {
     final startOfMonth = DateTime(month.year, month.month, 1);

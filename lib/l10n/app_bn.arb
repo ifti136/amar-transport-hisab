@@ -822,6 +822,32 @@
   "@confirmDeleteVehicle": {
     "description": "Confirm delete vehicle dialog"
   },
+  "confirmDeleteTripWithChildren": "এই ট্রিপটি মুছলে {payments}টি পেমেন্ট, {expenses}টি খরচ এবং {fuel}টি ফুয়েল রেকর্ডও মুছে যাবে। এটি ফিরিয়ে আনা যাবে না।",
+  "@confirmDeleteTripWithChildren": {
+    "description": "Confirm cascade delete of a trip with financial children",
+    "placeholders": {
+      "payments": {
+        "type": "int",
+        "description": "Number of customer payments"
+      },
+      "expenses": {
+        "type": "int",
+        "description": "Number of trip expenses"
+      },
+      "fuel": {
+        "type": "int",
+        "description": "Number of linked fuel records"
+      }
+    }
+  },
+  "vehicleHasHistory": "এই গাড়িটির আর্থিক ইতিহাস আছে, তাই মুছে ফেলা যাবে না। পরিবর্তে এটিকে বিক্রি বা অবসরপ্রাপ্ত হিসেবে চিহ্নিত করুন।",
+  "@vehicleHasHistory": {
+    "description": "Guidance when a vehicle has history and cannot be deleted"
+  },
+  "driverHasHistory": "এই ড্রাইভারের আর্থিক ইতিহাস আছে, তাই মুছে ফেলা যাবে না। পরিবর্তে ড্রাইভারকে নিষ্ক্রিয় হিসেবে চিহ্নিত করুন।",
+  "@driverHasHistory": {
+    "description": "Guidance when a driver has history and cannot be deleted"
+  },
   "driverNameHint": "ড্রাইভারের নাম",
   "@driverNameHint": {
     "description": "Driver name hint"

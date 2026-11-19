@@ -25,7 +25,8 @@ class OpeningBalancesScreen extends ConsumerWidget {
       body: allBalancesAsync.when(
         data: (balances) {
           final cash = balances['cash'] as int? ?? 0;
-          final driverBalances = (balances['drivers'] as Map<int, int>?) ?? <int, int>{};
+          final driverBalances =
+              (balances['drivers'] as Map<int, int>?) ?? <int, int>{};
 
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -37,7 +38,8 @@ class OpeningBalancesScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(l10n.openingCashLabel, style: Theme.of(context).textTheme.titleMedium),
+                      Text(l10n.openingCashLabel,
+                          style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: 12),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -45,15 +47,23 @@ class OpeningBalancesScreen extends ConsumerWidget {
                           Expanded(
                             child: Text(
                               formatMoney(Money.paisa(cash), context: context),
-                              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .headlineMedium
+                                  ?.copyWith(
                                     color: cash >= 0
-                                        ? Theme.of(context).extension<AppSemanticColors>()?.success
-                                        : Theme.of(context).extension<AppSemanticColors>()?.danger,
+                                        ? Theme.of(context)
+                                            .extension<AppSemanticColors>()
+                                            ?.success
+                                        : Theme.of(context)
+                                            .extension<AppSemanticColors>()
+                                            ?.danger,
                                   ),
                             ),
                           ),
                           FilledButton.icon(
-                            onPressed: () => _editOpeningCash(context, ref, cash),
+                            onPressed: () =>
+                                _editOpeningCash(context, ref, cash),
                             icon: const Icon(Icons.edit),
                             label: Text(l10n.edit),
                           ),
@@ -68,7 +78,10 @@ class OpeningBalancesScreen extends ConsumerWidget {
               // Customer Opening Balances Header
               Text(
                 l10n.customerOpeningLabel,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               customersAsync.when(
@@ -77,7 +90,8 @@ class OpeningBalancesScreen extends ConsumerWidget {
                     return Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
-                        child: Text(l10n.noCustomerOpeningBalances, style: Theme.of(context).textTheme.bodyMedium),
+                        child: Text(l10n.noCustomerOpeningBalances,
+                            style: Theme.of(context).textTheme.bodyMedium),
                       ),
                     );
                   }
@@ -90,18 +104,27 @@ class OpeningBalancesScreen extends ConsumerWidget {
                           leading: const CircleAvatar(
                             child: Icon(Icons.person_outline),
                           ),
-                          title: Text(customer.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          title: Text(customer.name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600)),
                           subtitle: Text(customer.phone ?? ''),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                formatMoney(Money.paisa(amount), context: context),
+                                formatMoney(Money.paisa(amount),
+                                    context: context),
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: amount > 0
-                                      ? Theme.of(context).extension<AppSemanticColors>()?.danger
-                                      : null,
+                                      ? Theme.of(context)
+                                          .extension<AppSemanticColors>()
+                                          ?.danger
+                                      : amount < 0
+                                          ? Theme.of(context)
+                                              .extension<AppSemanticColors>()
+                                              ?.success
+                                          : null,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -123,7 +146,8 @@ class OpeningBalancesScreen extends ConsumerWidget {
                     }).toList(),
                   );
                 },
-                loading: () => const Center(child: Padding(
+                loading: () => const Center(
+                    child: Padding(
                   padding: EdgeInsets.all(16.0),
                   child: CircularProgressIndicator(),
                 )),
@@ -139,7 +163,10 @@ class OpeningBalancesScreen extends ConsumerWidget {
               // Driver Opening Balances Header
               Text(
                 l10n.driverOpeningLabel,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               driversAsync.when(
@@ -148,7 +175,8 @@ class OpeningBalancesScreen extends ConsumerWidget {
                     return Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
-                        child: Text(l10n.noDriverOpeningBalances, style: Theme.of(context).textTheme.bodyMedium),
+                        child: Text(l10n.noDriverOpeningBalances,
+                            style: Theme.of(context).textTheme.bodyMedium),
                       ),
                     );
                   }
@@ -161,17 +189,22 @@ class OpeningBalancesScreen extends ConsumerWidget {
                           leading: const CircleAvatar(
                             child: Icon(Icons.directions_car_outlined),
                           ),
-                          title: Text(driver.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          title: Text(driver.name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600)),
                           subtitle: Text(driver.phone ?? ''),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                formatMoney(Money.paisa(amount), context: context),
+                                formatMoney(Money.paisa(amount),
+                                    context: context),
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: amount > 0
-                                      ? Theme.of(context).extension<AppSemanticColors>()?.warning
+                                      ? Theme.of(context)
+                                          .extension<AppSemanticColors>()
+                                          ?.warning
                                       : null,
                                 ),
                               ),
@@ -194,7 +227,8 @@ class OpeningBalancesScreen extends ConsumerWidget {
                     }).toList(),
                   );
                 },
-                loading: () => const Center(child: Padding(
+                loading: () => const Center(
+                    child: Padding(
                   padding: EdgeInsets.all(16.0),
                   child: CircularProgressIndicator(),
                 )),
@@ -209,12 +243,14 @@ class OpeningBalancesScreen extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(child: Text(l10n.errorLoadingBalances(error.toString()))),
+        error: (error, stack) =>
+            Center(child: Text(l10n.errorLoadingBalances(error.toString()))),
       ),
     );
   }
 
-  void _editOpeningCash(BuildContext context, WidgetRef ref, int currentAmount) {
+  void _editOpeningCash(
+      BuildContext context, WidgetRef ref, int currentAmount) {
     final l10n = AppLocalizations.of(context)!;
     final controller = TextEditingController(
       text: currentAmount == 0 ? '' : (currentAmount / 100).toStringAsFixed(2),
@@ -263,11 +299,13 @@ class OpeningBalancesScreen extends ConsumerWidget {
                   ref.invalidate(dashboardProvider);
                   if (dialogCtx.mounted) {
                     Navigator.pop(dialogCtx);
-                    AppToast.showSuccess(context, l10n.openingCashUpdatedSuccess);
+                    AppToast.showSuccess(
+                        context, l10n.openingCashUpdatedSuccess);
                   }
                 } catch (e) {
                   if (dialogCtx.mounted) {
-                    AppToast.showError(context, l10n.operationFailed(e.toString()));
+                    AppToast.showError(
+                        context, l10n.operationFailed(e.toString()));
                   }
                 }
               },
@@ -296,7 +334,8 @@ class OpeningBalancesScreen extends ConsumerWidget {
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (dialogCtx, setState) => AlertDialog(
-          title: Text('${l10n.customerOpeningLabel}: $customerName'), // i18n-ignore
+          title: Text(
+              '${l10n.customerOpeningLabel}: $customerName'), // i18n-ignore
           content: TextField(
             controller: controller,
             autofocus: true,
@@ -337,11 +376,13 @@ class OpeningBalancesScreen extends ConsumerWidget {
                   ref.invalidate(dashboardProvider);
                   if (dialogCtx.mounted) {
                     Navigator.pop(dialogCtx);
-                    AppToast.showSuccess(context, l10n.customerBalanceUpdatedSuccess);
+                    AppToast.showSuccess(
+                        context, l10n.customerBalanceUpdatedSuccess);
                   }
                 } catch (e) {
                   if (dialogCtx.mounted) {
-                    AppToast.showError(context, l10n.operationFailed(e.toString()));
+                    AppToast.showError(
+                        context, l10n.operationFailed(e.toString()));
                   }
                 }
               },
@@ -411,11 +452,13 @@ class OpeningBalancesScreen extends ConsumerWidget {
                   ref.invalidate(dashboardProvider);
                   if (dialogCtx.mounted) {
                     Navigator.pop(dialogCtx);
-                    AppToast.showSuccess(context, l10n.driverBalanceUpdatedSuccess);
+                    AppToast.showSuccess(
+                        context, l10n.driverBalanceUpdatedSuccess);
                   }
                 } catch (e) {
                   if (dialogCtx.mounted) {
-                    AppToast.showError(context, l10n.operationFailed(e.toString()));
+                    AppToast.showError(
+                        context, l10n.operationFailed(e.toString()));
                   }
                 }
               },
