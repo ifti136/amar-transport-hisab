@@ -44,7 +44,8 @@ class SettingsScreen extends ConsumerWidget {
               ),
               subtitle: Text(l10n.businessNameDesc),
               trailing: const Icon(Icons.edit_outlined),
-              onTap: () => _showEditBusinessNameDialog(context, ref, businessName),
+              onTap: () =>
+                  _showEditBusinessNameDialog(context, ref, businessName),
             ),
           ),
 
@@ -57,20 +58,26 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.languageLabel, style: Theme.of(context).textTheme.titleSmall),
+                  Text(l10n.languageLabel,
+                      style: Theme.of(context).textTheme.titleSmall),
                   const SizedBox(height: 8),
                   SegmentedButton<String>(
                     segments: const [
-                      ButtonSegment(value: 'bn', label: Text('বাংলা')), // i18n-ignore
-                      ButtonSegment(value: 'en', label: Text('English')), // i18n-ignore
+                      ButtonSegment(
+                          value: 'bn', label: Text('বাংলা')), // i18n-ignore
+                      ButtonSegment(
+                          value: 'en', label: Text('English')), // i18n-ignore
                     ],
                     selected: {currentLocale.languageCode},
                     onSelectionChanged: (set) {
-                      ref.read(localeProvider.notifier).setLocale(Locale(set.first));
+                      ref
+                          .read(localeProvider.notifier)
+                          .setLocale(Locale(set.first));
                     },
                   ),
                   const Divider(height: 24),
-                  Text(l10n.themeLabel, style: Theme.of(context).textTheme.titleSmall),
+                  Text(l10n.themeLabel,
+                      style: Theme.of(context).textTheme.titleSmall),
                   const SizedBox(height: 8),
                   SegmentedButton<ThemeMode>(
                     segments: [
@@ -92,7 +99,9 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                     selected: {currentTheme},
                     onSelectionChanged: (set) {
-                      ref.read(themeModeProvider.notifier).setThemeMode(set.first);
+                      ref
+                          .read(themeModeProvider.notifier)
+                          .setThemeMode(set.first);
                     },
                   ),
                 ],
@@ -105,8 +114,10 @@ class SettingsScreen extends ConsumerWidget {
           Card(
             margin: const EdgeInsets.only(bottom: 16),
             child: ListTile(
-              leading: const Icon(Icons.account_balance_wallet_outlined, size: 28),
-              title: Text(l10n.openingBalancesLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+              leading:
+                  const Icon(Icons.account_balance_wallet_outlined, size: 28),
+              title: Text(l10n.openingBalancesLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(
                 '${l10n.openingCashLabel}, ${l10n.customerOpeningLabel}, ${l10n.driverOpeningLabel}',
                 style: Theme.of(context).textTheme.bodySmall,
@@ -122,7 +133,8 @@ class SettingsScreen extends ConsumerWidget {
             margin: const EdgeInsets.only(bottom: 16),
             child: SwitchListTile(
               secondary: const Icon(Icons.fingerprint, size: 28),
-              title: Text(l10n.appLockLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+              title: Text(l10n.appLockLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(l10n.appLockDesc),
               value: appLockEnabled,
               onChanged: (val) async {
@@ -131,10 +143,14 @@ class SettingsScreen extends ConsumerWidget {
                   localizedReason: l10n.unlockReason,
                 );
                 if (authenticated) {
-                  await ref.read(appLockEnabledProvider.notifier).setEnabled(val);
+                  await ref
+                      .read(appLockEnabledProvider.notifier)
+                      .setEnabled(val);
                 } else if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Authentication failed or cancelled')), // i18n-ignore
+                    const SnackBar(
+                        content: Text(
+                            'Authentication failed or cancelled')), // i18n-ignore
                   );
                 }
               },
@@ -148,12 +164,16 @@ class SettingsScreen extends ConsumerWidget {
             child: Column(
               children: [
                 SwitchListTile(
-                  secondary: const Icon(Icons.notifications_active_outlined, size: 28),
-                  title: Text(l10n.notificationsLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  secondary:
+                      const Icon(Icons.notifications_active_outlined, size: 28),
+                  title: Text(l10n.notificationsLabel,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(l10n.notificationsDesc),
                   value: expiryAlertsEnabled,
                   onChanged: (val) {
-                    ref.read(expiryAlertsEnabledProvider.notifier).setEnabled(val);
+                    ref
+                        .read(expiryAlertsEnabledProvider.notifier)
+                        .setEnabled(val);
                   },
                 ),
                 if (expiryAlertsEnabled && expiryAlerts.isNotEmpty) ...[
@@ -165,11 +185,13 @@ class SettingsScreen extends ConsumerWidget {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 20),
+                            const Icon(Icons.warning_amber_rounded,
+                                color: Colors.orange, size: 20),
                             const SizedBox(width: 8),
                             Text(
                               '${expiryAlerts.length} ${l10n.reportExpiryAlerts}',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -180,13 +202,17 @@ class SettingsScreen extends ConsumerWidget {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text('${item.regNo} - ${item.documentType}'), // i18n-ignore
+                                Text(
+                                  '${item.regNo} - ${expiryDocumentLabel(l10n, item.documentType)}',
+                                ),
                                 Text(
                                   item.isExpired
-                                      ? 'Expired (${item.expiryDate})'
-                                      : '${item.daysRemaining} days left',
+                                      ? '${l10n.expiryExpired} (${item.expiryDate})'
+                                      : l10n.expiryDaysLeft(item.daysRemaining),
                                   style: TextStyle(
-                                    color: item.isExpired ? Colors.red : Colors.orange,
+                                    color: item.isExpired
+                                        ? Colors.red
+                                        : Colors.orange,
                                     fontWeight: FontWeight.w600,
                                     fontSize: 12,
                                   ),
@@ -199,7 +225,7 @@ class SettingsScreen extends ConsumerWidget {
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: Text(
-                              '+${expiryAlerts.length - 3} more in Reports',
+                              l10n.moreExpiryInReports(expiryAlerts.length - 3),
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),
@@ -219,15 +245,18 @@ class SettingsScreen extends ConsumerWidget {
               children: [
                 ListTile(
                   leading: const Icon(Icons.backup_outlined, size: 28),
-                  title: Text(l10n.backupTitle, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Export database or restore from previous backup file'), // i18n-ignore
+                  title: Text(l10n.backupTitle,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: const Text(
+                      'Export database or restore from previous backup file'), // i18n-ignore
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push('/settings/backup'),
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
                   secondary: const Icon(Icons.cloud_upload_outlined, size: 28),
-                  title: Text(l10n.cloudBackupLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(l10n.cloudBackupLabel,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(
                     lastCloudSync != null
                         ? '${l10n.cloudBackupDesc} (Last: $lastCloudSync)'
@@ -235,7 +264,9 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   value: cloudBackupEnabled,
                   onChanged: (val) {
-                    ref.read(cloudBackupEnabledProvider.notifier).setEnabled(val);
+                    ref
+                        .read(cloudBackupEnabledProvider.notifier)
+                        .setEnabled(val);
                   },
                 ),
                 if (cloudBackupEnabled)
@@ -249,11 +280,14 @@ class SettingsScreen extends ConsumerWidget {
                             label: Text(l10n.cloudBackupExport),
                             onPressed: () async {
                               try {
-                                await CloudBackupService.exportEncryptedCloudBackup(ref);
+                                await CloudBackupService
+                                    .exportEncryptedCloudBackup(ref);
                               } catch (e) {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Export failed: $e')), // i18n-ignore
+                                    SnackBar(
+                                        content: Text(
+                                            'Export failed: $e')), // i18n-ignore
                                   );
                                 }
                               }
@@ -325,7 +359,8 @@ class SettingsScreen extends ConsumerWidget {
             margin: const EdgeInsets.only(bottom: 16),
             child: ListTile(
               leading: const Icon(Icons.help_outline, size: 28),
-              title: Text(l10n.walkthroughTitle, style: const TextStyle(fontWeight: FontWeight.w600)),
+              title: Text(l10n.walkthroughTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(l10n.walkthroughDesc),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/onboarding'),
@@ -346,8 +381,10 @@ class SettingsScreen extends ConsumerWidget {
                   fit: BoxFit.contain,
                 ),
               ),
-              title: Text(l10n.aboutTitle, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: const Text('Amar Transport Hisab v0.3.0 • Iftekharul Islam'), // i18n-ignore
+              title: Text(l10n.aboutTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: const Text(
+                  'Amar Transport Hisab v0.3.0 • Iftekharul Islam'), // i18n-ignore
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/settings/about'),
             ),
@@ -357,7 +394,8 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  void _showEditBusinessNameDialog(BuildContext context, WidgetRef ref, String currentName) {
+  void _showEditBusinessNameDialog(
+      BuildContext context, WidgetRef ref, String currentName) {
     final l10n = AppLocalizations.of(context)!;
     final controller = TextEditingController(text: currentName);
 
@@ -381,7 +419,9 @@ class SettingsScreen extends ConsumerWidget {
           FilledButton(
             onPressed: () async {
               final newName = controller.text.trim();
-              await ref.read(businessNameProvider.notifier).setBusinessName(newName);
+              await ref
+                  .read(businessNameProvider.notifier)
+                  .setBusinessName(newName);
               if (ctx.mounted) {
                 Navigator.of(ctx).pop();
                 AppToast.showSuccess(context, l10n.businessNameSaved);

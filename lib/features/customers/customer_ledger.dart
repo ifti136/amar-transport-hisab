@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/add_action.dart';
@@ -16,7 +17,8 @@ class CustomerLedgerScreen extends ConsumerStatefulWidget {
   const CustomerLedgerScreen({super.key, required this.customer});
 
   @override
-  ConsumerState<CustomerLedgerScreen> createState() => _CustomerLedgerScreenState();
+  ConsumerState<CustomerLedgerScreen> createState() =>
+      _CustomerLedgerScreenState();
 }
 
 class _CustomerLedgerScreenState extends ConsumerState<CustomerLedgerScreen> {
@@ -28,7 +30,7 @@ class _CustomerLedgerScreenState extends ConsumerState<CustomerLedgerScreen> {
     super.initState();
     final now = DateTime.now();
     _from = DateTime(now.year, now.month, 1);
-    _to = DateTime(now.year, now.month + 1, 0, 23, 59, 59);
+    _to = endOfDay(DateTime(now.year, now.month + 1, 0));
   }
 
   @override
@@ -108,12 +110,16 @@ class _CustomerLedgerScreenState extends ConsumerState<CustomerLedgerScreen> {
       context: context,
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
-      initialDateRange: DateTimeRange(start: _from, end: _to),
+      initialDateRange: DateTimeRange(
+        start: startOfDay(_from),
+        end: startOfDay(_to),
+      ),
     );
     if (picked != null) {
+      final bounds = inclusiveDateBounds(picked.start, picked.end);
       setState(() {
-        _from = picked.start;
-        _to = picked.end;
+        _from = bounds.from;
+        _to = bounds.to;
       });
     }
   }
@@ -160,21 +166,24 @@ class _SummaryCard extends StatelessWidget {
                 Expanded(
                   child: _SummaryItem(
                     label: l10n.customerOpeningLabel,
-                    value: formatMoney(Money.paisa(ledger.openingPaisa), context: context),
+                    value: formatMoney(Money.paisa(ledger.openingPaisa),
+                        context: context),
                     color: theme.colorScheme.onSurface,
                   ),
                 ),
                 Expanded(
                   child: _SummaryItem(
                     label: l10n.totalFares,
-                    value: formatMoney(Money.paisa(totalFares), context: context),
+                    value:
+                        formatMoney(Money.paisa(totalFares), context: context),
                     color: semantic.success,
                   ),
                 ),
                 Expanded(
                   child: _SummaryItem(
                     label: l10n.totalPayments,
-                    value: formatMoney(Money.paisa(totalPayments), context: context),
+                    value: formatMoney(Money.paisa(totalPayments),
+                        context: context),
                     color: semantic.danger,
                   ),
                 ),
@@ -186,11 +195,15 @@ class _SummaryCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(l10n.closingBalanceLabel, style: theme.textTheme.titleMedium),
+                Text(l10n.closingBalanceLabel,
+                    style: theme.textTheme.titleMedium),
                 Text(
-                  formatMoney(Money.paisa(ledger.closingPaisa), context: context),
+                  formatMoney(Money.paisa(ledger.closingPaisa),
+                      context: context),
                   style: theme.textTheme.titleLarge?.copyWith(
-                    color: ledger.closingPaisa >= 0 ? semantic.success : semantic.danger,
+                    color: ledger.closingPaisa >= 0
+                        ? semantic.success
+                        : semantic.danger,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -208,7 +221,8 @@ class _SummaryItem extends StatelessWidget {
   final String value;
   final Color color;
 
-  const _SummaryItem({required this.label, required this.value, required this.color});
+  const _SummaryItem(
+      {required this.label, required this.value, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -282,7 +296,8 @@ class _LedgerEntryTile extends StatelessWidget {
         title: Text(_label(l10n), style: theme.textTheme.titleMedium),
         subtitle: Text(
           formatDate(entry.date, context: context),
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodySmall
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         trailing: SizedBox(
           width: 118,

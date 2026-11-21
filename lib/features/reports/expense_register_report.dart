@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:collection/collection.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/features/reports/report_viewer.dart';
 import 'package:transport_hisab/features/reports/report_export_helper.dart';
@@ -12,7 +13,8 @@ class ExpenseRegisterReport extends ConsumerStatefulWidget {
   const ExpenseRegisterReport({super.key});
 
   @override
-  ConsumerState<ExpenseRegisterReport> createState() => _ExpenseRegisterReportState();
+  ConsumerState<ExpenseRegisterReport> createState() =>
+      _ExpenseRegisterReportState();
 }
 
 class _ExpenseRegisterReportState extends ConsumerState<ExpenseRegisterReport> {
@@ -25,19 +27,20 @@ class _ExpenseRegisterReportState extends ConsumerState<ExpenseRegisterReport> {
     final now = DateTime.now();
     _dateRange = DateTimeRange(
       start: DateTime(now.year, now.month, 1),
-      end: DateTime(now.year, now.month + 1, 0, 23, 59, 59),
+      end: endOfDay(DateTime(now.year, now.month + 1, 0)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final bounds = inclusiveDateBounds(_dateRange.start, _dateRange.end);
     final expensesAsync = ref.watch(expensesProvider(ExpenseFilter(
-      from: _dateRange.start,
-      to: _dateRange.end,
+      from: bounds.from,
+      to: bounds.to,
       vehicleId: _vehicleId,
     )));
-    final vehicles = ref.watch(activeVehiclesProvider).asData?.value ?? [];
+    final vehicles = ref.watch(allVehiclesProvider).asData?.value ?? [];
 
     return expensesAsync.when(
       data: (expenses) {
@@ -54,12 +57,16 @@ class _ExpenseRegisterReportState extends ConsumerState<ExpenseRegisterReport> {
 
         for (final exp in expenses) {
           totalAmount += exp.amountPaisa;
-          final vehicle = vehicles.firstWhereOrNull((v) => v.id == exp.vehicleId);
+          final vehicle =
+              vehicles.firstWhereOrNull((v) => v.id == exp.vehicleId);
 
           rows.add([
             formatDate(exp.expenseDate, short: true, context: context),
             exp.category,
-            vehicle?.regNo ?? (exp.vehicleId != null ? 'Vehicle #${exp.vehicleId}' : '-'), // i18n-ignore
+            vehicle?.regNo ??
+                (exp.vehicleId != null
+                    ? 'Vehicle #${exp.vehicleId}'
+                    : '-'), // i18n-ignore
             formatMoney(Money.paisa(exp.amountPaisa), context: context),
             exp.note ?? '',
           ]);
@@ -82,13 +89,15 @@ class _ExpenseRegisterReportState extends ConsumerState<ExpenseRegisterReport> {
           selectedVehicleId: _vehicleId,
           onDateRangeChanged: (range) => setState(() => _dateRange = range),
           onVehicleChanged: (id) => setState(() => _vehicleId = id),
-          onExportExcel: (range, vehicleId) => ReportExportHelper.exportAndShareExcel(
+          onExportExcel: (range, vehicleId) =>
+              ReportExportHelper.exportAndShareExcel(
             title: l10n.reportExpenseRegister,
             headers: headers,
             rows: rows,
             totals: totals,
           ),
-          onExportPdf: (range, vehicleId) => ReportExportHelper.exportAndSharePdf(
+          onExportPdf: (range, vehicleId) =>
+              ReportExportHelper.exportAndSharePdf(
             title: l10n.reportExpenseRegister,
             headers: headers,
             rows: rows,

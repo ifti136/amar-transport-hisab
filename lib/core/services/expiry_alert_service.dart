@@ -1,10 +1,50 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/domain/accounting/ledger.dart';
 import 'package:transport_hisab/features/vehicles/vehicle_provider.dart';
 
 const String _kExpiryAlertsKey = 'expiry_alerts_enabled';
+
+/// Stable identifiers for the vehicle documents tracked by the app.
+///
+/// These keys are what the service emits and stores going forward. Legacy rows
+/// or callers may still hold the old English labels; [expiryDocumentKey]
+/// normalises those without breaking them.
+const String kExpiryDocumentInsurance = 'insurance';
+const String kExpiryDocumentFitness = 'fitness';
+const String kExpiryDocumentTaxToken = 'tax_token';
+
+/// Maps a stored document value (new key or legacy English label) to its key.
+String expiryDocumentKey(String value) {
+  switch (value.trim().toLowerCase()) {
+    case 'insurance':
+      return kExpiryDocumentInsurance;
+    case 'fitness':
+      return kExpiryDocumentFitness;
+    case 'tax':
+    case 'tax token':
+    case 'tax_token':
+      return kExpiryDocumentTaxToken;
+    default:
+      return value;
+  }
+}
+
+/// Localised display name for a document key or legacy English label.
+String expiryDocumentLabel(AppLocalizations l10n, String value) {
+  switch (expiryDocumentKey(value)) {
+    case kExpiryDocumentInsurance:
+      return l10n.documentInsurance;
+    case kExpiryDocumentFitness:
+      return l10n.documentFitness;
+    case kExpiryDocumentTaxToken:
+      return l10n.documentTaxToken;
+    default:
+      return value;
+  }
+}
 
 class ExpiryAlertsEnabledNotifier extends StateNotifier<bool> {
   ExpiryAlertsEnabledNotifier() : super(true) {
@@ -62,10 +102,12 @@ final vehicleExpiryAlertsListProvider =
       final alerts = <DocumentExpiryItem>[];
 
       for (final v in vehicles) {
-        _checkExpiry(v.id, v.regNo, 'Fitness', v.fitnessExpiry, today, alerts);
+        _checkExpiry(v.id, v.regNo, kExpiryDocumentFitness, v.fitnessExpiry,
+            today, alerts);
+        _checkExpiry(v.id, v.regNo, kExpiryDocumentInsurance, v.insuranceExpiry,
+            today, alerts);
         _checkExpiry(
-            v.id, v.regNo, 'Insurance', v.insuranceExpiry, today, alerts);
-        _checkExpiry(v.id, v.regNo, 'Tax Token', v.taxExpiry, today, alerts);
+            v.id, v.regNo, kExpiryDocumentTaxToken, v.taxExpiry, today, alerts);
       }
 
       alerts.sort((a, b) => a.daysRemaining.compareTo(b.daysRemaining));

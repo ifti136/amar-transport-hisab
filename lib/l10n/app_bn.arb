@@ -1924,5 +1924,81 @@
   "vanNetCashLabel": "গাড়ির নেট ক্যাশ",
   "unallocatedCashLabel": "কোনো চালু গাড়ির সাথে যুক্ত নয় এমন নগদ",
   "vanCashReconciliationTitle": "গাড়ির নগদ মিলকরণ",
-  "vanCashReconciliationCaption": "মোট নগদ = গাড়িগুলোর নেট ক্যাশের যোগফল + এই পরিমাণ (প্রারম্ভিক নগদ + চালকের বেতন/অগ্রিম/ঋণ − পরিশোধ + কোনো চালু গাড়ির সাথে যুক্ত নয় এমন নগদ)।"
+  "vanCashReconciliationCaption": "মোট নগদ = গাড়িগুলোর নেট ক্যাশের যোগফল + এই পরিমাণ (প্রারম্ভিক নগদ + চালকের বেতন/অগ্রিম/ঋণ − পরিশোধ + কোনো চালু গাড়ির সাথে যুক্ত নয় এমন নগদ)।",
+  "documentLabel": "কাগজপত্র",
+  "@documentLabel": {
+    "description": "Expiry report document column"
+  },
+  "expiryDateLabel": "মেয়াদ শেষের তারিখ",
+  "@expiryDateLabel": {
+    "description": "Expiry report date column"
+  },
+  "daysLeftLabel": "দিন বাকি",
+  "@daysLeftLabel": {
+    "description": "Expiry report days-left column"
+  },
+  "totalAlertsLabel": "মোট সতর্কতা: {count}",
+  "@totalAlertsLabel": {
+    "description": "Expiry report total row",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "documentInsurance": "বীমা",
+  "@documentInsurance": {
+    "description": "Document name: insurance"
+  },
+  "documentFitness": "ফিটনেস",
+  "@documentFitness": {
+    "description": "Document name: fitness"
+  },
+  "documentTaxToken": "ট্যাক্স টোকেন",
+  "@documentTaxToken": {
+    "description": "Document name: tax token"
+  },
+  "moreExpiryInReports": "রিপোর্টে আরও +{count}",
+  "@moreExpiryInReports": {
+    "description": "Settings expiry summary overflow",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "expiryPromptTitle": "কাগজপত্রের মেয়াদ যোগ করবেন?",
+  "@expiryPromptTitle": {
+    "description": "Post-save prompt to update a vehicle document expiry"
+  },
+  "expiryPromptMessage": "এই গাড়ির {document} এর মেয়াদ শেষের তারিখ যোগ করবেন?",
+  "@expiryPromptMessage": {
+    "description": "Post-save expiry prompt message",
+    "placeholders": {
+      "document": {
+        "type": "String"
+      }
+    }
+  },
+  "addNow": "এখনই যোগ করুন",
+  "@addNow": {
+    "description": "Confirm adding a date now"
+  },
+  "later": "পরে",
+  "@later": {
+    "description": "Defer adding a date"
+  },
+  "expiryDateSaved": "মেয়াদ শেষের তারিখ হালনাগাদ হয়েছে",
+  "@expiryDateSaved": {
+    "description": "Toast after saving a vehicle expiry date"
+  },
+  "newVehicleExpiryPromptTitle": "মেয়াদ শেষের তারিখ যোগ করবেন?",
+  "@newVehicleExpiryPromptTitle": {
+    "description": "New-vehicle prompt title when expiry dates are empty"
+  },
+  "newVehicleExpiryPromptMessage": "কোনো মেয়াদ শেষের তারিখ দেওয়া হয়নি। এখনই যোগ করতে পারেন, অথবা পরে।",
+  "@newVehicleExpiryPromptMessage": {
+    "description": "New-vehicle prompt message when expiry dates are empty"
+  }
+
 }

@@ -2,10 +2,16 @@ import 'package:drift/drift.dart' hide isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:transport_hisab/core/db/database.dart';
+import 'package:transport_hisab/core/services/expiry_alert_service.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   test('sum of van net cash + unallocated equals global cash', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
@@ -155,5 +161,35 @@ void main() {
       dashboard.vanNetCashTotalPaisa + dashboard.unallocatedCashPaisa,
       dashboard.cashBalancePaisa,
     );
+  });
+
+  test('dashboard expiry alerts honour the settings toggle', () async {
+    SharedPreferences.setMockInitialValues({'expiry_alerts_enabled': false});
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    final now = DateTime.now();
+    await db.into(db.vehicles).insert(
+          VehiclesCompanion.insert(
+            regNo: 'EXP-OFF-1',
+            insuranceExpiry: Value(
+              DateTime(now.year, now.month, now.day + 3),
+            ),
+          ),
+        );
+
+    final container = ProviderContainer(
+      overrides: [databaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(expiryAlertsEnabledProvider.notifier).setEnabled(false);
+    final off = await container.read(dashboardProvider.future);
+    expect(off.expiryAlerts, isEmpty);
+
+    await container.read(expiryAlertsEnabledProvider.notifier).setEnabled(true);
+    final on = await container.read(dashboardProvider.future);
+    expect(on.expiryAlerts, hasLength(1));
+    expect(on.expiryAlerts.single.type, kExpiryDocumentInsurance);
   });
 }

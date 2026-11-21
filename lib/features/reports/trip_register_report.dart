@@ -4,6 +4,7 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:collection/collection.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/db/ledger_mapper.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/domain/accounting/ledger.dart';
 import 'package:transport_hisab/features/reports/report_viewer.dart';
@@ -52,25 +53,17 @@ class _TripRegisterReportState extends ConsumerState<TripRegisterReport> {
     final now = DateTime.now();
     _dateRange = DateTimeRange(
       start: DateTime(now.year, now.month, 1),
-      end: DateTime(now.year, now.month + 1, 0, 23, 59, 59),
+      end: endOfDay(DateTime(now.year, now.month + 1, 0)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final toInclusive = DateTime(
-      _dateRange.end.year,
-      _dateRange.end.month,
-      _dateRange.end.day,
-      23,
-      59,
-      59,
-      999,
-    );
+    final bounds = inclusiveDateBounds(_dateRange.start, _dateRange.end);
     final tripsAsync = ref.watch(tripsProvider(TripFilter(
-      from: _dateRange.start,
-      to: toInclusive,
+      from: bounds.from,
+      to: bounds.to,
       vehicleId: _vehicleId,
     )));
     final customers = ref.watch(activeCustomersProvider).asData?.value ?? [];

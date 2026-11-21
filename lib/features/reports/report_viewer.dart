@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/features/reports/excel_export.dart';
 import 'package:transport_hisab/features/reports/pdf_export.dart';
@@ -46,12 +47,12 @@ class _ReportViewerState extends ConsumerState<ReportViewer> {
   @override
   void initState() {
     super.initState();
-    _dateRange = widget.initialDateRange ??
+    final now = DateTime.now();
+    _dateRange = _normalizeRange(widget.initialDateRange ??
         DateTimeRange(
-          start: DateTime(DateTime.now().year, DateTime.now().month, 1),
-          end: DateTime(
-              DateTime.now().year, DateTime.now().month + 1, 0, 23, 59, 59),
-        );
+          start: DateTime(now.year, now.month, 1),
+          end: DateTime(now.year, now.month + 1, 0),
+        ));
     _selectedVehicleId = widget.selectedVehicleId;
   }
 
@@ -60,11 +61,16 @@ class _ReportViewerState extends ConsumerState<ReportViewer> {
     super.didUpdateWidget(oldWidget);
     if (widget.initialDateRange != null &&
         widget.initialDateRange != oldWidget.initialDateRange) {
-      _dateRange = widget.initialDateRange!;
+      _dateRange = _normalizeRange(widget.initialDateRange!);
     }
     if (widget.selectedVehicleId != oldWidget.selectedVehicleId) {
       _selectedVehicleId = widget.selectedVehicleId;
     }
+  }
+
+  static DateTimeRange _normalizeRange(DateTimeRange range) {
+    final bounds = inclusiveDateBounds(range.start, range.end);
+    return DateTimeRange(start: bounds.from, end: bounds.to);
   }
 
   Future<void> _showFilterDialog() async {
@@ -75,8 +81,9 @@ class _ReportViewerState extends ConsumerState<ReportViewer> {
       initialDateRange: _dateRange,
     );
     if (picked != null) {
-      setState(() => _dateRange = picked);
-      widget.onDateRangeChanged?.call(picked);
+      final normalized = _normalizeRange(picked);
+      setState(() => _dateRange = normalized);
+      widget.onDateRangeChanged?.call(normalized);
     }
   }
 
@@ -136,8 +143,9 @@ class _ReportViewerState extends ConsumerState<ReportViewer> {
           _FilterBar(
             dateRange: _dateRange,
             onDateRangeChanged: (range) {
-              setState(() => _dateRange = range);
-              widget.onDateRangeChanged?.call(range);
+              final normalized = _normalizeRange(range);
+              setState(() => _dateRange = normalized);
+              widget.onDateRangeChanged?.call(normalized);
             },
             vehicleId: _selectedVehicleId,
             onVehicleChanged: (id) {
@@ -198,7 +206,10 @@ class _FilterBar extends ConsumerWidget {
                   initialDateRange: dateRange,
                 );
                 if (range != null) {
-                  onDateRangeChanged(range);
+                  final bounds = inclusiveDateBounds(range.start, range.end);
+                  onDateRangeChanged(
+                    DateTimeRange(start: bounds.from, end: bounds.to),
+                  );
                 }
               },
               child: Container(

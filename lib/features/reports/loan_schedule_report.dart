@@ -15,7 +15,7 @@ class LoanScheduleReport extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final loansAsync = ref.watch(allLoansProvider);
-    final vehicles = ref.watch(activeVehiclesProvider).asData?.value ?? [];
+    final vehicles = ref.watch(allVehiclesProvider).asData?.value ?? [];
 
     return loansAsync.when(
       data: (loans) {
@@ -31,7 +31,8 @@ class LoanScheduleReport extends ConsumerWidget {
 
         for (final loan in loans) {
           totalPrincipal += loan.principalPaisa;
-          final vehicle = vehicles.firstWhereOrNull((v) => v.id == loan.vehicleId);
+          final vehicle =
+              vehicles.firstWhereOrNull((v) => v.id == loan.vehicleId);
 
           rows.add([
             vehicle?.regNo ?? 'Vehicle #${loan.vehicleId}',
@@ -53,13 +54,15 @@ class LoanScheduleReport extends ConsumerWidget {
           headers: headers,
           rows: rows,
           totals: totals,
-          onExportExcel: (range, vehicleId) => ReportExportHelper.exportAndShareExcel(
+          onExportExcel: (range, vehicleId) =>
+              ReportExportHelper.exportAndShareExcel(
             title: l10n.reportLoanSchedule,
             headers: headers,
             rows: rows,
             totals: totals,
           ),
-          onExportPdf: (range, vehicleId) => ReportExportHelper.exportAndSharePdf(
+          onExportPdf: (range, vehicleId) =>
+              ReportExportHelper.exportAndSharePdf(
             title: l10n.reportLoanSchedule,
             headers: headers,
             rows: rows,

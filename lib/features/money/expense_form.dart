@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' hide Column;
 import 'package:collection/collection.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:transport_hisab/core/db/database.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
@@ -14,6 +15,7 @@ import 'package:transport_hisab/features/money/expense_categories_provider.dart'
 import 'package:transport_hisab/features/vehicles/vehicle_provider.dart';
 import 'package:transport_hisab/features/trips/trip_provider.dart';
 import 'package:transport_hisab/core/services/photo_service.dart';
+import 'package:transport_hisab/core/services/expiry_alert_service.dart';
 
 enum ExpenseEntryMode { general, trip, fuel }
 
@@ -417,11 +419,17 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
               // Date Picker
               InkWell(
                 onTap: () async {
+                  final first = firstPickerDate(_expenseDate);
+                  final last = lastPickerDate();
                   final picked = await showDatePicker(
                     context: context,
-                    initialDate: _expenseDate,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2100),
+                    initialDate: clampPickerDate(
+                      _expenseDate,
+                      first: first,
+                      last: last,
+                    ),
+                    firstDate: first,
+                    lastDate: last,
                   );
                   if (picked != null) setState(() => _expenseDate = picked);
                 },
@@ -504,6 +512,102 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
         ),
       ),
     );
+  }
+
+  /// Categories whose expense should offer the matching vehicle expiry update.
+  static const Map<String, String> _expiryCategoryDocuments = {
+    'insurance': kExpiryDocumentInsurance,
+    'fitness': kExpiryDocumentFitness,
+    'tax_token': kExpiryDocumentTaxToken,
+  };
+
+  /// Offers a lightweight expiry write after a brand-new expense. Editing an
+  /// existing expense never re-prompts, and fuel entries are excluded because
+  /// their category is always diesel.
+  Future<void> _offerExpiryUpdateIfNeeded(int vehicleId) async {
+    if (widget.expense != null ||
+        widget.fuel != null ||
+        _mode == ExpenseEntryMode.fuel) {
+      return;
+    }
+    final documentKey = _expiryCategoryDocuments[_category];
+    if (documentKey == null) return;
+
+    final l10n = AppLocalizations.of(context)!;
+    final addNow = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.expiryPromptTitle),
+        content: Text(
+          l10n.expiryPromptMessage(expiryDocumentLabel(l10n, documentKey)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.later),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(l10n.addNow),
+          ),
+        ],
+      ),
+    );
+    if (addNow != true || !mounted) return;
+
+    final dao = ref.read(vehicleDaoProvider);
+    final vehicle = await dao.getById(vehicleId) as Vehicle?;
+    if (vehicle == null || !mounted) return;
+
+    final existing = switch (documentKey) {
+      kExpiryDocumentInsurance => vehicle.insuranceExpiry,
+      kExpiryDocumentFitness => vehicle.fitnessExpiry,
+      kExpiryDocumentTaxToken => vehicle.taxExpiry,
+      _ => null,
+    };
+    final first = firstExpiryPickerDate(existing);
+    final last = lastExpiryPickerDate(existing);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: existing == null
+          ? DateTime.now()
+          : clampPickerDate(existing, first: first, last: last),
+      firstDate: first,
+      lastDate: last,
+    );
+    if (picked == null || !mounted) return;
+
+    final now = DateTime.now();
+    final companion = switch (documentKey) {
+      kExpiryDocumentInsurance => VehiclesCompanion(
+          insuranceExpiry: Value(picked),
+          updatedAt: Value(now),
+        ),
+      kExpiryDocumentFitness => VehiclesCompanion(
+          fitnessExpiry: Value(picked),
+          updatedAt: Value(now),
+        ),
+      kExpiryDocumentTaxToken => VehiclesCompanion(
+          taxExpiry: Value(picked),
+          updatedAt: Value(now),
+        ),
+      _ => null,
+    };
+    if (companion == null) return;
+
+    await dao.updateWithAudit(
+      companion,
+      id: vehicleId,
+      userNote: 'Expiry updated from expense',
+    );
+    ref.invalidate(vehicleExpiryProvider(vehicleId));
+    ref.invalidate(vehicleExpiryAlertsListProvider);
+    ref.invalidate(activeVehiclesProvider);
+    ref.invalidate(allVehiclesProvider);
+    ref.invalidate(dashboardProvider);
+    if (mounted) {
+      AppToast.showSuccess(context, l10n.expiryDateSaved);
+    }
   }
 
   Future<void> _save({bool addAnother = false}) async {
@@ -610,6 +714,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
               userNote: 'Expense added');
         }
       }
+
+      await _offerExpiryUpdateIfNeeded(vehicleId);
 
       ref.invalidate(expensesProvider(const ExpenseFilter()));
       ref.invalidate(fuelRecordsWithAmountsProvider(const FuelFilter()));

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:collection/collection.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/features/reports/report_viewer.dart';
 import 'package:transport_hisab/features/reports/report_export_helper.dart';
@@ -25,19 +26,20 @@ class _FuelRegisterReportState extends ConsumerState<FuelRegisterReport> {
     final now = DateTime.now();
     _dateRange = DateTimeRange(
       start: DateTime(now.year, now.month, 1),
-      end: DateTime(now.year, now.month + 1, 0, 23, 59, 59),
+      end: endOfDay(DateTime(now.year, now.month + 1, 0)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final bounds = inclusiveDateBounds(_dateRange.start, _dateRange.end);
     final fuelAsync = ref.watch(fuelRecordsWithAmountsProvider(FuelFilter(
-      from: _dateRange.start,
-      to: _dateRange.end,
+      from: bounds.from,
+      to: bounds.to,
       vehicleId: _vehicleId,
     )));
-    final vehicles = ref.watch(activeVehiclesProvider).asData?.value ?? [];
+    final vehicles = ref.watch(allVehiclesProvider).asData?.value ?? [];
 
     return fuelAsync.when(
       data: (records) {

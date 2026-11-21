@@ -7,6 +7,7 @@ import 'package:transport_hisab/core/db/daos/trip_dao.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/add_action.dart';
 import 'package:transport_hisab/core/widgets/empty_state_view.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/features/trips/trip_provider.dart';
 import 'package:transport_hisab/features/trips/trip_form.dart';
@@ -76,7 +77,8 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
     return EmptyStateView(
       icon: Icons.local_shipping_outlined,
       title: hasFilter ? l10n.noTripsMatchFilter : l10n.emptyTripsTitle,
-      message: hasFilter ? l10n.noTripsMatchFilterMessage : l10n.emptyTripsMessage,
+      message:
+          hasFilter ? l10n.noTripsMatchFilterMessage : l10n.emptyTripsMessage,
       action: AddActionButton(
         onPressed: () => _showTripForm(context),
         label: l10n.addTripTitle,
@@ -84,18 +86,23 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
     );
   }
 
-  Widget _errorState(BuildContext context, AppLocalizations l10n, String error) {
+  Widget _errorState(
+      BuildContext context, AppLocalizations l10n, String error) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 64, color: Theme.of(context).colorScheme.error),
+            Icon(Icons.error_outline,
+                size: 64, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 16),
-            Text(l10n.errorTitle, style: Theme.of(context).textTheme.headlineSmall),
+            Text(l10n.errorTitle,
+                style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 8),
-            Text(error, style: Theme.of(context).textTheme.bodyMedium, textAlign: TextAlign.center),
+            Text(error,
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => ref.invalidate(tripsProvider(_filter)),
@@ -118,9 +125,11 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
   void _showFilterDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => _FilterDialog(filter: _filter, onChanged: (newFilter) {
-        setState(() => _filter = newFilter);
-      }),
+      builder: (context) => _FilterDialog(
+          filter: _filter,
+          onChanged: (newFilter) {
+            setState(() => _filter = newFilter);
+          }),
     );
   }
 }
@@ -138,8 +147,14 @@ class _TripCard extends ConsumerWidget {
     final vehicles = ref.watch(activeVehiclesProvider).asData?.value;
     final customers = ref.watch(activeCustomersProvider).asData?.value;
     final vehicle = vehicles?.firstWhereOrNull((v) => v.id == trip.vehicleId);
-    final customer = customers?.firstWhereOrNull((c) => c.id == trip.customerId);
-    final customerDisplay = customer?.name ?? (trip.customCustomerName != null && trip.customCustomerName!.isNotEmpty ? trip.customCustomerName! : (trip.customerId != null ? 'Customer #${trip.customerId}' : l10n.noCustomer));
+    final customer =
+        customers?.firstWhereOrNull((c) => c.id == trip.customerId);
+    final customerDisplay = customer?.name ??
+        (trip.customCustomerName != null && trip.customCustomerName!.isNotEmpty
+            ? trip.customCustomerName!
+            : (trip.customerId != null
+                ? 'Customer #${trip.customerId}'
+                : l10n.noCustomer));
     final vehicleDisplay = vehicle?.regNo ?? 'Vehicle #${trip.vehicleId}';
 
     return Card(
@@ -159,7 +174,8 @@ class _TripCard extends ConsumerWidget {
                 children: [
                   CircleAvatar(
                     backgroundColor: theme.colorScheme.primaryContainer,
-                    child: Icon(Icons.local_shipping, color: theme.colorScheme.primary),
+                    child: Icon(Icons.local_shipping,
+                        color: theme.colorScheme.primary),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -168,7 +184,8 @@ class _TripCard extends ConsumerWidget {
                       children: [
                         Text(
                           'Trip #${trip.id}',
-                          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                          style: theme.textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         Text(
                           formatDate(trip.tripDate, context: context),
@@ -203,7 +220,8 @@ class _TripCard extends ConsumerWidget {
                     child: _InfoItem(
                       icon: Icons.attach_money,
                       label: l10n.fareLabel,
-                      value: formatMoney(Money.paisa(trip.agreedFarePaisa), context: context),
+                      value: formatMoney(Money.paisa(trip.agreedFarePaisa),
+                          context: context),
                     ),
                   ),
                 ],
@@ -215,16 +233,20 @@ class _TripCard extends ConsumerWidget {
                     child: _InfoItem(
                       icon: Icons.money,
                       label: l10n.advanceLabel,
-                      value: formatMoney(Money.paisa(trip.advancePaisa), context: context),
+                      value: formatMoney(Money.paisa(trip.advancePaisa),
+                          context: context),
                     ),
                   ),
                   Expanded(
                     child: _InfoItem(
                       icon: Icons.straighten,
                       label: l10n.distanceKmLabel,
-                      value: (trip.endOdo != null && trip.endOdo! > trip.startOdo)
-                          ? '${trip.endOdo! - trip.startOdo} km'
-                          : (trip.endOdo != null && trip.endOdo! > 0 ? '${trip.endOdo} km' : '-'),
+                      value:
+                          (trip.endOdo != null && trip.endOdo! > trip.startOdo)
+                              ? '${trip.endOdo! - trip.startOdo} km'
+                              : (trip.endOdo != null && trip.endOdo! > 0
+                                  ? '${trip.endOdo} km'
+                                  : '-'),
                     ),
                   ),
                   Expanded(
@@ -280,7 +302,8 @@ class _TripStatusBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: theme.textTheme.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w500),
+        style: theme.textTheme.labelSmall
+            ?.copyWith(color: color, fontWeight: FontWeight.w500),
       ),
     );
   }
@@ -291,7 +314,8 @@ class _InfoItem extends StatelessWidget {
   final String label;
   final String value;
 
-  const _InfoItem({required this.icon, required this.label, required this.value});
+  const _InfoItem(
+      {required this.icon, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -303,10 +327,14 @@ class _InfoItem extends StatelessWidget {
           children: [
             Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
             const SizedBox(width: 4),
-            Text(label, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            Text(label,
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ],
         ),
-        Text(value, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
+        Text(value,
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w500)),
       ],
     );
   }
@@ -326,7 +354,8 @@ class _OutstandingBadge extends ConsumerWidget {
     return FutureBuilder<TripWithOutstanding?>(
       future: ref.read(tripDaoProvider).getTripWithOutstanding(tripId),
       builder: (context, snapshot) {
-        if (!snapshot.hasData || snapshot.data == null) return const SizedBox.shrink();
+        if (!snapshot.hasData || snapshot.data == null)
+          return const SizedBox.shrink();
         final outstanding = snapshot.data!.outstanding;
         if (outstanding <= 0) return const SizedBox.shrink();
 
@@ -405,7 +434,10 @@ class _FilterDialogState extends ConsumerState<_FilterDialog> {
                   firstDate: DateTime(2020),
                   lastDate: DateTime(2100),
                   initialDateRange: _from != null && _to != null
-                      ? DateTimeRange(start: _from!, end: _to!)
+                      ? DateTimeRange(
+                          start: startOfDay(_from!),
+                          end: startOfDay(_to!),
+                        )
                       : null,
                 );
                 if (range != null) {
@@ -422,14 +454,17 @@ class _FilterDialogState extends ConsumerState<_FilterDialog> {
               subtitle: Builder(
                 builder: (context) {
                   if (_vehicleId == null) return Text(l10n.allVehicles);
-                  final vehicles = ref.read(activeVehiclesProvider).asData?.value ?? [];
-                  final v = vehicles.firstWhereOrNull((v) => v.id == _vehicleId);
+                  final vehicles =
+                      ref.read(allVehiclesProvider).asData?.value ?? [];
+                  final v =
+                      vehicles.firstWhereOrNull((v) => v.id == _vehicleId);
                   return Text(v?.regNo ?? 'Vehicle #$_vehicleId');
                 },
               ),
               trailing: const Icon(Icons.directions_bus),
               onTap: () {
-                final vehicles = ref.read(activeVehiclesProvider).asData?.value ?? [];
+                final vehicles =
+                    ref.read(allVehiclesProvider).asData?.value ?? [];
                 showModalBottomSheet(
                   context: context,
                   builder: (ctx) => SafeArea(
@@ -445,14 +480,14 @@ class _FilterDialogState extends ConsumerState<_FilterDialog> {
                           },
                         ),
                         ...vehicles.map((v) => ListTile(
-                          title: Text(v.regNo),
-                          subtitle: Text(v.type),
-                          selected: _vehicleId == v.id,
-                          onTap: () {
-                            setState(() => _vehicleId = v.id);
-                            Navigator.pop(ctx);
-                          },
-                        )),
+                              title: Text(v.regNo),
+                              subtitle: Text(v.type),
+                              selected: _vehicleId == v.id,
+                              onTap: () {
+                                setState(() => _vehicleId = v.id);
+                                Navigator.pop(ctx);
+                              },
+                            )),
                       ],
                     ),
                   ),
@@ -462,7 +497,11 @@ class _FilterDialogState extends ConsumerState<_FilterDialog> {
             // Status Filter
             ListTile(
               title: Text(l10n.statusFilterTitle),
-              subtitle: Text(_status == null ? l10n.statusAll : _status == 'completed' ? l10n.statusCompleted : l10n.statusCancelled),
+              subtitle: Text(_status == null
+                  ? l10n.statusAll
+                  : _status == 'completed'
+                      ? l10n.statusCompleted
+                      : l10n.statusCancelled),
               trailing: const Icon(Icons.filter_alt),
               onTap: () {
                 showModalBottomSheet(
@@ -470,9 +509,24 @@ class _FilterDialogState extends ConsumerState<_FilterDialog> {
                   builder: (context) => Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      ListTile(title: Text(l10n.statusAll), onTap: () { setState(() => _status = null); Navigator.pop(context); }),
-                      ListTile(title: Text(l10n.statusCompleted), onTap: () { setState(() => _status = 'completed'); Navigator.pop(context); }),
-                      ListTile(title: Text(l10n.statusCancelled), onTap: () { setState(() => _status = 'cancelled'); Navigator.pop(context); }),
+                      ListTile(
+                          title: Text(l10n.statusAll),
+                          onTap: () {
+                            setState(() => _status = null);
+                            Navigator.pop(context);
+                          }),
+                      ListTile(
+                          title: Text(l10n.statusCompleted),
+                          onTap: () {
+                            setState(() => _status = 'completed');
+                            Navigator.pop(context);
+                          }),
+                      ListTile(
+                          title: Text(l10n.statusCancelled),
+                          onTap: () {
+                            setState(() => _status = 'cancelled');
+                            Navigator.pop(context);
+                          }),
                     ],
                   ),
                 );
@@ -497,9 +551,12 @@ class _FilterDialogState extends ConsumerState<_FilterDialog> {
         ),
         FilledButton(
           onPressed: () {
+            final bounds = _from != null && _to != null
+                ? inclusiveDateBounds(_from!, _to!)
+                : null;
             widget.onChanged(TripFilter(
-              from: _from,
-              to: _to,
+              from: bounds?.from,
+              to: bounds?.to,
               vehicleId: _vehicleId,
               customerId: _customerId,
               driverId: _driverId,

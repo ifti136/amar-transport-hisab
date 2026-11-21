@@ -11,7 +11,8 @@ class AllLoansScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final vehiclesAsync = ref.watch(activeVehiclesProvider);
+    // Sold/retired vans can still carry loan history, so keep them selectable.
+    final vehiclesAsync = ref.watch(allVehiclesProvider);
 
     return Scaffold(
       appBar: AppBar(

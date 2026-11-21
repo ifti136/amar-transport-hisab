@@ -4,6 +4,7 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
@@ -41,16 +42,21 @@ class _TripFormState extends ConsumerState<TripForm> {
     super.initState();
     if (widget.trip != null) {
       _customerId = widget.trip!.customerId;
-      if (widget.trip!.customCustomerName != null && widget.trip!.customCustomerName!.isNotEmpty) {
+      if (widget.trip!.customCustomerName != null &&
+          widget.trip!.customCustomerName!.isNotEmpty) {
         _useCustomCustomer = true;
         _customCustomerController.text = widget.trip!.customCustomerName!;
       }
       _vehicleId = widget.trip!.vehicleId;
       _driverId = widget.trip!.driverId;
       _tripDate = widget.trip!.tripDate;
-      _fareController.text = (widget.trip!.agreedFarePaisa / 100).toStringAsFixed(2);
-      _advanceController.text = (widget.trip!.advancePaisa / 100).toStringAsFixed(2);
-      final dist = widget.trip!.endOdo != null ? (widget.trip!.endOdo! - widget.trip!.startOdo) : null;
+      _fareController.text =
+          (widget.trip!.agreedFarePaisa / 100).toStringAsFixed(2);
+      _advanceController.text =
+          (widget.trip!.advancePaisa / 100).toStringAsFixed(2);
+      final dist = widget.trip!.endOdo != null
+          ? (widget.trip!.endOdo! - widget.trip!.startOdo)
+          : null;
       if (dist != null && dist > 0) {
         _distanceController.text = dist.toString();
       }
@@ -140,19 +146,22 @@ class _TripFormState extends ConsumerState<TripForm> {
                           value: null,
                           child: Text(
                             l10n.noCustomer,
-                            style: TextStyle(color: Theme.of(context).colorScheme.outline),
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.outline),
                           ),
                         ),
                         ...customers.map((c) => DropdownMenuItem<int?>(
-                          value: c.id,
-                          child: Text(c.name),
-                        )),
+                              value: c.id,
+                              child: Text(c.name),
+                            )),
                       ],
                       onChanged: (id) => setState(() => _customerId = id),
                     );
                   },
-                  loading: () => const Center(child: CircularProgressIndicator()),
-                  error: (_, __) => Text(l10n.errorLoadingItems(l10n.customerLabel)),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (_, __) =>
+                      Text(l10n.errorLoadingItems(l10n.customerLabel)),
                 ),
               ] else ...[
                 // Custom Customer Name Input
@@ -183,7 +192,8 @@ class _TripFormState extends ConsumerState<TripForm> {
                 label: l10n.driverLabel,
                 value: _driverId,
                 asyncValue: driversAsync,
-                getLabel: (d) => '${d.name} (৳${(d.monthlySalaryPaisa / 100).toStringAsFixed(0)}/mo)',
+                getLabel: (d) =>
+                    '${d.name} (৳${(d.monthlySalaryPaisa / 100).toStringAsFixed(0)}/mo)',
                 onChanged: (id) => setState(() => _driverId = id),
                 validator: (id) => id == null ? l10n.errorRequired : null,
               ),
@@ -192,11 +202,14 @@ class _TripFormState extends ConsumerState<TripForm> {
               // Date Picker
               InkWell(
                 onTap: () async {
+                  final first = firstPickerDate(_tripDate);
+                  final last = lastPickerDate();
                   final picked = await showDatePicker(
                     context: context,
-                    initialDate: _tripDate,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2100),
+                    initialDate:
+                        clampPickerDate(_tripDate, first: first, last: last),
+                    firstDate: first,
+                    lastDate: last,
                   );
                   if (picked != null) setState(() => _tripDate = picked);
                 },
@@ -218,12 +231,15 @@ class _TripFormState extends ConsumerState<TripForm> {
                   hintText: l10n.fareHint,
                   prefixText: '৳ ',
                 ),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 validator: (value) {
-                  if (value == null || value.trim().isEmpty) return l10n.errorRequired;
+                  if (value == null || value.trim().isEmpty)
+                    return l10n.errorRequired;
                   final res = parseMoneyInput(value);
                   if (res is Failure) return res.error;
-                  if (res is Success && res.value.paisa <= 0) return l10n.errorPositiveAmount;
+                  if (res is Success && res.value.paisa <= 0)
+                    return l10n.errorPositiveAmount;
                   return null;
                 },
               ),
@@ -237,13 +253,17 @@ class _TripFormState extends ConsumerState<TripForm> {
                   hintText: l10n.advanceHint,
                   prefixText: '৳ ',
                 ),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 validator: (value) {
-                  if (value == null || value.trim().isEmpty) return null; // Optional
+                  if (value == null || value.trim().isEmpty)
+                    return null; // Optional
                   final res = parseMoneyInput(value);
                   if (res is Failure) return res.error;
                   final fareRes = parseMoneyInput(_fareController.text);
-                  if (fareRes is Success && res is Success && res.value.paisa > fareRes.value.paisa) {
+                  if (fareRes is Success &&
+                      res is Success &&
+                      res.value.paisa > fareRes.value.paisa) {
                     return l10n.errorAdvanceExceedsFare;
                   }
                   return null;
@@ -261,9 +281,11 @@ class _TripFormState extends ConsumerState<TripForm> {
                 ),
                 keyboardType: TextInputType.number,
                 validator: (value) {
-                  if (value == null || value.trim().isEmpty) return null; // Optional
+                  if (value == null || value.trim().isEmpty)
+                    return null; // Optional
                   final parsed = int.tryParse(toEnDigits(value.trim()));
-                  if (parsed == null || parsed < 0) return l10n.errorInvalidNumber;
+                  if (parsed == null || parsed < 0)
+                    return l10n.errorInvalidNumber;
                   return null;
                 },
               ),
@@ -274,9 +296,12 @@ class _TripFormState extends ConsumerState<TripForm> {
                 value: _status,
                 decoration: InputDecoration(labelText: l10n.statusLabel),
                 items: [
-                  DropdownMenuItem(value: 'pending', child: Text(l10n.statusPending)),
-                  DropdownMenuItem(value: 'completed', child: Text(l10n.statusCompleted)),
-                  DropdownMenuItem(value: 'cancelled', child: Text(l10n.statusCancelled)),
+                  DropdownMenuItem(
+                      value: 'pending', child: Text(l10n.statusPending)),
+                  DropdownMenuItem(
+                      value: 'completed', child: Text(l10n.statusCompleted)),
+                  DropdownMenuItem(
+                      value: 'cancelled', child: Text(l10n.statusCancelled)),
                 ],
                 onChanged: (value) => setState(() => _status = value!),
               ),
@@ -294,7 +319,8 @@ class _TripFormState extends ConsumerState<TripForm> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: _isSaving ? null : () => Navigator.pop(context),
+                      onPressed:
+                          _isSaving ? null : () => Navigator.pop(context),
                       child: Text(l10n.cancel),
                     ),
                   ),
@@ -303,7 +329,11 @@ class _TripFormState extends ConsumerState<TripForm> {
                     child: FilledButton(
                       onPressed: _isSaving ? null : _save,
                       child: _isSaving
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white))
                           : Text(isEditing ? l10n.save : l10n.add),
                     ),
                   ),
@@ -339,9 +369,10 @@ class _TripFormState extends ConsumerState<TripForm> {
         distanceKm = int.tryParse(toEnDigits(_distanceController.text.trim()));
       }
 
-      final customCustomer = _useCustomCustomer && _customCustomerController.text.trim().isNotEmpty
-          ? _customCustomerController.text.trim()
-          : null;
+      final customCustomer =
+          _useCustomCustomer && _customCustomerController.text.trim().isNotEmpty
+              ? _customCustomerController.text.trim()
+              : null;
 
       final dao = ref.read(tripDaoProvider);
       final companion = TripsCompanion(
@@ -359,7 +390,8 @@ class _TripFormState extends ConsumerState<TripForm> {
       );
 
       if (widget.trip != null) {
-        await dao.updateWithAudit(companion, id: widget.trip!.id, userNote: 'Trip updated');
+        await dao.updateWithAudit(companion,
+            id: widget.trip!.id, userNote: 'Trip updated');
       } else {
         await dao.insertWithAudit(companion, userNote: 'Trip added');
       }
@@ -419,7 +451,8 @@ class _PickerField<T> extends StatelessWidget {
             children: [
               Text(label, style: Theme.of(context).textTheme.labelMedium),
               const SizedBox(height: 8),
-              Text(l10n.noItemsAvailable(label), style: Theme.of(context).textTheme.bodyMedium),
+              Text(l10n.noItemsAvailable(label),
+                  style: Theme.of(context).textTheme.bodyMedium),
             ],
           );
         }
@@ -427,10 +460,12 @@ class _PickerField<T> extends StatelessWidget {
         return DropdownButtonFormField<int>(
           value: value,
           decoration: InputDecoration(labelText: label),
-          items: items.map((item) => DropdownMenuItem<int>(
-            value: item.id,
-            child: Text(getLabel(item)),
-          )).toList(),
+          items: items
+              .map((item) => DropdownMenuItem<int>(
+                    value: item.id,
+                    child: Text(getLabel(item)),
+                  ))
+              .toList(),
           onChanged: onChanged,
           validator: validator,
         );
@@ -465,19 +500,25 @@ class _OutstandingPreview extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        color: Theme.of(context)
+            .colorScheme
+            .surfaceContainerHighest
+            .withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(l10n.outstandingLabel, style: Theme.of(context).textTheme.bodyMedium),
+          Text(l10n.outstandingLabel,
+              style: Theme.of(context).textTheme.bodyMedium),
           Text(
             formatMoney(Money.paisa(outstanding), context: context),
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: outstanding > 0 ? Theme.of(context).extension<AppSemanticColors>()!.danger : null,
-            ),
+                  fontWeight: FontWeight.bold,
+                  color: outstanding > 0
+                      ? Theme.of(context).extension<AppSemanticColors>()!.danger
+                      : null,
+                ),
           ),
         ],
       ),

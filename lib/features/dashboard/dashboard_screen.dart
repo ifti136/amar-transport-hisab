@@ -24,6 +24,7 @@ import 'package:transport_hisab/features/drivers/pay_salary.dart';
 import 'package:transport_hisab/core/widgets/add_action.dart';
 import 'package:transport_hisab/core/widgets/empty_state_view.dart';
 import 'package:transport_hisab/core/services/business_name_provider.dart';
+import 'package:transport_hisab/core/services/expiry_alert_service.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -728,18 +729,19 @@ class _ExpiryAlertStrip extends StatelessWidget {
           children: activeAlerts.map((alert) {
             Color color;
             String label;
+            final document = expiryDocumentLabel(l10n, alert.type);
             if (alert.daysLeft < 0) {
               color = semantic.danger;
               label =
-                  '${alert.vehicleRegNo} • ${alert.type.toUpperCase()}: ${l10n.expiryExpired}';
+                  '${alert.vehicleRegNo} • $document: ${l10n.expiryExpired}';
             } else if (alert.daysLeft <= 7) {
               color = semantic.danger;
               label =
-                  '${alert.vehicleRegNo} • ${alert.type.toUpperCase()}: ${l10n.expiryDaysLeft(alert.daysLeft)}';
+                  '${alert.vehicleRegNo} • $document: ${l10n.expiryDaysLeft(alert.daysLeft)}';
             } else {
               color = semantic.warning;
               label =
-                  '${alert.vehicleRegNo} • ${alert.type.toUpperCase()}: ${l10n.expiryDaysLeft(alert.daysLeft)}';
+                  '${alert.vehicleRegNo} • $document: ${l10n.expiryDaysLeft(alert.daysLeft)}';
             }
             return Container(
               margin: const EdgeInsets.only(right: 8),

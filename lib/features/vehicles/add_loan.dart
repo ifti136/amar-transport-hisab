@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:transport_hisab/core/db/database.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
@@ -34,8 +35,10 @@ class _AddLoanSheetState extends ConsumerState<AddLoanSheet> {
     super.initState();
     if (widget.loan != null) {
       final loan = widget.loan!;
-      _principalController.text = (loan.principalPaisa / 100).toStringAsFixed(0);
-      _interestRateController.text = (loan.annualInterestRateBps / 100).toStringAsFixed(1);
+      _principalController.text =
+          (loan.principalPaisa / 100).toStringAsFixed(0);
+      _interestRateController.text =
+          (loan.annualInterestRateBps / 100).toStringAsFixed(1);
       _startDate = loan.startDate;
     } else {
       _startDate = DateTime.now();
@@ -67,7 +70,8 @@ class _AddLoanSheetState extends ConsumerState<AddLoanSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(isEditing ? l10n.edit : l10n.addLoanTitle, style: Theme.of(context).textTheme.headlineSmall),
+            Text(isEditing ? l10n.edit : l10n.addLoanTitle,
+                style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 16),
 
             // Vehicle Info (read-only)
@@ -76,14 +80,23 @@ class _AddLoanSheetState extends ConsumerState<AddLoanSheet> {
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-                    Icon(Icons.directions_bus, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.directions_bus,
+                        color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(widget.vehicle.regNo, style: Theme.of(context).textTheme.titleMedium),
-                          Text(widget.vehicle.type, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                          Text(widget.vehicle.regNo,
+                              style: Theme.of(context).textTheme.titleMedium),
+                          Text(widget.vehicle.type,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant)),
                         ],
                       ),
                     ),
@@ -103,9 +116,11 @@ class _AddLoanSheetState extends ConsumerState<AddLoanSheet> {
               ),
               keyboardType: TextInputType.number,
               validator: (value) {
-                if (value == null || value.trim().isEmpty) return l10n.errorRequired;
+                if (value == null || value.trim().isEmpty)
+                  return l10n.errorRequired;
                 final parsed = double.tryParse(value);
-                if (parsed == null || parsed <= 0) return l10n.errorPositiveAmount;
+                if (parsed == null || parsed <= 0)
+                  return l10n.errorPositiveAmount;
                 return null;
               },
             ),
@@ -120,9 +135,11 @@ class _AddLoanSheetState extends ConsumerState<AddLoanSheet> {
               ),
               keyboardType: TextInputType.numberWithOptions(decimal: true),
               validator: (value) {
-                if (value == null || value.trim().isEmpty) return l10n.errorRequired;
+                if (value == null || value.trim().isEmpty)
+                  return l10n.errorRequired;
                 final parsed = double.tryParse(value);
-                if (parsed == null || parsed < 0) return l10n.errorPositiveAmount;
+                if (parsed == null || parsed < 0)
+                  return l10n.errorPositiveAmount;
                 return null;
               },
             ),
@@ -131,11 +148,14 @@ class _AddLoanSheetState extends ConsumerState<AddLoanSheet> {
             // Start Date
             InkWell(
               onTap: () async {
+                final first = firstPickerDate(_startDate);
+                final last = lastPickerDate();
                 final picked = await showDatePicker(
                   context: context,
-                  initialDate: _startDate,
-                  firstDate: DateTime.now().subtract(const Duration(days: 365)),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
+                  initialDate:
+                      clampPickerDate(_startDate, first: first, last: last),
+                  firstDate: first,
+                  lastDate: last,
                 );
                 if (picked != null) setState(() => _startDate = picked);
               },
@@ -173,7 +193,11 @@ class _AddLoanSheetState extends ConsumerState<AddLoanSheet> {
                   child: FilledButton(
                     onPressed: _isSaving ? null : _save,
                     child: _isSaving
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
                         : Text(isEditing ? l10n.save : l10n.add),
                   ),
                 ),
@@ -198,7 +222,8 @@ class _AddLoanSheetState extends ConsumerState<AddLoanSheet> {
       final principalPaisa = pRes is Success ? pRes.value.paisa : 0;
       final rateEn = toEnDigits(_interestRateController.text.trim());
       final rateDouble = double.tryParse(rateEn) ?? 0.0;
-      final interestRateBps = (rateDouble * 100).round(); // Convert % to basis points
+      final interestRateBps =
+          (rateDouble * 100).round(); // Convert % to basis points
 
       final dao = ref.read(vehicleLoanDaoProvider);
       if (isEditing) {

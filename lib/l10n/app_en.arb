@@ -1932,5 +1932,81 @@
   "vanNetCashLabel": "Van net cash",
   "unallocatedCashLabel": "Cash not attached to a live van",
   "vanCashReconciliationTitle": "Van cash reconciliation",
-  "vanCashReconciliationCaption": "Global cash = sum of van net cash + this amount (opening cash + driver salary/advances/loans − repayments + cash not attached to a live van)."
+  "vanCashReconciliationCaption": "Global cash = sum of van net cash + this amount (opening cash + driver salary/advances/loans − repayments + cash not attached to a live van).",
+  "documentLabel": "Document",
+  "@documentLabel": {
+    "description": "Expiry report document column"
+  },
+  "expiryDateLabel": "Expiry Date",
+  "@expiryDateLabel": {
+    "description": "Expiry report date column"
+  },
+  "daysLeftLabel": "Days Left",
+  "@daysLeftLabel": {
+    "description": "Expiry report days-left column"
+  },
+  "totalAlertsLabel": "Total alerts: {count}",
+  "@totalAlertsLabel": {
+    "description": "Expiry report total row",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "documentInsurance": "Insurance",
+  "@documentInsurance": {
+    "description": "Document name: insurance"
+  },
+  "documentFitness": "Fitness",
+  "@documentFitness": {
+    "description": "Document name: fitness"
+  },
+  "documentTaxToken": "Tax Token",
+  "@documentTaxToken": {
+    "description": "Document name: tax token"
+  },
+  "moreExpiryInReports": "+{count} more in Reports",
+  "@moreExpiryInReports": {
+    "description": "Settings expiry summary overflow",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "expiryPromptTitle": "Set document expiry?",
+  "@expiryPromptTitle": {
+    "description": "Post-save prompt to update a vehicle document expiry"
+  },
+  "expiryPromptMessage": "Set the {document} expiry date for this vehicle?",
+  "@expiryPromptMessage": {
+    "description": "Post-save expiry prompt message",
+    "placeholders": {
+      "document": {
+        "type": "String"
+      }
+    }
+  },
+  "addNow": "Add now",
+  "@addNow": {
+    "description": "Confirm adding a date now"
+  },
+  "later": "Later",
+  "@later": {
+    "description": "Defer adding a date"
+  },
+  "expiryDateSaved": "Expiry date updated",
+  "@expiryDateSaved": {
+    "description": "Toast after saving a vehicle expiry date"
+  },
+  "newVehicleExpiryPromptTitle": "Add expiry dates?",
+  "@newVehicleExpiryPromptTitle": {
+    "description": "New-vehicle prompt title when expiry dates are empty"
+  },
+  "newVehicleExpiryPromptMessage": "No expiry dates were entered. You can add them now or later.",
+  "@newVehicleExpiryPromptMessage": {
+    "description": "New-vehicle prompt message when expiry dates are empty"
+  }
+
 }

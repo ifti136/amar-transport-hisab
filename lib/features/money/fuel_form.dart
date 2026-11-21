@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:transport_hisab/core/db/database.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
@@ -105,12 +106,14 @@ class _FuelFormState extends ConsumerState<FuelForm> {
               // Date Picker
               InkWell(
                 onTap: () async {
+                  final first = firstPickerDate(_fuelDate);
+                  final last = lastPickerDate();
                   final picked = await showDatePicker(
                     context: context,
-                    initialDate: _fuelDate,
-                    firstDate:
-                        DateTime.now().subtract(const Duration(days: 365)),
-                    lastDate: DateTime.now().add(const Duration(days: 30)),
+                    initialDate:
+                        clampPickerDate(_fuelDate, first: first, last: last),
+                    firstDate: first,
+                    lastDate: last,
                   );
                   if (picked != null) setState(() => _fuelDate = picked);
                 },

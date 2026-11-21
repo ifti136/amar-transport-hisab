@@ -4,6 +4,7 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
@@ -13,10 +14,12 @@ class AddInstallmentSheet extends ConsumerStatefulWidget {
   final VehicleLoan loan;
   final Vehicle vehicle;
 
-  const AddInstallmentSheet({super.key, required this.loan, required this.vehicle});
+  const AddInstallmentSheet(
+      {super.key, required this.loan, required this.vehicle});
 
   @override
-  ConsumerState<AddInstallmentSheet> createState() => _AddInstallmentSheetState();
+  ConsumerState<AddInstallmentSheet> createState() =>
+      _AddInstallmentSheetState();
 }
 
 class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
@@ -39,7 +42,8 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
 
   Future<void> _loadOutstanding() async {
     final dao = ref.read(vehicleLoanDaoProvider);
-    final outstanding = await dao.getLoanOutstanding(widget.loan.id, DateTime.now());
+    final outstanding =
+        await dao.getLoanOutstanding(widget.loan.id, DateTime.now());
     if (mounted) {
       setState(() {
         _outstanding = outstanding;
@@ -93,7 +97,8 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l10n.addInstallmentTitle, style: theme.textTheme.headlineSmall),
+            Text(l10n.addInstallmentTitle,
+                style: theme.textTheme.headlineSmall),
             const SizedBox(height: 16),
 
             // Loan Info
@@ -103,11 +108,26 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${l10n.loanDetailTitle(widget.loan.id)} - ${widget.vehicle.regNo}', style: theme.textTheme.titleMedium), // i18n-ignore
+                    Text(
+                        '${l10n.loanDetailTitle(widget.loan.id)} - ${widget.vehicle.regNo}',
+                        style: theme.textTheme.titleMedium), // i18n-ignore
                     const SizedBox(height: 8),
-                    _SummaryRow(label: 'Principal', value: formatMoney(Money.paisa(widget.loan.principalPaisa), context: context)),
-                    _SummaryRow(label: 'Interest Rate', value: '${(widget.loan.annualInterestRateBps / 100).toStringAsFixed(2)}%'),
-                    _SummaryRow(label: 'Outstanding', value: formatMoney(Money.paisa(_outstanding), context: context), color: Theme.of(context).extension<AppSemanticColors>()!.danger),
+                    _SummaryRow(
+                        label: 'Principal',
+                        value: formatMoney(
+                            Money.paisa(widget.loan.principalPaisa),
+                            context: context)),
+                    _SummaryRow(
+                        label: 'Interest Rate',
+                        value:
+                            '${(widget.loan.annualInterestRateBps / 100).toStringAsFixed(2)}%'),
+                    _SummaryRow(
+                        label: 'Outstanding',
+                        value: formatMoney(Money.paisa(_outstanding),
+                            context: context),
+                        color: Theme.of(context)
+                            .extension<AppSemanticColors>()!
+                            .danger),
                   ],
                 ),
               ),
@@ -120,11 +140,18 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
               // Date
               InkWell(
                 onTap: () async {
+                  final first =
+                      firstPickerDateOnOrAfter(widget.loan.startDate);
+                  final last = lastPickerDate();
                   final picked = await showDatePicker(
                     context: context,
-                    initialDate: _installmentDate,
-                    firstDate: widget.loan.startDate,
-                    lastDate: DateTime.now(),
+                    initialDate: clampPickerDate(
+                      _installmentDate,
+                      first: first,
+                      last: last,
+                    ),
+                    firstDate: first,
+                    lastDate: last,
                   );
                   if (picked != null) setState(() => _installmentDate = picked);
                 },
@@ -146,12 +173,15 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
                   hintText: l10n.totalPaidHint,
                   prefixText: '৳ ',
                 ),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 onChanged: (_) => _updatePrincipal(),
                 validator: (value) {
-                  if (value == null || value.trim().isEmpty) return l10n.errorRequired;
+                  if (value == null || value.trim().isEmpty)
+                    return l10n.errorRequired;
                   final parsed = double.tryParse(value);
-                  if (parsed == null || parsed <= 0) return l10n.errorInvalidNumber;
+                  if (parsed == null || parsed <= 0)
+                    return l10n.errorInvalidNumber;
                   return null;
                 },
               ),
@@ -165,12 +195,15 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
                   hintText: l10n.principalPortionHint,
                   prefixText: '৳ ',
                 ),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 onChanged: (_) => _updateInterest(),
                 validator: (value) {
-                  if (value == null || value.trim().isEmpty) return l10n.errorRequired;
+                  if (value == null || value.trim().isEmpty)
+                    return l10n.errorRequired;
                   final parsed = double.tryParse(value);
-                  if (parsed == null || parsed < 0) return l10n.errorInvalidNumber;
+                  if (parsed == null || parsed < 0)
+                    return l10n.errorInvalidNumber;
                   return null;
                 },
               ),
@@ -184,12 +217,15 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
                   hintText: l10n.interestPortionHint,
                   prefixText: '৳ ',
                 ),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 onChanged: (_) => _updateInterest(),
                 validator: (value) {
-                  if (value == null || value.trim().isEmpty) return l10n.errorRequired;
+                  if (value == null || value.trim().isEmpty)
+                    return l10n.errorRequired;
                   final parsed = double.tryParse(value);
-                  if (parsed == null || parsed < 0) return l10n.errorInvalidNumber;
+                  if (parsed == null || parsed < 0)
+                    return l10n.errorInvalidNumber;
                   return null;
                 },
               ),
@@ -218,7 +254,8 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: _isSaving ? null : () => Navigator.pop(context),
+                      onPressed:
+                          _isSaving ? null : () => Navigator.pop(context),
                       child: Text(l10n.cancel),
                     ),
                   ),
@@ -227,7 +264,11 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
                     child: FilledButton(
                       onPressed: _isSaving ? null : _save,
                       child: _isSaving
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white))
                           : Text(l10n.addInstallmentTitle),
                     ),
                   ),
@@ -275,14 +316,18 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
 
     try {
       final dao = ref.read(loanInstallmentDaoProvider);
-      await dao.insertWithAudit(LoanInstallmentsCompanion.insert(
-        loanId: widget.loan.id,
-        installmentDate: _installmentDate,
-        totalPaidPaisa: totalPaid,
-        principalPortionPaisa: principal,
-        interestPortionPaisa: interest,
-        note: Value(_noteController.text.trim().isEmpty ? null : _noteController.text.trim()),
-      ), userNote: 'Loan installment added');
+      await dao.insertWithAudit(
+          LoanInstallmentsCompanion.insert(
+            loanId: widget.loan.id,
+            installmentDate: _installmentDate,
+            totalPaidPaisa: totalPaid,
+            principalPortionPaisa: principal,
+            interestPortionPaisa: interest,
+            note: Value(_noteController.text.trim().isEmpty
+                ? null
+                : _noteController.text.trim()),
+          ),
+          userNote: 'Loan installment added');
 
       if (mounted) {
         AppToast.showSuccess(context, l10n.installmentAddedSuccess);
@@ -320,7 +365,11 @@ class _SummaryRow extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: Theme.of(context).textTheme.bodyMedium),
-          Text(value, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w500)),
+          Text(value,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(color: color, fontWeight: FontWeight.w500)),
         ],
       ),
     );
@@ -332,7 +381,10 @@ class _ValidationWarning extends StatelessWidget {
   final double principal;
   final double interest;
 
-  const _ValidationWarning({required this.totalPaid, required this.principal, required this.interest});
+  const _ValidationWarning(
+      {required this.totalPaid,
+      required this.principal,
+      required this.interest});
 
   @override
   Widget build(BuildContext context) {
@@ -355,7 +407,8 @@ class _ValidationWarning extends StatelessWidget {
           Expanded(
             child: Text(
               'Principal + Interest (৳${sum.toStringAsFixed(2)}) ≠ Total Paid (৳${totalPaid.toStringAsFixed(2)})',
-              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onErrorContainer),
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: theme.colorScheme.onErrorContainer),
             ),
           ),
         ],

@@ -5,6 +5,7 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/db/daos/expense_dao.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/features/money/money_provider.dart';
 import 'package:transport_hisab/features/money/expense_form.dart';
@@ -240,7 +241,7 @@ class _TripExpensesTab extends ConsumerWidget {
     final expensesAsync = ref.watch(expensesProvider(filter));
     final tripsAsync = ref.watch(tripsProvider(const TripFilter()));
     final vehicles =
-        ref.watch(activeVehiclesProvider).asData?.value ?? const <Vehicle>[];
+        ref.watch(allVehiclesProvider).asData?.value ?? const <Vehicle>[];
 
     final expenses = expensesAsync.asData?.value ?? const <Expense>[];
     final trips = (tripsAsync.asData?.value ?? const <Trip>[])
@@ -627,7 +628,7 @@ class _ExpenseCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final vehicles = ref.watch(activeVehiclesProvider).asData?.value;
+    final vehicles = ref.watch(allVehiclesProvider).asData?.value;
     final vehicle =
         vehicles?.firstWhereOrNull((v) => v.id == expense.vehicleId);
     final vehicleDisplay = vehicle?.regNo ?? 'Vehicle #${expense.vehicleId}';
@@ -738,7 +739,7 @@ class _FuelCard extends ConsumerWidget {
     final record = item.record;
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final vehicles = ref.watch(activeVehiclesProvider).asData?.value;
+    final vehicles = ref.watch(allVehiclesProvider).asData?.value;
     final vehicle = vehicles?.firstWhereOrNull((v) => v.id == record.vehicleId);
     final vehicleDisplay = vehicle?.regNo ?? 'Vehicle #${record.vehicleId}';
 
@@ -976,7 +977,7 @@ class _FilterDialogState extends ConsumerState<_FilterDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final vehiclesAsync = ref.watch(activeVehiclesProvider);
+    final vehiclesAsync = ref.watch(allVehiclesProvider);
 
     return AlertDialog(
       title: Text(l10n.filter),
@@ -998,7 +999,10 @@ class _FilterDialogState extends ConsumerState<_FilterDialog> {
                   firstDate: DateTime(2020),
                   lastDate: DateTime(2100),
                   initialDateRange: _from != null && _to != null
-                      ? DateTimeRange(start: _from!, end: _to!)
+                      ? DateTimeRange(
+                          start: startOfDay(_from!),
+                          end: startOfDay(_to!),
+                        )
                       : null,
                 );
                 if (range != null) {
@@ -1038,14 +1042,17 @@ class _FilterDialogState extends ConsumerState<_FilterDialog> {
         ),
         FilledButton(
           onPressed: () {
+            final bounds = _from != null && _to != null
+                ? inclusiveDateBounds(_from!, _to!)
+                : null;
             widget.onExpenseFilterChanged(widget.expenseFilter.copyWith(
-              from: _from,
-              to: _to,
+              from: bounds?.from,
+              to: bounds?.to,
               vehicleId: _vehicleId,
             ));
             widget.onFuelFilterChanged(widget.fuelFilter.copyWith(
-              from: _from,
-              to: _to,
+              from: bounds?.from,
+              to: bounds?.to,
               vehicleId: _vehicleId,
             ));
             Navigator.pop(context);

@@ -127,15 +127,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('VAN-1 • INSURANCE: ${l10n.expiryDaysLeft(0)}'),
+      find.textContaining(
+          'VAN-1 • ${l10n.documentInsurance}: ${l10n.expiryDaysLeft(0)}'),
       findsOneWidget,
     );
     expect(
-      find.textContaining('VAN-1 • INSURANCE: ${l10n.expiryExpired}'),
+      find.textContaining(
+          'VAN-1 • ${l10n.documentInsurance}: ${l10n.expiryExpired}'),
       findsNothing,
     );
     expect(
-      find.textContaining('VAN-2 • INSURANCE: ${l10n.expiryExpired}'),
+      find.textContaining(
+          'VAN-2 • ${l10n.documentInsurance}: ${l10n.expiryExpired}'),
       findsOneWidget,
     );
   });

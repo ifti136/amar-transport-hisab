@@ -31,11 +31,46 @@ DateTime firstPickerDate(DateTime? existing) {
   return day.isBefore(kBooksStartDate) ? day : kBooksStartDate;
 }
 
+/// Earliest date a dependent business-date picker may select.
+///
+/// Used when a row may not predate another record, e.g. a loan installment
+/// cannot be dated before its loan. The bound is the later of
+/// [kBooksStartDate] and [notBefore], compared as calendar dates.
+DateTime firstPickerDateOnOrAfter(DateTime notBefore) {
+  final day = startOfDay(notBefore);
+  return day.isAfter(kBooksStartDate) ? day : kBooksStartDate;
+}
+
 /// Latest date a business-date picker may select: today (date only).
 DateTime lastPickerDate() => startOfDay(DateTime.now());
 
 /// Earliest date an expiry-date picker may select.
 DateTime firstExpiryPickerDate(DateTime? existing) => firstPickerDate(existing);
+
+/// Converts a user-selected inclusive calendar range into the `from`/`to`
+/// instants that DAO range filters need. The selected end day is included in
+/// full, even when the picker only carries a date.
+({DateTime from, DateTime to}) inclusiveDateBounds(
+  DateTime from,
+  DateTime to,
+) =>
+    (from: startOfDay(from), to: endOfDay(to));
+
+/// Keeps a picker's initial value inside its allowed bounds.
+///
+/// A stored business date that is somehow later than today must not make
+/// `showDatePicker` assert; the picker opens on the nearest allowed day while
+/// the row keeps its stored value until the user changes it.
+DateTime clampPickerDate(
+  DateTime value, {
+  required DateTime first,
+  required DateTime last,
+}) {
+  final day = startOfDay(value);
+  if (day.isBefore(first)) return first;
+  if (day.isAfter(last)) return last;
+  return day;
+}
 
 /// Latest date an expiry-date picker may select.
 ///

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/db/ledger_mapper.dart';
+import 'package:transport_hisab/core/services/expiry_alert_service.dart';
 import 'package:transport_hisab/domain/accounting/accounting.dart';
 import 'package:transport_hisab/domain/accounting/van_metrics.dart';
 
@@ -75,6 +76,7 @@ class VanSummaryData {
 /// Dashboard provider
 final dashboardProvider = FutureProvider<DashboardData>((ref) async {
   final db = ref.watch(databaseProvider);
+  final expiryAlertsEnabled = ref.watch(expiryAlertsEnabledProvider);
 
   final now = DateTime.now();
   final startOfMonth = DateTime(now.year, now.month, 1);
@@ -217,45 +219,48 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
   final unallocatedCashPaisa =
       allTimeCash.closingCashPaisa - vanNetCashTotalPaisa;
 
-  // Expiry alerts are for vans in service.
+  // Expiry alerts are for vans in service, and the settings toggle must be
+  // able to remove the dashboard strip without a restart.
   final expiryAlerts = <ExpiryAlert>[];
   final alertNow = DateTime.now();
-  for (final vehicle in vehicles) {
-    if (vehicle.status != 'active') continue;
-    if (vehicle.insuranceExpiry != null) {
-      final days = daysUntil(vehicle.insuranceExpiry!, alertNow);
-      if (days <= 30) {
-        expiryAlerts.add(ExpiryAlert(
-          vehicleId: vehicle.id,
-          vehicleRegNo: vehicle.regNo,
-          type: 'insurance',
-          expiryDate: vehicle.insuranceExpiry!,
-          daysLeft: days,
-        ));
+  if (expiryAlertsEnabled) {
+    for (final vehicle in vehicles) {
+      if (vehicle.status != 'active') continue;
+      if (vehicle.insuranceExpiry != null) {
+        final days = daysUntil(vehicle.insuranceExpiry!, alertNow);
+        if (days <= 30) {
+          expiryAlerts.add(ExpiryAlert(
+            vehicleId: vehicle.id,
+            vehicleRegNo: vehicle.regNo,
+            type: kExpiryDocumentInsurance,
+            expiryDate: vehicle.insuranceExpiry!,
+            daysLeft: days,
+          ));
+        }
       }
-    }
-    if (vehicle.fitnessExpiry != null) {
-      final days = daysUntil(vehicle.fitnessExpiry!, alertNow);
-      if (days <= 30) {
-        expiryAlerts.add(ExpiryAlert(
-          vehicleId: vehicle.id,
-          vehicleRegNo: vehicle.regNo,
-          type: 'fitness',
-          expiryDate: vehicle.fitnessExpiry!,
-          daysLeft: days,
-        ));
+      if (vehicle.fitnessExpiry != null) {
+        final days = daysUntil(vehicle.fitnessExpiry!, alertNow);
+        if (days <= 30) {
+          expiryAlerts.add(ExpiryAlert(
+            vehicleId: vehicle.id,
+            vehicleRegNo: vehicle.regNo,
+            type: kExpiryDocumentFitness,
+            expiryDate: vehicle.fitnessExpiry!,
+            daysLeft: days,
+          ));
+        }
       }
-    }
-    if (vehicle.taxExpiry != null) {
-      final days = daysUntil(vehicle.taxExpiry!, alertNow);
-      if (days <= 30) {
-        expiryAlerts.add(ExpiryAlert(
-          vehicleId: vehicle.id,
-          vehicleRegNo: vehicle.regNo,
-          type: 'tax',
-          expiryDate: vehicle.taxExpiry!,
-          daysLeft: days,
-        ));
+      if (vehicle.taxExpiry != null) {
+        final days = daysUntil(vehicle.taxExpiry!, alertNow);
+        if (days <= 30) {
+          expiryAlerts.add(ExpiryAlert(
+            vehicleId: vehicle.id,
+            vehicleRegNo: vehicle.regNo,
+            type: kExpiryDocumentTaxToken,
+            expiryDate: vehicle.taxExpiry!,
+            daysLeft: days,
+          ));
+        }
       }
     }
   }

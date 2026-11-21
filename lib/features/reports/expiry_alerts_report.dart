@@ -15,24 +15,24 @@ class ExpiryAlertsReport extends ConsumerWidget {
 
     final headers = [
       l10n.vehicleLabel,
-      'Document', // i18n-ignore
-      'Expiry Date', // i18n-ignore
-      'Days Left', // i18n-ignore
+      l10n.documentLabel,
+      l10n.expiryDateLabel,
+      l10n.daysLeftLabel,
       l10n.statusLabel,
     ];
 
     final rows = alerts.map((item) {
       return [
         item.regNo,
-        item.documentType,
+        expiryDocumentLabel(l10n, item.documentType),
         item.expiryDate,
         '${item.daysRemaining}',
-        item.isExpired ? 'Expired' : 'Active', // i18n-ignore
+        item.isExpired ? l10n.expiryExpired : l10n.statusActive,
       ];
     }).toList();
 
     final totals = [
-      'Total Alerts: ${alerts.length}', // i18n-ignore
+      l10n.totalAlertsLabel(alerts.length),
       '',
       '',
       '',
@@ -44,7 +44,8 @@ class ExpiryAlertsReport extends ConsumerWidget {
       headers: headers,
       rows: rows,
       totals: totals,
-      onExportExcel: (range, vehicleId) => ReportExportHelper.exportAndShareExcel(
+      onExportExcel: (range, vehicleId) =>
+          ReportExportHelper.exportAndShareExcel(
         title: l10n.reportExpiryAlerts,
         headers: headers,
         rows: rows,

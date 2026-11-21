@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:transport_hisab/core/db/database.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
@@ -32,7 +33,8 @@ class _DriverFormState extends ConsumerState<DriverForm> {
     if (widget.driver != null) {
       _nameController.text = widget.driver!.name;
       _phoneController.text = widget.driver!.phone ?? '';
-      _salaryController.text = (widget.driver!.monthlySalaryPaisa / 100).toStringAsFixed(0);
+      _salaryController.text =
+          (widget.driver!.monthlySalaryPaisa / 100).toStringAsFixed(0);
       _joinedDate = widget.driver!.joinedDate;
       _status = widget.driver!.status;
     } else {
@@ -101,7 +103,8 @@ class _DriverFormState extends ConsumerState<DriverForm> {
                 hintText: l10n.monthlySalaryHint,
                 prefixText: '৳ ',
               ),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
                   return l10n.errorRequired;
@@ -117,11 +120,17 @@ class _DriverFormState extends ConsumerState<DriverForm> {
             const SizedBox(height: 16),
             InkWell(
               onTap: () async {
+                final first = firstPickerDate(_joinedDate);
+                final last = lastPickerDate();
                 final picked = await showDatePicker(
                   context: context,
-                  initialDate: _joinedDate ?? DateTime.now(),
-                  firstDate: DateTime.now().subtract(const Duration(days: 365 * 5)),
-                  lastDate: DateTime.now(),
+                  initialDate: clampPickerDate(
+                    _joinedDate ?? last,
+                    first: first,
+                    last: last,
+                  ),
+                  firstDate: first,
+                  lastDate: last,
                 );
                 if (picked != null) {
                   setState(() => _joinedDate = picked);
@@ -145,8 +154,10 @@ class _DriverFormState extends ConsumerState<DriverForm> {
               value: _status,
               decoration: InputDecoration(labelText: l10n.driverStatusLabel),
               items: [
-                DropdownMenuItem(value: 'active', child: Text(l10n.driverStatusActive)),
-                DropdownMenuItem(value: 'inactive', child: Text(l10n.driverStatusInactive)),
+                DropdownMenuItem(
+                    value: 'active', child: Text(l10n.driverStatusActive)),
+                DropdownMenuItem(
+                    value: 'inactive', child: Text(l10n.driverStatusInactive)),
               ],
               onChanged: (value) => setState(() => _status = value!),
             ),
@@ -164,7 +175,11 @@ class _DriverFormState extends ConsumerState<DriverForm> {
                   child: FilledButton(
                     onPressed: _isSaving ? null : _save,
                     child: _isSaving
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
                         : Text(isEditing ? l10n.save : l10n.add),
                   ),
                 ),
@@ -191,7 +206,9 @@ class _DriverFormState extends ConsumerState<DriverForm> {
       final dao = ref.read(driverDaoProvider);
       final companion = DriversCompanion(
         name: Value(_nameController.text.trim()),
-        phone: Value(_phoneController.text.trim().isEmpty ? null : _phoneController.text.trim()),
+        phone: Value(_phoneController.text.trim().isEmpty
+            ? null
+            : _phoneController.text.trim()),
         monthlySalaryPaisa: Value(salaryPaisa),
         joinedDate: Value(_joinedDate ?? DateTime.now()),
         status: Value(_status),
@@ -199,7 +216,8 @@ class _DriverFormState extends ConsumerState<DriverForm> {
       );
 
       if (widget.driver != null) {
-        await dao.updateWithAudit(companion, id: widget.driver!.id, userNote: 'Driver updated');
+        await dao.updateWithAudit(companion,
+            id: widget.driver!.id, userNote: 'Driver updated');
       } else {
         await dao.insertWithAudit(companion, userNote: 'Driver added');
       }
