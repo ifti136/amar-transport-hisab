@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:transport_hisab/core/db/database.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
@@ -22,6 +23,7 @@ class _GiveAdvanceSheetState extends ConsumerState<GiveAdvanceSheet> {
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
   bool _isSaving = false;
+  DateTime _advanceDate = startOfDay(DateTime.now());
 
   @override
   void dispose() {
@@ -34,7 +36,12 @@ class _GiveAdvanceSheetState extends ConsumerState<GiveAdvanceSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final advanceAsync = ref.watch(outstandingAdvanceProvider(OutstandingAdvanceFilter(driverId: widget.driver.id, upTo: DateTime.now())));
+    final advanceAsync = ref.watch(outstandingAdvanceProvider(
+      OutstandingAdvanceFilter(
+        driverId: widget.driver.id,
+        upTo: endOfDay(_advanceDate),
+      ),
+    ));
     final advancePaisa = advanceAsync.asData?.value ?? 0;
 
     return Padding(
@@ -82,6 +89,20 @@ class _GiveAdvanceSheetState extends ConsumerState<GiveAdvanceSheet> {
             ),
             const SizedBox(height: 16),
 
+            // Advance date (backdating allowed)
+            InkWell(
+              key: const Key('advance_date_field'),
+              onTap: _pickAdvanceDate,
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: l10n.dateLabel,
+                  suffixIcon: const Icon(Icons.calendar_today),
+                ),
+                child: Text(formatDate(_advanceDate, context: context)),
+              ),
+            ),
+            const SizedBox(height: 16),
+
             // Amount
             TextFormField(
               controller: _amountController,
@@ -93,8 +114,10 @@ class _GiveAdvanceSheetState extends ConsumerState<GiveAdvanceSheet> {
               keyboardType: TextInputType.numberWithOptions(decimal: true),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) return l10n.errorRequired;
-                final parsed = double.tryParse(value);
-                if (parsed == null || parsed <= 0) return l10n.errorPositiveAmount;
+                final parsed = parseMoneyInput(value);
+                if (parsed is Failure || parsed.value.paisa <= 0) {
+                  return l10n.errorPositiveAmount;
+                }
                 return null;
               },
             ),
@@ -137,6 +160,20 @@ class _GiveAdvanceSheetState extends ConsumerState<GiveAdvanceSheet> {
     );
   }
 
+  Future<void> _pickAdvanceDate() async {
+    final first = firstPickerDate(null);
+    final last = lastPickerDate();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: clampPickerDate(_advanceDate, first: first, last: last),
+      firstDate: first,
+      lastDate: last,
+    );
+    if (picked != null) {
+      setState(() => _advanceDate = startOfDay(picked));
+    }
+  }
+
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context)!;
     if (!_formKey.currentState!.validate()) return;
@@ -154,7 +191,7 @@ class _GiveAdvanceSheetState extends ConsumerState<GiveAdvanceSheet> {
         driverId: widget.driver.id,
         type: 'advance_given',
         amountPaisa: amountPaisa,
-        transactionDate: DateTime.now(),
+        transactionDate: _advanceDate,
         note: Value(_noteController.text.trim().isEmpty ? 'Advance given' : _noteController.text.trim()),
       ), userNote: 'Advance given to driver');
 

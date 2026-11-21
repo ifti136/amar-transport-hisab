@@ -1352,6 +1352,16 @@
       }
     }
   },
+  "suggestedInterestAction": "প্রস্তাবিত সুদ ব্যবহার করুন: {amount}",
+  "@suggestedInterestAction": {
+    "description": "Action that fills the interest field with the suggested interest",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "Suggested interest amount"
+      }
+    }
+  },
   "principalExceedsOutstanding": "মূলধন বকেয়ার চেয়ে বেশি হতে পারে না",
   "@principalExceedsOutstanding": {
     "description": "Principal exceeds outstanding error"

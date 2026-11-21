@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:transport_hisab/core/db/database.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
@@ -33,6 +34,7 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
   int _deductionPaisa = 0;
   bool _loading = true;
   bool _isSaving = false;
+  DateTime _paymentDate = startOfDay(DateTime.now());
 
   SalaryPayable get _payable => SalaryPayable(
         earnedPaisa: _salaryEarned,
@@ -56,8 +58,7 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
   }
 
   Future<void> _loadData() async {
-    final now = DateTime.now();
-    final endOfMonth = DateTime(now.year, now.month + 1, 0, 23, 59, 59);
+    final asOf = endOfDay(_paymentDate);
 
     try {
       await ref.read(salaryAccrualServiceProvider).ensureMonthlySalaryAccrued();
@@ -66,11 +67,11 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
     }
 
     final dao = ref.read(driverTransactionDaoProvider);
-    final salaryEarned = await dao.getTotalSalaryEarned(widget.driver.id, endOfMonth);
-    final salaryPaid = await dao.getTotalSalaryPaid(widget.driver.id, endOfMonth);
-    final outstandingAdvance = await dao.getOutstandingAdvance(widget.driver.id, endOfMonth);
+    final salaryEarned = await dao.getTotalSalaryEarned(widget.driver.id, asOf);
+    final salaryPaid = await dao.getTotalSalaryPaid(widget.driver.id, asOf);
+    final outstandingAdvance = await dao.getOutstandingAdvance(widget.driver.id, asOf);
     final advanceDeducted =
-        await dao.getTotalAdvancesDeducted(widget.driver.id, endOfMonth);
+        await dao.getTotalAdvancesDeducted(widget.driver.id, asOf);
 
     if (mounted) {
       setState(() {
@@ -86,6 +87,20 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
         _loading = false;
       });
     }
+  }
+
+  Future<void> _pickPaymentDate() async {
+    final first = firstPickerDate(null);
+    final last = lastPickerDate();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: clampPickerDate(_paymentDate, first: first, last: last),
+      firstDate: first,
+      lastDate: last,
+    );
+    if (picked == null) return;
+    setState(() => _paymentDate = startOfDay(picked));
+    await _loadData();
   }
 
   @override
@@ -113,6 +128,19 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
             Text(l10n.paySalaryTitle, style: theme.textTheme.headlineSmall),
+            const SizedBox(height: 16),
+
+            InkWell(
+              key: const Key('salary_date_field'),
+              onTap: _pickPaymentDate,
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: l10n.dateLabel,
+                  suffixIcon: const Icon(Icons.calendar_today),
+                ),
+                child: Text(formatDate(_paymentDate, context: context)),
+              ),
+            ),
             const SizedBox(height: 16),
 
             if (_loading)
@@ -207,7 +235,7 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
                   controller: _noteController,
                   decoration: InputDecoration(
                     labelText: l10n.noteLabel,
-                    hintText: l10n.noteHintSalary(DateTime.now().month, DateTime.now().year),
+                    hintText: l10n.noteHintSalary(_paymentDate.month, _paymentDate.year),
                   ),
                   maxLines: 2,
                 ),
@@ -266,7 +294,7 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
           driverId: Value(widget.driver.id),
           type: const Value('salary_paid'),
           amountPaisa: Value(amountPaisa),
-          transactionDate: Value(DateTime.now()),
+          transactionDate: Value(_paymentDate),
           note: Value(_noteController.text.trim().isEmpty ? 'Salary payment' : _noteController.text.trim()),
         ), userNote: 'Salary paid');
 
@@ -276,7 +304,7 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
             driverId: Value(widget.driver.id),
             type: const Value('advance_deducted'),
             amountPaisa: Value(advanceDeducted),
-            transactionDate: Value(DateTime.now()),
+            transactionDate: Value(_paymentDate),
             note: const Value('Advance deducted from salary'),
           ), userNote: 'Advance deducted from salary');
         }

@@ -297,7 +297,27 @@ class VehicleLoanDao extends BaseDao<VehicleLoans, VehicleLoansCompanion> {
 
     final totalPrincipalPaid =
         installments.fold(0, (sum, i) => sum + i.principalPortionPaisa);
-    return loan.principalPaisa - totalPrincipalPaid;
+    final remaining = loan.principalPaisa - totalPrincipalPaid;
+    return remaining < 0 ? 0 : remaining;
+  }
+
+  /// Latest non-deleted installment date on or before [upTo], if any.
+  ///
+  /// Used by the suggested-interest helper: interest accrues from the later of
+  /// the loan start date and the last installment.
+  Future<DateTime?> getLatestInstallmentDate(
+    int loanId,
+    DateTime upTo,
+  ) async {
+    final rows = await (db.select(db.loanInstallments)
+          ..where((t) =>
+              t.loanId.equals(loanId) &
+              t.deletedAt.isNull() &
+              t.installmentDate.isSmallerOrEqualValue(upTo))
+          ..orderBy([(t) => OrderingTerm.desc(t.installmentDate)])
+          ..limit(1))
+        .get();
+    return rows.isEmpty ? null : rows.first.installmentDate;
   }
 }
 

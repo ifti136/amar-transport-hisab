@@ -1352,6 +1352,16 @@
       }
     }
   },
+  "suggestedInterestAction": "Use suggested interest: {amount}",
+  "@suggestedInterestAction": {
+    "description": "Action that fills the interest field with the suggested interest",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "Suggested interest amount"
+      }
+    }
+  },
   "principalExceedsOutstanding": "Principal cannot exceed outstanding amount",
   "@principalExceedsOutstanding": {
     "description": "Principal exceeds outstanding error"

@@ -4,6 +4,7 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/db/daos/trip_dao.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
@@ -31,6 +32,7 @@ class _ReceivePaymentSheetState extends ConsumerState<ReceivePaymentSheet> {
   List<TripWithOutstanding> _availableTrips = [];
   bool _loadingTrips = false;
   bool _isSaving = false;
+  DateTime _paymentDate = startOfDay(DateTime.now());
 
   @override
   void initState() {
@@ -146,6 +148,20 @@ class _ReceivePaymentSheetState extends ConsumerState<ReceivePaymentSheet> {
               const SizedBox(height: 16),
             ],
 
+            // Payment date (backdating allowed)
+            InkWell(
+              key: const Key('payment_date_field'),
+              onTap: _pickPaymentDate,
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: l10n.dateLabel,
+                  suffixIcon: const Icon(Icons.calendar_today),
+                ),
+                child: Text(formatDate(_paymentDate, context: context)),
+              ),
+            ),
+            const SizedBox(height: 16),
+
             // Amount
             TextFormField(
               controller: _amountController,
@@ -235,6 +251,20 @@ class _ReceivePaymentSheetState extends ConsumerState<ReceivePaymentSheet> {
     return null;
   }
 
+  Future<void> _pickPaymentDate() async {
+    final first = firstPickerDate(null);
+    final last = lastPickerDate();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: clampPickerDate(_paymentDate, first: first, last: last),
+      firstDate: first,
+      lastDate: last,
+    );
+    if (picked != null) {
+      setState(() => _paymentDate = startOfDay(picked));
+    }
+  }
+
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context)!;
     if (!_formKey.currentState!.validate()) return;
@@ -276,7 +306,7 @@ class _ReceivePaymentSheetState extends ConsumerState<ReceivePaymentSheet> {
         tripId: _selectedTripId!,
         customerId: Value(_selectedCustomerId),
         amountPaisa: amountPaisa,
-        paymentDate: DateTime.now(),
+        paymentDate: _paymentDate,
         note: Value(_noteController.text.trim().isEmpty ? null : _noteController.text.trim()),
       ), userNote: 'Payment received');
 

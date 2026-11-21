@@ -9,6 +9,7 @@ import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 import 'package:transport_hisab/features/vehicles/vehicle_loan_provider.dart';
+import 'package:transport_hisab/domain/accounting/loan_interest.dart';
 
 class AddInstallmentSheet extends ConsumerStatefulWidget {
   final VehicleLoan loan;
@@ -29,8 +30,9 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
   final _interestController = TextEditingController();
   final _noteController = TextEditingController();
 
-  DateTime _installmentDate = DateTime.now();
+  DateTime _installmentDate = startOfDay(DateTime.now());
   int _outstanding = 0;
+  int _suggestedInterestPaisa = 0;
   bool _loading = true;
   bool _isSaving = false;
 
@@ -40,16 +42,60 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
     _loadOutstanding();
   }
 
+  String _takaInput(int paisa) {
+    final taka = paisa / 100;
+    return taka == taka.roundToDouble()
+        ? taka.toStringAsFixed(0)
+        : taka.toStringAsFixed(2);
+  }
+
   Future<void> _loadOutstanding() async {
     final dao = ref.read(vehicleLoanDaoProvider);
+    final asOf = endOfDay(_installmentDate);
     final outstanding =
-        await dao.getLoanOutstanding(widget.loan.id, DateTime.now());
+        await dao.getLoanOutstanding(widget.loan.id, asOf);
+    final latest =
+        await dao.getLatestInstallmentDate(widget.loan.id, asOf);
+
+    // Interest accrues from the later of the loan start and the latest prior
+    // installment on or before the selected date.
+    final fromDate = latest != null &&
+            latest.isAfter(widget.loan.startDate)
+        ? latest
+        : widget.loan.startDate;
+    final suggested = suggestedLoanInterestPaisa(
+      outstandingPrincipalPaisa: outstanding,
+      annualInterestRateBps: widget.loan.annualInterestRateBps,
+      fromDate: fromDate,
+      toDate: _installmentDate,
+    );
+
     if (mounted) {
       setState(() {
         _outstanding = outstanding;
+        _suggestedInterestPaisa = suggested;
         _loading = false;
       });
     }
+  }
+
+  Future<void> _pickDate() async {
+    final last = lastPickerDate();
+    var first = firstPickerDateOnOrAfter(widget.loan.startDate);
+    if (first.isAfter(last)) first = last;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: clampPickerDate(
+        _installmentDate,
+        first: first,
+        last: last,
+      ),
+      firstDate: first,
+      lastDate: last,
+    );
+    if (picked == null) return;
+    setState(() => _installmentDate = startOfDay(picked));
+    await _loadOutstanding();
   }
 
   @override
@@ -61,22 +107,33 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
     super.dispose();
   }
 
+  int _paisaOf(TextEditingController controller) {
+    final parsed = parseMoneyInput(controller.text);
+    return parsed is Success ? parsed.value.paisa : 0;
+  }
+
   void _updatePrincipal() {
-    final total = double.tryParse(_totalPaidController.text) ?? 0;
-    final interest = double.tryParse(_interestController.text) ?? 0;
+    final total = _paisaOf(_totalPaidController);
+    final interest = _paisaOf(_interestController);
     final principal = total - interest;
     if (principal >= 0) {
-      _principalController.text = principal.toStringAsFixed(2);
+      _principalController.text = _takaInput(principal);
     }
   }
 
   void _updateInterest() {
-    final total = double.tryParse(_totalPaidController.text) ?? 0;
-    final principal = double.tryParse(_principalController.text) ?? 0;
+    final total = _paisaOf(_totalPaidController);
+    final principal = _paisaOf(_principalController);
     final interest = total - principal;
     if (interest >= 0) {
-      _interestController.text = interest.toStringAsFixed(2);
+      _interestController.text = _takaInput(interest);
     }
+  }
+
+  void _applySuggestedInterest() {
+    _interestController.text = _takaInput(_suggestedInterestPaisa);
+    _updatePrincipal();
+    setState(() {});
   }
 
   @override
@@ -139,22 +196,8 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
             else ...[
               // Date
               InkWell(
-                onTap: () async {
-                  final first =
-                      firstPickerDateOnOrAfter(widget.loan.startDate);
-                  final last = lastPickerDate();
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: clampPickerDate(
-                      _installmentDate,
-                      first: first,
-                      last: last,
-                    ),
-                    firstDate: first,
-                    lastDate: last,
-                  );
-                  if (picked != null) setState(() => _installmentDate = picked);
-                },
+                key: const Key('installment_date_field'),
+                onTap: _pickDate,
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: l10n.installmentDateLabel,
@@ -175,12 +218,15 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
                 ),
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                onChanged: (_) => _updatePrincipal(),
+                onChanged: (_) {
+                  _updatePrincipal();
+                  setState(() {});
+                },
                 validator: (value) {
                   if (value == null || value.trim().isEmpty)
                     return l10n.errorRequired;
-                  final parsed = double.tryParse(value);
-                  if (parsed == null || parsed <= 0)
+                  final parsed = parseMoneyInput(value);
+                  if (parsed is Failure || parsed.value.paisa <= 0)
                     return l10n.errorInvalidNumber;
                   return null;
                 },
@@ -197,12 +243,15 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
                 ),
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                onChanged: (_) => _updateInterest(),
+                onChanged: (_) {
+                  _updateInterest();
+                  setState(() {});
+                },
                 validator: (value) {
                   if (value == null || value.trim().isEmpty)
                     return l10n.errorRequired;
-                  final parsed = double.tryParse(value);
-                  if (parsed == null || parsed < 0)
+                  final parsed = parseMoneyInput(value);
+                  if (parsed is Failure || parsed.value.paisa < 0)
                     return l10n.errorInvalidNumber;
                   return null;
                 },
@@ -219,23 +268,41 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
                 ),
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                onChanged: (_) => _updateInterest(),
+                onChanged: (_) {
+                  _updateInterest();
+                  setState(() {});
+                },
                 validator: (value) {
                   if (value == null || value.trim().isEmpty)
                     return l10n.errorRequired;
-                  final parsed = double.tryParse(value);
-                  if (parsed == null || parsed < 0)
+                  final parsed = parseMoneyInput(value);
+                  if (parsed is Failure || parsed.value.paisa < 0)
                     return l10n.errorInvalidNumber;
                   return null;
                 },
               ),
+              if (_suggestedInterestPaisa > 0)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const Key('suggested_interest_button'),
+                    onPressed: _applySuggestedInterest,
+                    icon: const Icon(Icons.auto_awesome, size: 18),
+                    label: Text(
+                      l10n.suggestedInterestAction(formatMoney(
+                        Money.paisa(_suggestedInterestPaisa),
+                        context: context,
+                      )),
+                    ),
+                  ),
+                ),
               const SizedBox(height: 16),
 
               // Validation Warning
               _ValidationWarning(
-                totalPaid: double.tryParse(_totalPaidController.text) ?? 0,
-                principal: double.tryParse(_principalController.text) ?? 0,
-                interest: double.tryParse(_interestController.text) ?? 0,
+                totalPaid: _paisaOf(_totalPaidController),
+                principal: _paisaOf(_principalController),
+                interest: _paisaOf(_interestController),
               ),
               const SizedBox(height: 16),
 
@@ -377,9 +444,9 @@ class _SummaryRow extends StatelessWidget {
 }
 
 class _ValidationWarning extends StatelessWidget {
-  final double totalPaid;
-  final double principal;
-  final double interest;
+  final int totalPaid;
+  final int principal;
+  final int interest;
 
   const _ValidationWarning(
       {required this.totalPaid,
@@ -388,11 +455,10 @@ class _ValidationWarning extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final sum = principal + interest;
-    final hasError = (sum - totalPaid).abs() > 0.01;
-
-    if (!hasError) return const SizedBox.shrink();
+    if (sum == totalPaid) return const SizedBox.shrink();
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -406,7 +472,10 @@ class _ValidationWarning extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Principal + Interest (৳${sum.toStringAsFixed(2)}) ≠ Total Paid (৳${totalPaid.toStringAsFixed(2)})',
+              l10n.validationWarning(
+                formatMoney(Money.paisa(sum), context: context),
+                formatMoney(Money.paisa(totalPaid), context: context),
+              ),
               style: theme.textTheme.bodyMedium
                   ?.copyWith(color: theme.colorScheme.onErrorContainer),
             ),

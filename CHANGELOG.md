@@ -1,3 +1,21 @@
+## [1.1.2+15] — 2026-11-21
+
+Part 2A-3: backdating, loan interest, and money validators.
+
+- Receive payment, pay salary, give advance, and driver loan now show a date
+  picker defaulting to today; backdated rows use the picked business date.
+- Pay Salary recomputes salary earned/paid and advance outstanding as of the
+  selected date; both salary_paid and advance_deducted rows share that date.
+- Loan installment form suggests interest from the annual rate and days
+  (`principal * rateBps * days / (10000 * 365)`, rounded to paisa, clamped at
+  zero); the suggestion is editable and never forced. Outstanding is reloaded
+  as of the selected date and clamped at zero in the DAO.
+- Installment, driver loan, and give advance forms use `parseMoneyInput` /
+  integer paisa instead of `double.tryParse`; Bengali digits are accepted.
+- Overpayment credit remains visible as customer credit (A25 evidence test
+  added: ৳12,000 paid on a ৳10,000 trip leaves ৳2,000 credit).
+- Schema unchanged (v2).
+
 ## [1.1.1+14] — 2026-11-18
 
 Part 1B: reports across time, salary catch-up, expiry consistency and van cash

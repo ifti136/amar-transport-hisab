@@ -243,6 +243,18 @@ void main() {
     expect(overpaid.creditPaisa, 20000);
   });
 
+  test('A25: overpayment credit is visible and clamped', () {
+    // Pay ৳12,000 on a ৳10,000 trip with no advance: ৳2,000 becomes credit.
+    final overpaid = customerAccount(
+      customer: customer(),
+      trips: [trip(id: 1, customerId: 1, fare: 100000, advance: 0)],
+      payments: [payment(tripId: 1, customerId: 1, amount: 120000)],
+    );
+    expect(overpaid.billablePaisa, -20000);
+    expect(overpaid.outstandingPaisa, 0);
+    expect(overpaid.creditPaisa, 20000);
+  });
+
   test('A10/A11: customer totals clamp per customer and ignore customerless trips',
       () {
     final totals = customerTotals(
