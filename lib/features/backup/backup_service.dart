@@ -15,12 +15,20 @@ class BackupService {
     if (!await backupsDir.exists()) {
       await backupsDir.create(recursive: true);
     }
-    
+
     final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').replaceAll('.', '-');
     final fileName = '$_backupPrefix$timestamp.json';
     final file = File('${backupsDir.path}/$fileName');
 
-    // Fetch all data
+    final backupData = await _fetchBackupData(db);
+    final jsonString = const JsonEncoder.withIndent('  ').convert(backupData);
+    await file.writeAsString(jsonString);
+
+    return file;
+  }
+
+  /// Fetch all tables into a serializable map (shared by backup and pre-restore snapshot).
+  static Future<Map<String, dynamic>> _fetchBackupData(AppDatabase db) async {
     final vehicles = await db.select(db.vehicles).get();
     final drivers = await db.select(db.drivers).get();
     final customers = await db.select(db.customers).get();
@@ -34,7 +42,7 @@ class BackupService {
     final auditLog = await db.select(db.auditLog).get();
     final appSettings = await db.select(db.appSettings).get();
 
-    final backupData = {
+    return {
       'version': backupVersion,
       'timestamp': DateTime.now().toIso8601String(),
       'vehicles': vehicles.map((v) => v.toJson()).toList(),
@@ -50,11 +58,6 @@ class BackupService {
       'audit_log': auditLog.map((al) => al.toJson()).toList(),
       'app_settings': appSettings.map((s) => s.toJson()).toList(),
     };
-
-    final jsonString = const JsonEncoder.withIndent('  ').convert(backupData);
-    await file.writeAsString(jsonString);
-
-    return file;
   }
 
   /// Restore from backup file
@@ -82,7 +85,7 @@ class BackupService {
     }
 
     // Create pre-restore snapshot
-    await createPreRestoreSnapshot();
+    await createPreRestoreSnapshot(db);
 
     // Restore data in transaction
     await db.transaction(() async {
@@ -140,9 +143,10 @@ class BackupService {
     });
   }
 
-  static Future<void> createPreRestoreSnapshot() async {
-    // Create a snapshot of current data before restore
-    // This is a safety measure in case restore fails
+  static Future<void> createPreRestoreSnapshot(AppDatabase db) async {
+    // Create a real full backup of current data before restore.
+    // This is a safety measure in case restore fails; the snapshot can be
+    // restored manually to recover the pre-restore state.
     final dir = await getApplicationDocumentsDirectory();
     final snapshotDir = Directory('${dir.path}/snapshots');
     if (!await snapshotDir.exists()) {
@@ -151,9 +155,9 @@ class BackupService {
 
     final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').replaceAll('.', '-');
     final file = File('${snapshotDir.path}/pre_restore_$timestamp.json');
-    
-    // This would be implemented with actual DB dump
-    // For now, just create an empty marker file
-    await file.writeAsString('{}');
+
+    final backupData = await _fetchBackupData(db);
+    final jsonString = const JsonEncoder.withIndent('  ').convert(backupData);
+    await file.writeAsString(jsonString);
   }
 }

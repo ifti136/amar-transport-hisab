@@ -53,7 +53,7 @@
 - 🏦 **Vehicle Loans & EMI (গাড়ির কিস্তি/ঋণ):** Accurate separation of loan principal from interest expenses; loan installments reduce debt without improperly inflating operating expenses.
 - ⚠️ **Document Expiry Alerts (কাগজপত্রের মেয়াদ সতর্কতা):** Visual warnings for Insurance, Fitness certificate, Tax token, and Route permit expiration dates.
 - 📑 **PDF & Excel Exports (রিপোর্ট তৈরি):** Generate professional statement PDFs with embedded Bengali fonts and export detailed transaction tables to Excel (`.xlsx`).
-- 🔐 **Privacy & Security (নিরাপত্তা):** Biometric (Fingerprint/Face unlock) or PIN protection, complete audit trail for modifications, and encrypted local backup/restore.
+- 🔐 **Privacy & Security (নিরাপত্তা):** Biometric (Fingerprint/Face unlock) or PIN protection, complete audit trail for modifications, and local backup/restore.
 
 ---
 
@@ -65,7 +65,7 @@
 - **Navigation:** GoRouter
 - **Localization:** Flutter `AppLocalizations` (ARB files for Bengali and English)
 - **Formatting:** Custom Bangladeshi financial formatters (Lakh/Crore grouping, Bengali digit parsing)
-- **Security:** `local_auth` (Biometrics), `cryptography` (Encrypted backups)
+- **Security:** `local_auth` (Biometrics), `cryptography` (planned for encrypted backups)
 - **Reporting:** `pdf`, `printing`, `excel`, and `fl_chart`
 
 ---
@@ -95,13 +95,12 @@
 ### 📤 How to Backup
 1. Go to **Settings (সেটিংস) → Backup & Restore (ব্যাকআপ ও রিস্টোর)**.
 2. Tap **"Create Backup" (ব্যাকআপ তৈরি করুন)**.
-3. (Optional) Enter a passphrase to encrypt your backup file.
-4. Save/Share the `.hisabbackup` file outside the phone (Google Drive, Email, or Computer).
+3. Save/Share the `.hisabbackup` file outside the phone (Google Drive, Email, or Computer).
 
 ### 📥 How to Restore
 1. Install the app on your new or reset phone.
 2. Go to **Settings (সেটিংস) → Backup & Restore (ব্যাকআপ ও রিস্টোর)**.
-3. Select your `.hisabbackup` file and enter your encryption passphrase if set.
+3. Select your `.hisabbackup` file.
 4. Confirm restore. The app will replace existing records and reload your complete accounting ledger.
 
 ---

@@ -91,7 +91,7 @@ class AboutScreen extends ConsumerWidget {
                   const SizedBox(height: 12),
                   _InfoRow(label: 'Developer', value: 'Iftekharul Islam (ifti136)'), // i18n-ignore
                   _InfoRow(label: 'Platform', value: 'Android (100% Offline)'), // i18n-ignore
-                  _InfoRow(label: 'Database', value: 'Encrypted SQLite (Drift)'), // i18n-ignore
+                  _InfoRow(label: 'Database', value: 'SQLite (Drift)'), // i18n-ignore
                   _InfoRow(label: 'License', value: 'MIT Open Source License'), // i18n-ignore
                 ],
               ),
@@ -204,7 +204,7 @@ class AboutScreen extends ConsumerWidget {
                       'Biometric and PIN app lock security',
                       'Vehicle document expiration alerts',
                       'Full financial report suite with PDF & Excel exports',
-                      'Reliable local encrypted database backup & restore',
+                      'Reliable local database backup & restore',
                     ],
                   ),
                   const Divider(height: 20),
