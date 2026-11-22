@@ -41,11 +41,10 @@ class _CashFlowReportState extends ConsumerState<CashFlowReport> {
         ? 0
         : int.tryParse(openingCashSetting.value) ?? 0;
 
-    final trips = (await (db.select(db.trips)
-              ..where((t) => t.deletedAt.isNull()))
-            .get())
-        .map((t) => t.toLedgerRow())
-        .toList();
+    final trips =
+        (await (db.select(db.trips)..where((t) => t.deletedAt.isNull())).get())
+            .map((t) => t.toLedgerRow())
+            .toList();
     final payments = (await (db.select(db.customerPayments)
               ..where((t) => t.deletedAt.isNull()))
             .get())
@@ -72,7 +71,8 @@ class _CashFlowReportState extends ConsumerState<CashFlowReport> {
         .map((i) => i.toLedgerRow())
         .toList();
 
-    final toExclusive = DateTime(range.end.year, range.end.month, range.end.day + 1);
+    final toExclusive =
+        DateTime(range.end.year, range.end.month, range.end.day + 1);
     return CashFlowReportData(
       range: range,
       report: ledger.cashFlowReport(
@@ -216,17 +216,21 @@ class _CashFlowReportState extends ConsumerState<CashFlowReport> {
               _future = _load(_range, _vehicleId);
             });
           },
-          onExportExcel: (range, vehicleId) => ReportExportHelper.exportAndShareExcel(
+          onExportExcel: (range, vehicleId) =>
+              ReportExportHelper.exportAndShareExcel(
             title: l10n.reportCashFlow,
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
-          onExportPdf: (range, vehicleId) => ReportExportHelper.exportAndSharePdf(
+          onExportPdf: (range, vehicleId) =>
+              ReportExportHelper.exportAndSharePdf(
             title: l10n.reportCashFlow,
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
         );
       },

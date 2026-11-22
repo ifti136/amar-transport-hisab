@@ -123,6 +123,7 @@ class _VehiclePnLReportState extends ConsumerState<VehiclePnLReport> {
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
           onExportPdf: (range, vehicleId) =>
               ReportExportHelper.exportAndSharePdf(
@@ -130,6 +131,7 @@ class _VehiclePnLReportState extends ConsumerState<VehiclePnLReport> {
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
         );
       },

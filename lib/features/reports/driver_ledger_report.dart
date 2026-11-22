@@ -32,7 +32,9 @@ class DriverLedgerReport extends ConsumerWidget {
             d.name,
             d.phone ?? '-',
             formatMoney(Money.paisa(d.monthlySalaryPaisa), context: context),
-            d.status == 'active' ? l10n.driverStatusActive : l10n.driverStatusInactive,
+            d.status == 'active'
+                ? l10n.driverStatusActive
+                : l10n.driverStatusInactive,
           ]);
         }
 
@@ -48,17 +50,21 @@ class DriverLedgerReport extends ConsumerWidget {
           headers: headers,
           rows: rows,
           totals: totals,
-          onExportExcel: (range, vehicleId) => ReportExportHelper.exportAndShareExcel(
+          onExportExcel: (range, vehicleId) =>
+              ReportExportHelper.exportAndShareExcel(
             title: l10n.reportDriverLedger,
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
-          onExportPdf: (range, vehicleId) => ReportExportHelper.exportAndSharePdf(
+          onExportPdf: (range, vehicleId) =>
+              ReportExportHelper.exportAndSharePdf(
             title: l10n.reportDriverLedger,
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
         );
       },

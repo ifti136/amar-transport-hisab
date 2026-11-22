@@ -45,17 +45,21 @@ class CustomerLedgerReport extends ConsumerWidget {
           headers: headers,
           rows: rows,
           totals: totals,
-          onExportExcel: (range, vehicleId) => ReportExportHelper.exportAndShareExcel(
+          onExportExcel: (range, vehicleId) =>
+              ReportExportHelper.exportAndShareExcel(
             title: l10n.reportCustomerLedger,
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
-          onExportPdf: (range, vehicleId) => ReportExportHelper.exportAndSharePdf(
+          onExportPdf: (range, vehicleId) =>
+              ReportExportHelper.exportAndSharePdf(
             title: l10n.reportCustomerLedger,
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
         );
       },

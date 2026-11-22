@@ -127,6 +127,7 @@ class _TripRegisterReportState extends ConsumerState<TripRegisterReport> {
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
           onExportPdf: (range, vehicleId) =>
               ReportExportHelper.exportAndSharePdf(
@@ -134,6 +135,7 @@ class _TripRegisterReportState extends ConsumerState<TripRegisterReport> {
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
         );
       },

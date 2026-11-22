@@ -1,69 +1,32 @@
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:transport_hisab/core/formatters.dart';
-import 'package:transport_hisab/domain/accounting/accounting.dart';
 
-/// PDF export service
+import 'report_sheet_data.dart';
+
+/// PDF export service.
 class PdfExportService {
-  /// Export a report to PDF
+  /// Export a report to PDF.
   static Future<List<int>> exportReport({
     required String title,
     required List<String> headers,
     required List<List<String>> rows,
     required List<String> totals,
-    required String fontPath, // Path to Noto Sans Bengali font
+    required String fontPath,
+    String? subtitle,
   }) async {
     final pdf = pw.Document();
-
-    // Load Bengali font
-    final fontData = await _loadFont(fontPath);
-    final font = pw.Font.ttf(fontData);
+    final font = pw.Font.ttf(await _loadFont(fontPath));
 
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        header: (context) => pw.Container(
-          alignment: pw.Alignment.center,
-          padding: const pw.EdgeInsets.all(16),
-          child: pw.Text(
-            title,
-            style: pw.TextStyle(font: font, fontSize: 20, fontWeight: pw.FontWeight.bold),
-          ),
-        ),
-        footer: (context) => pw.Container(
-          alignment: pw.Alignment.centerRight,
-          padding: const pw.EdgeInsets.all(16),
-          child: pw.Text(
-            'Page ${context.pageNumber} of ${context.pagesCount}',
-            style: pw.TextStyle(font: font, fontSize: 10),
-          ),
-        ),
+        header: (context) => _header(title, subtitle, font),
+        footer: (context) => _footer(context, font),
         build: (context) => [
-          pw.Table.fromTextArray(
-            headers: headers,
-            data: rows,
-            headerStyle: pw.TextStyle(font: font, fontWeight: pw.FontWeight.bold, fontSize: 10),
-            cellStyle: pw.TextStyle(font: font, fontSize: 9),
-            headerDecoration: pw.BoxDecoration(
-              color: PdfColors.grey300,
-            ),
-            cellAlignment: pw.Alignment.centerLeft,
-            columnWidths: {
-              for (int i = 0; i < headers.length; i++)
-                i: const pw.FlexColumnWidth(1),
-            },
-          ),
+          _dataTable(headers, rows, font),
           pw.SizedBox(height: 20),
-          pw.Table.fromTextArray(
-            headers: ['Total'],
-            data: [totals],
-            headerStyle: pw.TextStyle(font: font, fontWeight: pw.FontWeight.bold, fontSize: 10),
-            cellStyle: pw.TextStyle(font: font, fontWeight: pw.FontWeight.bold, fontSize: 10),
-            headerDecoration: pw.BoxDecoration(
-              color: PdfColors.grey300,
-            ),
-          ),
+          _totalsTable(totals, font),
         ],
       ),
     );
@@ -71,65 +34,26 @@ class PdfExportService {
     return pdf.save();
   }
 
-  static Future<ByteData> _loadFont(String fontPath) async {
-    return await rootBundle.load(fontPath);
-  }
-
-  /// Export multiple reports to a single PDF
+  /// Export multiple reports to a single PDF.
   static Future<List<int>> exportMultipleReports({
     required String fileName,
     required List<ReportSheetData> sheets,
     required String fontPath,
   }) async {
     final pdf = pw.Document();
-    final fontData = await _loadFont(fontPath);
-    final font = pw.Font.ttf(fontData);
+    final font = pw.Font.ttf(await _loadFont(fontPath));
 
     for (final sheetData in sheets) {
       pdf.addPage(
         pw.MultiPage(
           pageFormat: PdfPageFormat.a4,
-          header: (context) => pw.Container(
-            alignment: pw.Alignment.center,
-            padding: const pw.EdgeInsets.all(16),
-            child: pw.Text(
-              sheetData.title,
-              style: pw.TextStyle(font: font, fontSize: 18, fontWeight: pw.FontWeight.bold),
-            ),
-          ),
-          footer: (context) => pw.Container(
-            alignment: pw.Alignment.centerRight,
-            padding: const pw.EdgeInsets.all(16),
-            child: pw.Text(
-              'Page ${context.pageNumber} of ${context.pagesCount}',
-              style: pw.TextStyle(font: font, fontSize: 10),
-            ),
-          ),
+          header: (context) =>
+              _header(sheetData.title, null, font, fontSize: 18),
+          footer: (context) => _footer(context, font),
           build: (context) => [
-            pw.Table.fromTextArray(
-              headers: sheetData.headers,
-              data: sheetData.rows,
-              headerStyle: pw.TextStyle(font: font, fontWeight: pw.FontWeight.bold, fontSize: 10),
-              cellStyle: pw.TextStyle(font: font, fontSize: 9),
-              headerDecoration: pw.BoxDecoration(
-                color: PdfColors.grey300,
-              ),
-              cellAlignment: pw.Alignment.centerLeft,
-              columnWidths: {
-                for (int i = 0; i < sheetData.headers.length; i++)
-                  i: const pw.FlexColumnWidth(1),
-              },
-            ),
+            _dataTable(sheetData.headers, sheetData.rows, font),
             pw.SizedBox(height: 20),
-            pw.Table.fromTextArray(
-              headers: ['Total'],
-              data: [sheetData.totals],
-              headerStyle: pw.TextStyle(font: font, fontWeight: pw.FontWeight.bold, fontSize: 10),
-              cellStyle: pw.TextStyle(font: font, fontWeight: pw.FontWeight.bold, fontSize: 10),
-              headerDecoration: pw.BoxDecoration(
-                color: PdfColors.grey300,
-              ),
-            ),
+            _totalsTable(sheetData.totals, font),
           ],
         ),
       );
@@ -137,18 +61,100 @@ class PdfExportService {
 
     return pdf.save();
   }
-}
 
-class ReportSheetData {
-  final String title;
-  final List<String> headers;
-  final List<List<String>> rows;
-  final List<String> totals;
+  static pw.Widget _header(
+    String title,
+    String? subtitle,
+    pw.Font font, {
+    double fontSize = 20,
+  }) {
+    return pw.Container(
+      alignment: pw.Alignment.center,
+      padding: const pw.EdgeInsets.all(16),
+      child: pw.Column(
+        children: [
+          pw.Text(
+            title,
+            style: pw.TextStyle(
+              font: font,
+              fontSize: fontSize,
+              fontWeight: pw.FontWeight.bold,
+            ),
+          ),
+          if (subtitle != null && subtitle.isNotEmpty) ...[
+            pw.SizedBox(height: 4),
+            pw.Text(
+              subtitle,
+              style: pw.TextStyle(font: font, fontSize: 9),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
-  ReportSheetData({
-    required this.title,
-    required this.headers,
-    required this.rows,
-    required this.totals,
-  });
+  static pw.Widget _footer(pw.Context context, pw.Font font) {
+    return pw.Container(
+      alignment: pw.Alignment.centerRight,
+      padding: const pw.EdgeInsets.all(16),
+      child: pw.Text(
+        '${context.pageNumber} / ${context.pagesCount}',
+        style: pw.TextStyle(font: font, fontSize: 10),
+      ),
+    );
+  }
+
+  static pw.Widget _dataTable(
+    List<String> headers,
+    List<List<String>> rows,
+    pw.Font font,
+  ) {
+    return pw.Table.fromTextArray(
+      headers: headers,
+      data: rows,
+      headerStyle: pw.TextStyle(
+          font: font, fontWeight: pw.FontWeight.bold, fontSize: 10),
+      cellStyle: pw.TextStyle(font: font, fontSize: 9),
+      headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
+      cellAlignment: pw.Alignment.centerLeft,
+      columnWidths: {
+        for (var i = 0; i < headers.length; i++) i: const pw.FlexColumnWidth(1),
+      },
+    );
+  }
+
+  /// One totals row with the same number of cells as the data table.
+  ///
+  /// Previously the export passed a single `Total` header with N total cells,
+  /// which shifted the columns. This keeps them aligned.
+  static pw.Widget _totalsTable(List<String> totals, pw.Font font) {
+    if (totals.isEmpty) return pw.SizedBox.shrink();
+    return pw.Table(
+      border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+      children: [
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: PdfColors.grey300),
+          children: totals
+              .map(
+                (cell) => pw.Padding(
+                  padding: const pw.EdgeInsets.all(4),
+                  child: pw.Text(
+                    cell,
+                    style: pw.TextStyle(
+                      font: font,
+                      fontWeight: pw.FontWeight.bold,
+                      fontSize: 10,
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+      ],
+    );
+  }
+
+  static Future<ByteData> _loadFont(String fontPath) async {
+    return rootBundle.load(fontPath);
+  }
 }

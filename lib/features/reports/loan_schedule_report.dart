@@ -60,6 +60,7 @@ class LoanScheduleReport extends ConsumerWidget {
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
           onExportPdf: (range, vehicleId) =>
               ReportExportHelper.exportAndSharePdf(
@@ -67,6 +68,7 @@ class LoanScheduleReport extends ConsumerWidget {
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
         );
       },

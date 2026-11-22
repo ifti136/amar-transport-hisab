@@ -50,12 +50,14 @@ class ExpiryAlertsReport extends ConsumerWidget {
         headers: headers,
         rows: rows,
         totals: totals,
+        period: range,
       ),
       onExportPdf: (range, vehicleId) => ReportExportHelper.exportAndSharePdf(
         title: l10n.reportExpiryAlerts,
         headers: headers,
         rows: rows,
         totals: totals,
+        period: range,
       ),
     );
   }

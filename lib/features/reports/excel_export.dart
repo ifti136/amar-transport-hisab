@@ -1,94 +1,134 @@
 import 'package:excel/excel.dart';
-import 'package:transport_hisab/core/formatters.dart';
-import 'package:transport_hisab/domain/accounting/accounting.dart';
 
-/// Excel export service
+import 'report_sheet_data.dart';
+
+/// Excel export service.
+///
+/// Numeric-looking cells (money, counts, rates) are written as real numbers so
+/// Excel can sum and sort them. Bengali digits are converted to ASCII; text
+/// cells keep their original wording with ASCII digits.
 class ExcelExportService {
-  /// Export a report to Excel
+  /// Export a report to Excel.
   static Future<List<int>> exportReport({
     required String title,
     required List<String> headers,
     required List<List<String>> rows,
     required List<String> totals,
     required String sheetName,
+    String? subtitle,
   }) async {
     final excel = Excel.createExcel();
     final sheet = excel[sheetName];
-
-    // Add title
-    sheet.appendRow([TextCellValue(title)]);
-
-    // Add headers
-    sheet.appendRow(headers.map((h) => TextCellValue(h)).toList());
-
-    // Add rows
-    for (final row in rows) {
-      sheet.appendRow(row.map((cell) => TextCellValue(cell)).toList());
+    if (sheetName != 'Sheet1') {
+      // Excel refuses to delete the only sheet, so create ours first.
+      excel.delete('Sheet1');
     }
+    _writeSheet(
+      sheet,
+      title: title,
+      subtitle: subtitle,
+      headers: headers,
+      rows: rows,
+      totals: totals,
+    );
 
-    // Add totals row
-    sheet.appendRow(totals.map((t) => TextCellValue(t)).toList());
-
-    // Set column widths
-    for (int i = 0; i < headers.length; i++) {
-      sheet.setColumnWidth(i, 20);
-    }
-
-    // Save to bytes
     final bytes = excel.encode();
     return bytes!;
   }
 
-  /// Export multiple reports to a single Excel file
+  /// Export multiple reports to a single Excel file.
   static Future<List<int>> exportMultipleReports({
     required String fileName,
     required List<ReportSheetData> sheets,
   }) async {
     final excel = Excel.createExcel();
-
-    // Remove default sheet
-    excel.delete('Sheet1');
-
     for (final sheetData in sheets) {
       final sheet = excel[sheetData.sheetName];
-      
-      // Add title
-      sheet.appendRow([TextCellValue(sheetData.title)]);
-
-      // Add headers
-      sheet.appendRow(sheetData.headers.map((h) => TextCellValue(h)).toList());
-
-      // Add rows
-      for (final row in sheetData.rows) {
-        sheet.appendRow(row.map((cell) => TextCellValue(cell)).toList());
-      }
-
-      // Add totals
-      sheet.appendRow(sheetData.totals.map((t) => TextCellValue(t)).toList());
-
-      // Set column widths
-      for (int i = 0; i < sheetData.headers.length; i++) {
-        sheet.setColumnWidth(i, 20);
-      }
+      _writeSheet(
+        sheet,
+        title: sheetData.title,
+        headers: sheetData.headers,
+        rows: sheetData.rows,
+        totals: sheetData.totals,
+      );
+    }
+    // Remove the default sheet last (it cannot be the only sheet).
+    if (!sheets.any((s) => s.sheetName == 'Sheet1')) {
+      excel.delete('Sheet1');
     }
 
     final bytes = excel.encode();
     return bytes!;
   }
-}
 
-class ReportSheetData {
-  final String sheetName;
-  final String title;
-  final List<String> headers;
-  final List<List<String>> rows;
-  final List<String> totals;
+  static void _writeSheet(
+    Sheet sheet, {
+    required String title,
+    String? subtitle,
+    required List<String> headers,
+    required List<List<String>> rows,
+    required List<String> totals,
+  }) {
+    sheet.appendRow([TextCellValue(_asciiDigits(title))]);
+    if (subtitle != null && subtitle.isNotEmpty) {
+      sheet.appendRow([TextCellValue(_asciiDigits(subtitle))]);
+    }
+    sheet.appendRow([TextCellValue('')]);
 
-  ReportSheetData({
-    required this.sheetName,
-    required this.title,
-    required this.headers,
-    required this.rows,
-    required this.totals,
-  });
+    sheet.appendRow(headers.map((h) => _cellValue(h)).toList());
+    for (final row in rows) {
+      sheet.appendRow(row.map((cell) => _cellValue(cell)).toList());
+    }
+    if (totals.isNotEmpty) {
+      sheet.appendRow(totals.map((cell) => _cellValue(cell)).toList());
+    }
+
+    for (var i = 0; i < headers.length; i++) {
+      sheet.setColumnWidth(i, 20);
+    }
+  }
+
+  /// Convert a display string to a numeric cell when it is unambiguously a
+  /// number; otherwise write it as text with ASCII digits.
+  static CellValue _cellValue(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return TextCellValue('');
+
+    final ascii = _asciiDigits(trimmed);
+    final normalized = ascii
+        .replaceAll('৳', '')
+        .replaceAll('Tk', '')
+        .replaceAll('BDT', '')
+        .replaceAll(',', '')
+        .trim();
+
+    // Keep leading-zero identifiers (phones, codes) as text.
+    final isLeadingZero = normalized.startsWith('0') && normalized.length > 1;
+    final isLeadingNegativeZero =
+        normalized.startsWith('-0') && normalized.length > 2;
+    if (isLeadingZero || isLeadingNegativeZero) {
+      return TextCellValue(ascii);
+    }
+
+    if (RegExp(r'^-?\d+$').hasMatch(normalized)) {
+      return IntCellValue(int.parse(normalized));
+    }
+    if (RegExp(r'^-?\d+\.\d+$').hasMatch(normalized)) {
+      return DoubleCellValue(double.parse(normalized));
+    }
+    return TextCellValue(ascii);
+  }
+
+  static const _bengaliDigits = '০১২৩৪৫৬৭৮৯';
+
+  /// Replace Bengali digits with ASCII digits, leaving other characters alone.
+  static String _asciiDigits(String value) {
+    final buffer = StringBuffer();
+    for (final rune in value.runes) {
+      final char = String.fromCharCode(rune);
+      final index = _bengaliDigits.indexOf(char);
+      buffer.write(index >= 0 ? '$index' : char);
+    }
+    return buffer.toString();
+  }
 }

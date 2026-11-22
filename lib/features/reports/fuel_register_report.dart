@@ -95,6 +95,7 @@ class _FuelRegisterReportState extends ConsumerState<FuelRegisterReport> {
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
           onExportPdf: (range, vehicleId) =>
               ReportExportHelper.exportAndSharePdf(
@@ -102,6 +103,7 @@ class _FuelRegisterReportState extends ConsumerState<FuelRegisterReport> {
             headers: headers,
             rows: rows,
             totals: totals,
+            period: range,
           ),
         );
       },

@@ -1,3 +1,17 @@
+## [1.1.4+17] — 2026-11-21
+
+Export rewrite (A31).
+
+- Excel: money/count/rate cells are written as real numbers (int or double),
+  not strings, so SUM and sort work. Bengali digits become ASCII in every cell;
+  leading-zero identifiers stay text. Single-report export no longer leaves an
+  empty `Sheet1`.
+- PDF: totals row now has the same number of cells as the table (no shifted
+  columns); page footer is numeric-only; title has a period + generated-date
+  subtitle.
+- Shared `ReportSheetData` model; removed duplicate class and unused imports.
+- Schema unchanged (v2).
+
 ## [1.1.3+16] — 2026-11-21
 
 Vehicle card redesign (U1) plus backup integrity fixes (D3, D4, D6).
