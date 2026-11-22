@@ -1,3 +1,17 @@
+## [1.1.3+16] — 2026-11-21
+
+Vehicle card redesign (U1) plus backup integrity fixes (D3, D4, D6).
+
+- Vehicle card is compact: identity row (icon, reg no + type, chevron), one
+  row of four metrics, one row of up to three expiry chips (`Ins 3d`,
+  `Fit 20d`, `Tax 100d`). Falls back to a 2x2 metric grid under 340 dp or text
+  scale above 1.3. Card height roughly halves; 360 dp golden and widget tests
+  cover 3 chips, 0 chips, long names and text scale 1.5.
+- Backups: README/About no longer claim encryption (plain JSON); cryptography
+  is marked as planned.
+- Restore writes a real full pre-restore snapshot instead of an empty `{}`.
+- Schema unchanged (v2).
+
 ## [1.1.2+15] — 2026-11-21
 
 Part 2A-3: backdating, loan interest, and money validators.

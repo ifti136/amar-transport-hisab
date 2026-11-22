@@ -78,9 +78,9 @@ Severity: **C** critical (wrong money), **S** serious, **M** minor.
 | ID | Sev | Issue | Fix | Status |
 |---|---|---|---|---|
 | D1 | S | Odometer: `startOdo` and `fuel.odometer` are NOT NULL and always saved as 0; `endOdo` is used as distance, so km/L and cost/km are impossible | Make nullable; add `distance_km`; migrate old `end_odo` values into `distance_km`; add optional odometer field to forms | open |
-| D2 | S | Fuel rate vs total can disagree (litres × rate ≠ expense amount) | Store litres and total; derive rate; validate within 1 paisa/litre rounding | open |
-| D3 | S | Backups are plain JSON but README/About claim "encrypted" | Either encrypt (passphrase, AES-GCM) or change the wording now (AGENTS.md rule 8) | open |
-| D4 | S | Pre-restore safety snapshot is an empty `{}` | Write a real full backup before restore | open |
+| D2 | S | Fuel rate vs total can disagree (litres × rate ≠ expense amount) | Store litres and total; derive rate; validate within 1 paisa/litre rounding | done (1.1.2+15; covered by A28) |
+| D3 | S | Backups are plain JSON but README/About claim "encrypted" | Either encrypt (passphrase, AES-GCM) or change the wording now (AGENTS.md rule 8) | done (1.1.2+15) |
+| D4 | S | Pre-restore safety snapshot is an empty `{}` | Write a real full backup before restore | done (1.1.2+15) |
 | D5 | M | Audit log writes one row per field per change (large) | Keep for now; add retention/compaction setting later | open |
 | D6 | M | No tests and no docs folder in the repo | Add `test/` for accounting and migrations | `test/` (core, domain, features) and `docs/` exist; accounting unit tests present | done (1.1.2+15) |
 | D7 | M | `photoPath` is a local device path (breaks on restore/sync) | Store storage object path after upload; keep local cache path separately | open |
@@ -89,7 +89,7 @@ Severity: **C** critical (wrong money), **S** serious, **M** minor.
 
 | ID | Sev | Issue | Status |
 |---|---|---|---|
-| U1 | S | Vehicle card wastes space — see section 5 | open |
+| U1 | S | Vehicle card wastes space — see section 5 | done (1.1.3+16) |
 
 ### 2.4 Supabase (target phases 1.4–1.5)
 

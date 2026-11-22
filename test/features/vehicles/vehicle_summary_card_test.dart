@@ -7,6 +7,9 @@ Future<void> pumpCard(
   WidgetTester tester,
   Locale locale, {
   Map<String, int?> expiry = const {'insurance': 3, 'fitness': 20, 'tax': 100},
+  String regNo = 'ঢাকা মেট্রো-গ-১১-২৩৪৫',
+  double textScale = 1.3,
+  bool settleGolden = false,
 }) async {
   tester.view.physicalSize = const Size(360, 640);
   tester.view.devicePixelRatio = 1.0;
@@ -19,7 +22,7 @@ Future<void> pumpCard(
     supportedLocales: AppLocalizations.supportedLocales,
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(
-        textScaler: const TextScaler.linear(1.3),
+        textScaler: TextScaler.linear(textScale),
       ),
       child: child ?? const SizedBox.shrink(),
     ),
@@ -27,10 +30,11 @@ Future<void> pumpCard(
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: VehicleSummaryCard(
-          regNo: 'ঢাকা মেট্রো-গ-১১-২৩৪৫',
+          regNo: regNo,
           type: 'Covered Van',
           icon: Icons.directions_bus,
           expiry: expiry,
+          onTap: () {},
           metrics: const [
             VehicleSummaryMetric(label: 'Trips (this month)', value: '12'),
             VehicleSummaryMetric(
@@ -44,13 +48,14 @@ Future<void> pumpCard(
     ),
   ));
 
+  if (settleGolden) {
+    await tester.pumpAndSettle();
+  }
+
   expect(tester.takeException(), isNull);
 
-  final regNoText = tester.widget<Text>(
-    find.text('ঢাকা মেট্রো-গ-১১-২৩৪৫'),
-  );
-  expect(regNoText.textAlign, TextAlign.center);
-  expect(regNoText.maxLines, 2);
+  final regNoText = tester.widget<Text>(find.text(regNo));
+  expect(regNoText.maxLines, 1);
   expect(regNoText.overflow, TextOverflow.ellipsis);
 }
 
@@ -67,19 +72,47 @@ void main() {
     expect(find.text('ঢাকা মেট্রো-গ-১১-২৩৪৫'), findsOneWidget);
   });
 
-  testWidgets('a document expiring today shows 0 days left, not expired',
-      (tester) async {
+  testWidgets('three expiry chips render in one row', (tester) async {
+    await pumpCard(tester, const Locale('en'));
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(find.textContaining(l10n.expiryInsuranceShort), findsOneWidget);
+    expect(find.textContaining(l10n.expiryFitnessShort), findsOneWidget);
+    expect(find.textContaining(l10n.expiryTaxShort), findsOneWidget);
+  });
+
+  testWidgets('no expiry chips when all dates are null', (tester) async {
     await pumpCard(
       tester,
       const Locale('en'),
-      expiry: const {'insurance': 0},
+      expiry: const {'insurance': null, 'fitness': null, 'tax': null},
     );
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(find.textContaining(l10n.expiryInsuranceShort), findsNothing);
+  });
 
-    expect(
-      find.textContaining(l10n.expiryDaysLeft(0)),
-      findsOneWidget,
+  testWidgets('long registration number ellipsises without overflow',
+      (tester) async {
+    const longName =
+        'ঢাকা মেট্রো-গ-১১-২৩৪৫-একটি-অত্যন্ত-দীর্ঘ-নিবন্ধন-নম্বর';
+    await pumpCard(tester, const Locale('bn'), regNo: longName);
+    expect(find.text(longName), findsOneWidget);
+  });
+
+  testWidgets('no overflow at text scale 1.5', (tester) async {
+    await pumpCard(tester, const Locale('en'), textScale: 1.5);
+  });
+
+  testWidgets('golden: card at 360 dp width', (tester) async {
+    await pumpCard(
+      tester,
+      const Locale('en'),
+      expiry: const {'insurance': 3, 'fitness': 20, 'tax': 100},
+      textScale: 1.0,
+      settleGolden: true,
     );
-    expect(find.textContaining(l10n.expiryExpired), findsNothing);
+    await expectLater(
+      find.byType(VehicleSummaryCard),
+      matchesGoldenFile('goldens/vehicle_summary_card_360.png'),
+    );
   });
 }

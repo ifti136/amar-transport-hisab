@@ -592,6 +592,20 @@
   "@expiryToday": {
     "description": "Expiry status: expires today"
   },
+  "expiryDaysChip": "{days} দিন",
+  "@expiryDaysChip": {
+    "description": "Compact expiry chip: days left",
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "description": "Days until expiry"
+      }
+    }
+  },
+  "expiryExpiredShort": "শেষ",
+  "@expiryExpiredShort": {
+    "description": "Compact expiry chip: expired"
+  },
   "pageNotFound": "পৃষ্ঠা পাওয়া যায়নি: {error}",
   "@pageNotFound": {
     "description": "Error page message",
