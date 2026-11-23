@@ -32,7 +32,7 @@ void main() {
             driverId: driverId,
             tripDate: DateTime(2026, 2, 1),
             agreedFarePaisa: 100000,
-            startOdo: 0,
+            startOdo: const Value(0),
             status: const Value('completed'),
           ),
         );
@@ -75,7 +75,7 @@ void main() {
             expenseId: dieselExpenseId,
             litres: 3,
             ratePerLitrePaisa: 10000,
-            odometer: 100,
+            odometer: const Value(100),
             fuelDate: DateTime(2026, 2, 1),
           ),
         );

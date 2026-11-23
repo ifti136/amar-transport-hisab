@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' hide Column;
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/date_utils.dart';
+import 'package:transport_hisab/domain/accounting/trip_rules.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
@@ -36,6 +37,7 @@ class _TripFormState extends ConsumerState<TripForm> {
   DateTime _tripDate = DateTime.now();
   String _status = 'pending';
   bool _isSaving = false;
+  int _existingPaymentsPaisa = 0;
 
   @override
   void initState() {
@@ -54,13 +56,20 @@ class _TripFormState extends ConsumerState<TripForm> {
           (widget.trip!.agreedFarePaisa / 100).toStringAsFixed(2);
       _advanceController.text =
           (widget.trip!.advancePaisa / 100).toStringAsFixed(2);
-      final dist = widget.trip!.endOdo != null
-          ? (widget.trip!.endOdo! - widget.trip!.startOdo)
-          : null;
+      final dist = widget.trip!.distanceKm;
       if (dist != null && dist > 0) {
         _distanceController.text = dist.toString();
       }
       _status = widget.trip!.status;
+      // Payments already received (advance is tracked separately) cannot be
+      // edited away by lowering the fare.
+      ref.read(tripDaoProvider).getTripWithOutstanding(widget.trip!.id).then(
+        (data) {
+          if (mounted && data != null) {
+            setState(() => _existingPaymentsPaisa = data.totalPaid);
+          }
+        },
+      );
     } else {
       _status = 'pending';
     }
@@ -374,6 +383,54 @@ class _TripFormState extends ConsumerState<TripForm> {
               ? _customCustomerController.text.trim()
               : null;
 
+      int? refundedPaisa;
+      DateTime? refundDate;
+      final existing = widget.trip;
+      if (existing != null) {
+        // Money already received cannot be left unaccounted.
+        final payments = _existingPaymentsPaisa;
+        final issue = tripMoneyIssue(
+          farePaisa: farePaisa,
+          advancePaisa: advancePaisa,
+          paymentsPaisa: payments,
+          existingStatus: existing.status,
+          newStatus: _status,
+          refundedPaisa: existing.refundedPaisa,
+        );
+        if (issue != null) {
+          if (mounted) {
+            AppToast.showError(
+              context,
+              switch (issue) {
+                TripMoneyIssue.advanceExceedsFare =>
+                  l10n.errorAdvanceExceedsFare,
+                TripMoneyIssue.fareBelowReceived => l10n.errorFareBelowReceived,
+                TripMoneyIssue.cannotUncancelRefunded =>
+                  l10n.errorCannotUncancelRefunded,
+              },
+            );
+          }
+          return;
+        }
+
+        if (_status == 'cancelled' && existing.status != 'cancelled') {
+          final received = existing.advancePaisa + payments;
+          final alreadyRefunded = existing.refundedPaisa;
+          final due = received - alreadyRefunded;
+          if (received > 0) {
+            final result = await _askRefund(
+              context,
+              duePaisa: due > 0 ? due : 0,
+              receivedPaisa: received,
+              alreadyRefundedPaisa: alreadyRefunded,
+            );
+            if (result == null) return;
+            refundedPaisa = alreadyRefunded + result.amountPaisa;
+            refundDate = result.date;
+          }
+        }
+      }
+
       final dao = ref.read(tripDaoProvider);
       final companion = TripsCompanion(
         customerId: Value(_customerId),
@@ -383,15 +440,18 @@ class _TripFormState extends ConsumerState<TripForm> {
         tripDate: Value(_tripDate),
         agreedFarePaisa: Value(farePaisa),
         advancePaisa: Value(advancePaisa),
-        startOdo: const Value(0),
-        endOdo: Value(distanceKm),
+        distanceKm: Value(distanceKm),
+        refundedPaisa:
+            refundedPaisa == null ? const Value.absent() : Value(refundedPaisa),
+        refundDate:
+            refundDate == null ? const Value.absent() : Value(refundDate),
         status: Value(_status),
         updatedAt: Value(DateTime.now()),
       );
 
-      if (widget.trip != null) {
+      if (existing != null) {
         await dao.updateWithAudit(companion,
-            id: widget.trip!.id, userNote: 'Trip updated');
+            id: existing.id, userNote: 'Trip updated');
       } else {
         await dao.insertWithAudit(companion, userNote: 'Trip added');
       }
@@ -420,6 +480,100 @@ class _TripFormState extends ConsumerState<TripForm> {
       }
     }
   }
+}
+
+Future<({int amountPaisa, DateTime date})?> _askRefund(
+  BuildContext context, {
+  required int duePaisa,
+  required int receivedPaisa,
+  required int alreadyRefundedPaisa,
+}) {
+  final l10n = AppLocalizations.of(context)!;
+  final controller = TextEditingController(
+    text: (duePaisa / 100).toStringAsFixed(2),
+  );
+  var refundDate = DateTime.now();
+  String? error;
+
+  return showDialog<({int amountPaisa, DateTime date})>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setDialogState) => AlertDialog(
+        title: Text(l10n.cancelTripRefundTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.cancelTripRefundMessage(
+              formatMoney(Money.paisa(receivedPaisa), context: context),
+              formatMoney(Money.paisa(alreadyRefundedPaisa), context: context),
+            )),
+            const SizedBox(height: 16),
+            TextField(
+              controller: controller,
+              decoration: InputDecoration(
+                labelText: l10n.refundAmountLabel,
+                prefixText: '৳ ',
+                errorText: error,
+              ),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+            ),
+            const SizedBox(height: 12),
+            InkWell(
+              onTap: () async {
+                final first = firstPickerDate(refundDate);
+                final last = lastPickerDate();
+                final picked = await showDatePicker(
+                  context: dialogContext,
+                  initialDate:
+                      clampPickerDate(refundDate, first: first, last: last),
+                  firstDate: first,
+                  lastDate: last,
+                );
+                if (picked != null) {
+                  setDialogState(() => refundDate = picked);
+                }
+              },
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: l10n.refundDateLabel,
+                  suffixIcon: const Icon(Icons.calendar_today),
+                ),
+                child: Text(formatDate(refundDate, context: context)),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              final res = parseMoneyInput(controller.text);
+              if (res is Failure) {
+                setDialogState(() => error = res.error);
+                return;
+              }
+              final amount = res is Success ? res.value.paisa : 0;
+              if (amount < 0) {
+                setDialogState(() => error = l10n.errorPositiveAmount);
+                return;
+              }
+              Navigator.pop(
+                dialogContext,
+                (amountPaisa: amount, date: refundDate),
+              );
+            },
+            child: Text(l10n.save),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _PickerField<T> extends StatelessWidget {

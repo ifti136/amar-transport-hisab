@@ -23,6 +23,7 @@ Trip trip({
     tripDate: day,
     agreedFarePaisa: fare,
     advancePaisa: advance,
+    refundedPaisa: 0,
     startOdo: 0,
     status: status,
     createdAt: day,
@@ -72,7 +73,7 @@ void main() {
           driverId: driverId,
           tripDate: endOfMonth,
           agreedFarePaisa: 123400,
-          startOdo: 0,
+          startOdo: const Value(0),
           status: const Value('completed'),
         ));
 

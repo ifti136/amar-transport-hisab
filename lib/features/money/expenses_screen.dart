@@ -829,7 +829,9 @@ class _FuelCard extends ConsumerWidget {
                     child: _InfoItem(
                       icon: Icons.speed,
                       label: l10n.odometerLabel,
-                      value: '${record.odometer} km',
+                      value: record.odometer == null
+                          ? '-'
+                          : '${record.odometer} km', // i18n-ignore
                     ),
                   ),
                   Expanded(

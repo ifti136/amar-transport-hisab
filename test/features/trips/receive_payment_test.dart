@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' hide Column, isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
@@ -32,7 +33,7 @@ void main() {
             driverId: driverId,
             tripDate: DateTime(2026, 2, 1),
             agreedFarePaisa: 100000,
-            startOdo: 0,
+            startOdo: const Value(0),
           ),
         );
 

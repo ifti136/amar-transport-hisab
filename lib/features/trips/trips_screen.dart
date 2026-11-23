@@ -241,12 +241,9 @@ class _TripCard extends ConsumerWidget {
                     child: _InfoItem(
                       icon: Icons.straighten,
                       label: l10n.distanceKmLabel,
-                      value:
-                          (trip.endOdo != null && trip.endOdo! > trip.startOdo)
-                              ? '${trip.endOdo! - trip.startOdo} km'
-                              : (trip.endOdo != null && trip.endOdo! > 0
-                                  ? '${trip.endOdo} km'
-                                  : '-'),
+                      value: trip.distanceKm != null
+                          ? '${trip.distanceKm} km' // i18n-ignore
+                          : '-',
                     ),
                   ),
                   Expanded(

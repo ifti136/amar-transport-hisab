@@ -94,7 +94,9 @@ class FuelDetail extends ConsumerWidget {
                           context: context)),
                   _DetailRow(
                       label: l10n.odometerLabel,
-                      value: '${record.odometer} km'),
+                      value: record.odometer == null
+                          ? '-'
+                          : '${record.odometer} km'), // i18n-ignore
                   _DetailRow(
                       label: l10n.dateLabel,
                       value: formatDate(record.fuelDate, context: context)),

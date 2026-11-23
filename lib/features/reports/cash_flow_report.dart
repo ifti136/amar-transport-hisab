@@ -142,6 +142,12 @@ class _CashFlowReportState extends ConsumerState<CashFlowReport> {
             money(report.tripAdvancesPaisa),
           ],
           [
+            l10n.cashFlowTripRefundsLabel,
+            '-',
+            money(report.tripRefundsPaisa),
+            money(-report.tripRefundsPaisa),
+          ],
+          [
             l10n.cashFlowDriverLoanRepaymentsLabel,
             money(report.driverLoanRepaymentsPaisa),
             '-',

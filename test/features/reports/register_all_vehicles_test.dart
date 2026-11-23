@@ -58,7 +58,7 @@ void main() {
             expenseId: expenseId,
             litres: 10,
             ratePerLitrePaisa: 4500,
-            odometer: 0,
+            odometer: const Value(0),
             fuelDate: lateOnLastDay,
           ),
         );
@@ -93,7 +93,7 @@ void main() {
             expenseId: fuelExpenseId,
             litres: 10,
             ratePerLitrePaisa: 4500,
-            odometer: 0,
+            odometer: const Value(0),
             fuelDate: lateOnLastDay,
           ),
         );

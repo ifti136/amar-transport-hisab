@@ -88,6 +88,42 @@
   "@errorAdvanceExceedsFare": {
     "description": "Validation error when advance > fare"
   },
+  "errorFareBelowReceived": "Fare cannot be below money already received",
+  "@errorFareBelowReceived": {
+    "description": "Validation error when the new fare is below advance plus payments"
+  },
+  "errorCannotUncancelRefunded": "A trip with a recorded refund cannot be un-cancelled",
+  "@errorCannotUncancelRefunded": {
+    "description": "Validation error when un-cancelling a trip that has a refund"
+  },
+  "cancelTripRefundTitle": "Cancel trip and refund",
+  "@cancelTripRefundTitle": {
+    "description": "Title of the refund dialog when cancelling a trip"
+  },
+  "cancelTripRefundMessage": "Received {received}, already refunded {refunded}. Enter the amount and date to give back.",
+  "@cancelTripRefundMessage": {
+    "description": "Explains refund when cancelling a trip",
+    "placeholders": {
+      "received": {"type": "String"},
+      "refunded": {"type": "String"}
+    }
+  },
+  "refundAmountLabel": "Refund amount",
+  "@refundAmountLabel": {
+    "description": "Refund amount field label"
+  },
+  "refundDateLabel": "Refund date",
+  "@refundDateLabel": {
+    "description": "Refund date field label"
+  },
+  "refundedLabel": "Refunded",
+  "@refundedLabel": {
+    "description": "Total refunded on a cancelled trip"
+  },
+  "refundDueLabel": "Refund due",
+  "@refundDueLabel": {
+    "description": "Refund still owed on a cancelled trip"
+  },
   "errorOdometerDecreased": "Odometer cannot decrease",
   "@errorOdometerDecreased": {
     "description": "Validation error when odometer decreases"
@@ -1937,6 +1973,7 @@
   "cashFlowPaymentsLabel": "Payments",
   "cashFlowCustomerCollectionsLabel": "Customer collections",
   "cashFlowTripAdvancesLabel": "Trip advances",
+  "cashFlowTripRefundsLabel": "Trip refunds",
   "cashFlowDriverLoanRepaymentsLabel": "Driver loan repayments",
   "cashFlowOperatingExpensesLabel": "Operating expenses",
   "cashFlowDriverSalaryPaidLabel": "Driver salary paid",

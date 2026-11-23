@@ -54,7 +54,7 @@ void main() {
             tripDate: DateTime(2026, 1, 10),
             agreedFarePaisa: 1000000,
             advancePaisa: const Value(300000),
-            startOdo: 0,
+            startOdo: const Value(0),
             status: const Value('completed'),
           ),
         );
@@ -66,7 +66,7 @@ void main() {
             tripDate: DateTime(2026, 1, 12),
             agreedFarePaisa: 50000,
             advancePaisa: const Value(50000),
-            startOdo: 0,
+            startOdo: const Value(0),
             status: const Value('pending'),
           ),
         );

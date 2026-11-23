@@ -358,7 +358,10 @@ class FuelDao extends BaseDao<FuelRecords, FuelRecordsCompanion> {
     for (int i = 1; i < ordered.length; i++) {
       final prev = ordered[i - 1];
       final curr = ordered[i];
-      final km = curr.odometer - prev.odometer;
+      final prevOdo = prev.odometer;
+      final currOdo = curr.odometer;
+      if (prevOdo == null || currOdo == null) continue;
+      final km = currOdo - prevOdo;
       if (km > 0) {
         totalKm += km;
         totalLitres += curr.litres;
@@ -366,7 +369,7 @@ class FuelDao extends BaseDao<FuelRecords, FuelRecordsCompanion> {
       }
     }
 
-    if (totalLitres == 0) return null;
+    if (totalLitres == 0 || totalKm == 0) return null;
 
     return FuelConsumption(
       totalLitres: totalLitres,

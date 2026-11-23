@@ -44,7 +44,7 @@ void main() {
             driverId: driverId,
             tripDate: date,
             agreedFarePaisa: fare,
-            startOdo: 0,
+            startOdo: const Value(0),
             status: const Value('completed'),
           ));
     }

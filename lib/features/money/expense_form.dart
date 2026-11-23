@@ -45,6 +45,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
   // Fuel specific controllers
   final _litresController = TextEditingController();
   final _rateController = TextEditingController();
+  final _odometerController = TextEditingController();
 
   late ExpenseEntryMode _mode;
   String _category = 'toll';
@@ -65,6 +66,9 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
       _vehicleId = widget.fuel!.vehicleId;
       _expenseDate = widget.fuel!.fuelDate;
       _litresController.text = widget.fuel!.litres.toStringAsFixed(1);
+      if (widget.fuel!.odometer != null) {
+        _odometerController.text = widget.fuel!.odometer.toString();
+      }
     }
 
     if (widget.expense != null) {
@@ -111,6 +115,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
     _noteController.dispose();
     _litresController.dispose();
     _rateController.dispose();
+    _odometerController.dispose();
     super.dispose();
   }
 
@@ -385,6 +390,23 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                   ],
                 ),
                 const SizedBox(height: 16),
+                TextFormField(
+                  controller: _odometerController,
+                  decoration: InputDecoration(
+                    labelText: l10n.odometerLabel,
+                    hintText: l10n.odometerHint,
+                    suffixText: 'km', // i18n-ignore
+                  ),
+                  keyboardType: TextInputType.number,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) return null;
+                    final parsed = int.tryParse(toEnDigits(value.trim()));
+                    if (parsed == null || parsed < 0)
+                      return l10n.errorInvalidNumber;
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
               ],
 
               // Amount / Total Field
@@ -646,6 +668,9 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
       if (_mode == ExpenseEntryMode.fuel) {
         final litres = double.parse(toEnDigits(_litresController.text.trim()));
         final ratePaisa = litres > 0 ? (amountPaisa / litres).round() : 0;
+        final odometer = _odometerController.text.trim().isEmpty
+            ? null
+            : int.tryParse(toEnDigits(_odometerController.text.trim()));
 
         // Any edit of a linked diesel row must update the existing expense.
         // `widget.expense` covers a diesel expense opened without its fuel;
@@ -666,7 +691,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
           vehicleId: Value(vehicleId),
           litres: Value(litres),
           ratePerLitrePaisa: Value(ratePaisa),
-          odometer: Value(widget.fuel?.odometer ?? 0),
+          odometer: Value(odometer),
           fuelDate: Value(_expenseDate),
           updatedAt: Value(DateTime.now()),
         );

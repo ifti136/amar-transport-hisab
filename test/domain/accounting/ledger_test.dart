@@ -7,6 +7,8 @@ TripRow trip({
   int? customerId,
   int fare = 0,
   int advance = 0,
+  int refunded = 0,
+  DateTime? refundDate,
   String status = 'completed',
   DateTime? date,
   DateTime? deletedAt,
@@ -19,6 +21,8 @@ TripRow trip({
     tripDate: date ?? DateTime(2026, 1, 10),
     agreedFarePaisa: fare,
     advancePaisa: advance,
+    refundedPaisa: refunded,
+    refundDate: refundDate,
     status: status,
     deletedAt: deletedAt,
   );
@@ -127,7 +131,10 @@ void main() {
     final payments = [payment(amount: 100000)];
     final expenses = [expense(amount: 40000)];
     final driverTransactions = [
-      driverTxn(id: 1, type: 'salary_earned', amount: 30000,
+      driverTxn(
+          id: 1,
+          type: 'salary_earned',
+          amount: 30000,
           date: DateTime(2026, 1, 31)),
       driverTxn(id: 2, type: 'salary_paid', amount: 20000),
       driverTxn(id: 3, type: 'advance_given', amount: 10000),
@@ -201,7 +208,10 @@ void main() {
 
   test('opening balance is included in every driver range', () {
     final transactions = [
-      driverTxn(id: 1, type: 'opening_balance', amount: 25000,
+      driverTxn(
+          id: 1,
+          type: 'opening_balance',
+          amount: 25000,
           date: DateTime(2025, 12, 1)),
     ];
     final account = driverAccount(
@@ -255,7 +265,8 @@ void main() {
     expect(overpaid.creditPaisa, 20000);
   });
 
-  test('A10/A11: customer totals clamp per customer and ignore customerless trips',
+  test(
+      'A10/A11: customer totals clamp per customer and ignore customerless trips',
       () {
     final totals = customerTotals(
       customers: [
@@ -352,7 +363,9 @@ void main() {
         expense(id: 2, vehicleId: 2, amount: 300000),
       ],
       loans: [loan(id: 1, vehicleId: 1)],
-      installments: [installment(loanId: 1, paid: 9000, principal: 4000, interest: 5000)],
+      installments: [
+        installment(loanId: 1, paid: 9000, principal: 4000, interest: 5000)
+      ],
       from: DateTime(2026, 1, 1),
       toExclusive: DateTime(2026, 2, 1),
     );
@@ -365,7 +378,10 @@ void main() {
 
   test('driver ledger closing matches the account on normal data', () {
     final transactions = [
-      driverTxn(id: 1, type: 'salary_earned', amount: 200000,
+      driverTxn(
+          id: 1,
+          type: 'salary_earned',
+          amount: 200000,
           date: DateTime(2026, 1, 31)),
       driverTxn(id: 2, type: 'advance_given', amount: 50000),
       driverTxn(id: 3, type: 'loan_given', amount: 100000),
@@ -387,9 +403,15 @@ void main() {
 
   test('overpaid salary keeps a negative pending and matches the ledger', () {
     final transactions = [
-      driverTxn(id: 1, type: 'salary_earned', amount: 100000,
+      driverTxn(
+          id: 1,
+          type: 'salary_earned',
+          amount: 100000,
           date: DateTime(2026, 1, 31)),
-      driverTxn(id: 2, type: 'salary_paid', amount: 120000,
+      driverTxn(
+          id: 2,
+          type: 'salary_paid',
+          amount: 120000,
           date: DateTime(2026, 1, 31)),
     ];
     final account = driverAccount(
@@ -423,5 +445,57 @@ void main() {
     // matches the ledger's advance movements (−50000 given, deduction memo 0).
     expect(account.salaryPendingPaisa, -70000);
     expect(account.balancePaisa, -50000);
+  });
+
+  test('A22: a trip refund is cash out on its own date and never revenue', () {
+    final report = cashFlowReport(
+      openingCashPaisa: 0,
+      trips: [
+        trip(
+          id: 1,
+          fare: 100000,
+          advance: 30000,
+          refunded: 50000,
+          refundDate: DateTime(2026, 1, 20),
+          status: 'cancelled',
+          date: DateTime(2026, 1, 5),
+        ),
+      ],
+      payments: [
+        payment(id: 1, tripId: 1, amount: 20000, date: DateTime(2026, 1, 6))
+      ],
+      expenses: const [],
+      driverTransactions: const [],
+      loans: const [],
+      installments: const [],
+      from: DateTime(2026, 1, 1),
+      toExclusive: DateTime(2026, 2, 1),
+    );
+
+    expect(report.tripAdvancesPaisa, 30000);
+    expect(report.customerCollectionsPaisa, 20000);
+    expect(report.tripRefundsPaisa, 50000);
+    expect(report.netCashPaisa, 0);
+    expect(report.closingCashPaisa, 0);
+
+    final profit = profitFigures(
+      trips: [
+        trip(
+          id: 1,
+          fare: 100000,
+          advance: 30000,
+          refunded: 50000,
+          status: 'cancelled',
+          date: DateTime(2026, 1, 5),
+        ),
+      ],
+      expenses: const [],
+      driverTransactions: const [],
+      loans: const [],
+      installments: const [],
+      from: DateTime(2026, 1, 1),
+      toExclusive: DateTime(2026, 2, 1),
+    );
+    expect(profit.revenuePaisa, 0); // cancelled trips are never billable
   });
 }

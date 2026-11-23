@@ -28,6 +28,7 @@ class _FuelFormState extends ConsumerState<FuelForm> {
   final _litresController = TextEditingController();
   final _rateController = TextEditingController();
   final _totalController = TextEditingController();
+  final _odometerController = TextEditingController();
 
   int? _vehicleId;
   DateTime _fuelDate = DateTime.now();
@@ -43,6 +44,9 @@ class _FuelFormState extends ConsumerState<FuelForm> {
       final totalPaisa = widget.amountPaisa ??
           (widget.fuel!.ratePerLitrePaisa * widget.fuel!.litres).round();
       _totalController.text = (totalPaisa / 100).toStringAsFixed(2);
+      if (widget.fuel!.odometer != null) {
+        _odometerController.text = widget.fuel!.odometer.toString();
+      }
       _syncRateFromTotal();
     }
   }
@@ -52,6 +56,7 @@ class _FuelFormState extends ConsumerState<FuelForm> {
     _litresController.dispose();
     _rateController.dispose();
     _totalController.dispose();
+    _odometerController.dispose();
     super.dispose();
   }
 
@@ -193,6 +198,25 @@ class _FuelFormState extends ConsumerState<FuelForm> {
                   return null;
                 },
               ),
+              const SizedBox(height: 16),
+
+              // Odometer (optional)
+              TextFormField(
+                controller: _odometerController,
+                decoration: InputDecoration(
+                  labelText: l10n.odometerLabel,
+                  hintText: l10n.odometerHint,
+                  suffixText: 'km', // i18n-ignore
+                ),
+                keyboardType: TextInputType.number,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) return null;
+                  final parsed = int.tryParse(toEnDigits(value.trim()));
+                  if (parsed == null || parsed < 0)
+                    return l10n.errorInvalidNumber;
+                  return null;
+                },
+              ),
               const SizedBox(height: 24),
 
               Row(
@@ -239,6 +263,9 @@ class _FuelFormState extends ConsumerState<FuelForm> {
       final totalRes = parseMoneyInput(_totalController.text);
       final totalPaisa = totalRes is Success ? totalRes.value.paisa : 0;
       final ratePaisa = litres > 0 ? (totalPaisa / litres).round() : 0;
+      final odometer = _odometerController.text.trim().isEmpty
+          ? null
+          : int.tryParse(toEnDigits(_odometerController.text.trim()));
 
       final dao = ref.read(fuelDaoProvider);
       final expenseDao = ref.read(expenseDaoProvider);
@@ -256,12 +283,12 @@ class _FuelFormState extends ConsumerState<FuelForm> {
         await expenseDao.updateWithAudit(expenseCompanion,
             id: widget.fuel!.expenseId, userNote: 'Fuel expense updated');
 
-        // Update fuel record and preserve its odometer reading.
+        // Update the fuel record, including its optional odometer.
         final fuelCompanion = FuelRecordsCompanion(
           vehicleId: Value(_vehicleId!),
           litres: Value(litres),
           ratePerLitrePaisa: Value(ratePaisa),
-          odometer: Value(widget.fuel!.odometer),
+          odometer: Value(odometer),
           fuelDate: Value(_fuelDate),
           updatedAt: Value(DateTime.now()),
         );
@@ -286,7 +313,7 @@ class _FuelFormState extends ConsumerState<FuelForm> {
           expenseId: Value(expenseId),
           litres: Value(litres),
           ratePerLitrePaisa: Value(ratePaisa),
-          odometer: const Value(0),
+          odometer: Value(odometer),
           fuelDate: Value(_fuelDate),
           updatedAt: Value(DateTime.now()),
         );

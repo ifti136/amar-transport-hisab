@@ -1407,30 +1407,65 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
   @override
   late final GeneratedColumn<int> agreedFarePaisa = GeneratedColumn<int>(
       'agreed_fare_paisa', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      check: () => ComparableExpr(agreedFarePaisa).isBiggerOrEqualValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: true);
   static const VerificationMeta _advancePaisaMeta =
       const VerificationMeta('advancePaisa');
   @override
   late final GeneratedColumn<int> advancePaisa = GeneratedColumn<int>(
       'advance_paisa', aliasedName, false,
+      check: () => ComparableExpr(advancePaisa).isBiggerOrEqualValue(0),
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(0));
+  static const VerificationMeta _refundedPaisaMeta =
+      const VerificationMeta('refundedPaisa');
+  @override
+  late final GeneratedColumn<int> refundedPaisa = GeneratedColumn<int>(
+      'refunded_paisa', aliasedName, false,
+      check: () => ComparableExpr(refundedPaisa).isBiggerOrEqualValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _refundDateMeta =
+      const VerificationMeta('refundDate');
+  @override
+  late final GeneratedColumn<DateTime> refundDate = GeneratedColumn<DateTime>(
+      'refund_date', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   static const VerificationMeta _startOdoMeta =
       const VerificationMeta('startOdo');
   @override
   late final GeneratedColumn<int> startOdo = GeneratedColumn<int>(
-      'start_odo', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      'start_odo', aliasedName, true,
+      check: () =>
+          startOdo.isNull() | ComparableExpr(startOdo).isBiggerOrEqualValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: false);
   static const VerificationMeta _endOdoMeta = const VerificationMeta('endOdo');
   @override
   late final GeneratedColumn<int> endOdo = GeneratedColumn<int>(
       'end_odo', aliasedName, true,
-      type: DriftSqlType.int, requiredDuringInsert: false);
+      check: () =>
+          endOdo.isNull() | ComparableExpr(endOdo).isBiggerOrEqualValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: false);
+  static const VerificationMeta _distanceKmMeta =
+      const VerificationMeta('distanceKm');
+  @override
+  late final GeneratedColumn<int> distanceKm = GeneratedColumn<int>(
+      'distance_km', aliasedName, true,
+      check: () =>
+          distanceKm.isNull() |
+          ComparableExpr(distanceKm).isBiggerOrEqualValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: false);
   static const VerificationMeta _statusMeta = const VerificationMeta('status');
   @override
   late final GeneratedColumn<String> status = GeneratedColumn<String>(
       'status', aliasedName, false,
+      check: () => status.isIn(['pending', 'completed', 'cancelled']),
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant('pending'));
@@ -1466,8 +1501,11 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
         tripDate,
         agreedFarePaisa,
         advancePaisa,
+        refundedPaisa,
+        refundDate,
         startOdo,
         endOdo,
+        distanceKm,
         status,
         createdAt,
         updatedAt,
@@ -1530,15 +1568,31 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
           advancePaisa.isAcceptableOrUnknown(
               data['advance_paisa']!, _advancePaisaMeta));
     }
+    if (data.containsKey('refunded_paisa')) {
+      context.handle(
+          _refundedPaisaMeta,
+          refundedPaisa.isAcceptableOrUnknown(
+              data['refunded_paisa']!, _refundedPaisaMeta));
+    }
+    if (data.containsKey('refund_date')) {
+      context.handle(
+          _refundDateMeta,
+          refundDate.isAcceptableOrUnknown(
+              data['refund_date']!, _refundDateMeta));
+    }
     if (data.containsKey('start_odo')) {
       context.handle(_startOdoMeta,
           startOdo.isAcceptableOrUnknown(data['start_odo']!, _startOdoMeta));
-    } else if (isInserting) {
-      context.missing(_startOdoMeta);
     }
     if (data.containsKey('end_odo')) {
       context.handle(_endOdoMeta,
           endOdo.isAcceptableOrUnknown(data['end_odo']!, _endOdoMeta));
+    }
+    if (data.containsKey('distance_km')) {
+      context.handle(
+          _distanceKmMeta,
+          distanceKm.isAcceptableOrUnknown(
+              data['distance_km']!, _distanceKmMeta));
     }
     if (data.containsKey('status')) {
       context.handle(_statusMeta,
@@ -1581,10 +1635,16 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
           .read(DriftSqlType.int, data['${effectivePrefix}agreed_fare_paisa'])!,
       advancePaisa: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}advance_paisa'])!,
+      refundedPaisa: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}refunded_paisa'])!,
+      refundDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}refund_date']),
       startOdo: attachedDatabase.typeMapping
-          .read(DriftSqlType.int, data['${effectivePrefix}start_odo'])!,
+          .read(DriftSqlType.int, data['${effectivePrefix}start_odo']),
       endOdo: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}end_odo']),
+      distanceKm: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}distance_km']),
       status: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
       createdAt: attachedDatabase.typeMapping
@@ -1611,8 +1671,11 @@ class Trip extends DataClass implements Insertable<Trip> {
   final DateTime tripDate;
   final int agreedFarePaisa;
   final int advancePaisa;
-  final int startOdo;
+  final int refundedPaisa;
+  final DateTime? refundDate;
+  final int? startOdo;
   final int? endOdo;
+  final int? distanceKm;
   final String status;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -1626,8 +1689,11 @@ class Trip extends DataClass implements Insertable<Trip> {
       required this.tripDate,
       required this.agreedFarePaisa,
       required this.advancePaisa,
-      required this.startOdo,
+      required this.refundedPaisa,
+      this.refundDate,
+      this.startOdo,
       this.endOdo,
+      this.distanceKm,
       required this.status,
       required this.createdAt,
       required this.updatedAt,
@@ -1647,9 +1713,18 @@ class Trip extends DataClass implements Insertable<Trip> {
     map['trip_date'] = Variable<DateTime>(tripDate);
     map['agreed_fare_paisa'] = Variable<int>(agreedFarePaisa);
     map['advance_paisa'] = Variable<int>(advancePaisa);
-    map['start_odo'] = Variable<int>(startOdo);
+    map['refunded_paisa'] = Variable<int>(refundedPaisa);
+    if (!nullToAbsent || refundDate != null) {
+      map['refund_date'] = Variable<DateTime>(refundDate);
+    }
+    if (!nullToAbsent || startOdo != null) {
+      map['start_odo'] = Variable<int>(startOdo);
+    }
     if (!nullToAbsent || endOdo != null) {
       map['end_odo'] = Variable<int>(endOdo);
+    }
+    if (!nullToAbsent || distanceKm != null) {
+      map['distance_km'] = Variable<int>(distanceKm);
     }
     map['status'] = Variable<String>(status);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -1674,9 +1749,18 @@ class Trip extends DataClass implements Insertable<Trip> {
       tripDate: Value(tripDate),
       agreedFarePaisa: Value(agreedFarePaisa),
       advancePaisa: Value(advancePaisa),
-      startOdo: Value(startOdo),
+      refundedPaisa: Value(refundedPaisa),
+      refundDate: refundDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(refundDate),
+      startOdo: startOdo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startOdo),
       endOdo:
           endOdo == null && nullToAbsent ? const Value.absent() : Value(endOdo),
+      distanceKm: distanceKm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(distanceKm),
       status: Value(status),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -1699,8 +1783,11 @@ class Trip extends DataClass implements Insertable<Trip> {
       tripDate: serializer.fromJson<DateTime>(json['tripDate']),
       agreedFarePaisa: serializer.fromJson<int>(json['agreedFarePaisa']),
       advancePaisa: serializer.fromJson<int>(json['advancePaisa']),
-      startOdo: serializer.fromJson<int>(json['startOdo']),
+      refundedPaisa: serializer.fromJson<int>(json['refundedPaisa']),
+      refundDate: serializer.fromJson<DateTime?>(json['refundDate']),
+      startOdo: serializer.fromJson<int?>(json['startOdo']),
       endOdo: serializer.fromJson<int?>(json['endOdo']),
+      distanceKm: serializer.fromJson<int?>(json['distanceKm']),
       status: serializer.fromJson<String>(json['status']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -1719,8 +1806,11 @@ class Trip extends DataClass implements Insertable<Trip> {
       'tripDate': serializer.toJson<DateTime>(tripDate),
       'agreedFarePaisa': serializer.toJson<int>(agreedFarePaisa),
       'advancePaisa': serializer.toJson<int>(advancePaisa),
-      'startOdo': serializer.toJson<int>(startOdo),
+      'refundedPaisa': serializer.toJson<int>(refundedPaisa),
+      'refundDate': serializer.toJson<DateTime?>(refundDate),
+      'startOdo': serializer.toJson<int?>(startOdo),
       'endOdo': serializer.toJson<int?>(endOdo),
+      'distanceKm': serializer.toJson<int?>(distanceKm),
       'status': serializer.toJson<String>(status),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -1737,8 +1827,11 @@ class Trip extends DataClass implements Insertable<Trip> {
           DateTime? tripDate,
           int? agreedFarePaisa,
           int? advancePaisa,
-          int? startOdo,
+          int? refundedPaisa,
+          Value<DateTime?> refundDate = const Value.absent(),
+          Value<int?> startOdo = const Value.absent(),
           Value<int?> endOdo = const Value.absent(),
+          Value<int?> distanceKm = const Value.absent(),
           String? status,
           DateTime? createdAt,
           DateTime? updatedAt,
@@ -1754,8 +1847,11 @@ class Trip extends DataClass implements Insertable<Trip> {
         tripDate: tripDate ?? this.tripDate,
         agreedFarePaisa: agreedFarePaisa ?? this.agreedFarePaisa,
         advancePaisa: advancePaisa ?? this.advancePaisa,
-        startOdo: startOdo ?? this.startOdo,
+        refundedPaisa: refundedPaisa ?? this.refundedPaisa,
+        refundDate: refundDate.present ? refundDate.value : this.refundDate,
+        startOdo: startOdo.present ? startOdo.value : this.startOdo,
         endOdo: endOdo.present ? endOdo.value : this.endOdo,
+        distanceKm: distanceKm.present ? distanceKm.value : this.distanceKm,
         status: status ?? this.status,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
@@ -1778,8 +1874,15 @@ class Trip extends DataClass implements Insertable<Trip> {
       advancePaisa: data.advancePaisa.present
           ? data.advancePaisa.value
           : this.advancePaisa,
+      refundedPaisa: data.refundedPaisa.present
+          ? data.refundedPaisa.value
+          : this.refundedPaisa,
+      refundDate:
+          data.refundDate.present ? data.refundDate.value : this.refundDate,
       startOdo: data.startOdo.present ? data.startOdo.value : this.startOdo,
       endOdo: data.endOdo.present ? data.endOdo.value : this.endOdo,
+      distanceKm:
+          data.distanceKm.present ? data.distanceKm.value : this.distanceKm,
       status: data.status.present ? data.status.value : this.status,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -1798,8 +1901,11 @@ class Trip extends DataClass implements Insertable<Trip> {
           ..write('tripDate: $tripDate, ')
           ..write('agreedFarePaisa: $agreedFarePaisa, ')
           ..write('advancePaisa: $advancePaisa, ')
+          ..write('refundedPaisa: $refundedPaisa, ')
+          ..write('refundDate: $refundDate, ')
           ..write('startOdo: $startOdo, ')
           ..write('endOdo: $endOdo, ')
+          ..write('distanceKm: $distanceKm, ')
           ..write('status: $status, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -1818,8 +1924,11 @@ class Trip extends DataClass implements Insertable<Trip> {
       tripDate,
       agreedFarePaisa,
       advancePaisa,
+      refundedPaisa,
+      refundDate,
       startOdo,
       endOdo,
+      distanceKm,
       status,
       createdAt,
       updatedAt,
@@ -1836,8 +1945,11 @@ class Trip extends DataClass implements Insertable<Trip> {
           other.tripDate == this.tripDate &&
           other.agreedFarePaisa == this.agreedFarePaisa &&
           other.advancePaisa == this.advancePaisa &&
+          other.refundedPaisa == this.refundedPaisa &&
+          other.refundDate == this.refundDate &&
           other.startOdo == this.startOdo &&
           other.endOdo == this.endOdo &&
+          other.distanceKm == this.distanceKm &&
           other.status == this.status &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -1853,8 +1965,11 @@ class TripsCompanion extends UpdateCompanion<Trip> {
   final Value<DateTime> tripDate;
   final Value<int> agreedFarePaisa;
   final Value<int> advancePaisa;
-  final Value<int> startOdo;
+  final Value<int> refundedPaisa;
+  final Value<DateTime?> refundDate;
+  final Value<int?> startOdo;
   final Value<int?> endOdo;
+  final Value<int?> distanceKm;
   final Value<String> status;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -1868,8 +1983,11 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     this.tripDate = const Value.absent(),
     this.agreedFarePaisa = const Value.absent(),
     this.advancePaisa = const Value.absent(),
+    this.refundedPaisa = const Value.absent(),
+    this.refundDate = const Value.absent(),
     this.startOdo = const Value.absent(),
     this.endOdo = const Value.absent(),
+    this.distanceKm = const Value.absent(),
     this.status = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -1884,8 +2002,11 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     required DateTime tripDate,
     required int agreedFarePaisa,
     this.advancePaisa = const Value.absent(),
-    required int startOdo,
+    this.refundedPaisa = const Value.absent(),
+    this.refundDate = const Value.absent(),
+    this.startOdo = const Value.absent(),
     this.endOdo = const Value.absent(),
+    this.distanceKm = const Value.absent(),
     this.status = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -1893,8 +2014,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
   })  : vehicleId = Value(vehicleId),
         driverId = Value(driverId),
         tripDate = Value(tripDate),
-        agreedFarePaisa = Value(agreedFarePaisa),
-        startOdo = Value(startOdo);
+        agreedFarePaisa = Value(agreedFarePaisa);
   static Insertable<Trip> custom({
     Expression<int>? id,
     Expression<int>? vehicleId,
@@ -1904,8 +2024,11 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     Expression<DateTime>? tripDate,
     Expression<int>? agreedFarePaisa,
     Expression<int>? advancePaisa,
+    Expression<int>? refundedPaisa,
+    Expression<DateTime>? refundDate,
     Expression<int>? startOdo,
     Expression<int>? endOdo,
+    Expression<int>? distanceKm,
     Expression<String>? status,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -1921,8 +2044,11 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       if (tripDate != null) 'trip_date': tripDate,
       if (agreedFarePaisa != null) 'agreed_fare_paisa': agreedFarePaisa,
       if (advancePaisa != null) 'advance_paisa': advancePaisa,
+      if (refundedPaisa != null) 'refunded_paisa': refundedPaisa,
+      if (refundDate != null) 'refund_date': refundDate,
       if (startOdo != null) 'start_odo': startOdo,
       if (endOdo != null) 'end_odo': endOdo,
+      if (distanceKm != null) 'distance_km': distanceKm,
       if (status != null) 'status': status,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -1939,8 +2065,11 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       Value<DateTime>? tripDate,
       Value<int>? agreedFarePaisa,
       Value<int>? advancePaisa,
-      Value<int>? startOdo,
+      Value<int>? refundedPaisa,
+      Value<DateTime?>? refundDate,
+      Value<int?>? startOdo,
       Value<int?>? endOdo,
+      Value<int?>? distanceKm,
       Value<String>? status,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
@@ -1954,8 +2083,11 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       tripDate: tripDate ?? this.tripDate,
       agreedFarePaisa: agreedFarePaisa ?? this.agreedFarePaisa,
       advancePaisa: advancePaisa ?? this.advancePaisa,
+      refundedPaisa: refundedPaisa ?? this.refundedPaisa,
+      refundDate: refundDate ?? this.refundDate,
       startOdo: startOdo ?? this.startOdo,
       endOdo: endOdo ?? this.endOdo,
+      distanceKm: distanceKm ?? this.distanceKm,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -1990,11 +2122,20 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     if (advancePaisa.present) {
       map['advance_paisa'] = Variable<int>(advancePaisa.value);
     }
+    if (refundedPaisa.present) {
+      map['refunded_paisa'] = Variable<int>(refundedPaisa.value);
+    }
+    if (refundDate.present) {
+      map['refund_date'] = Variable<DateTime>(refundDate.value);
+    }
     if (startOdo.present) {
       map['start_odo'] = Variable<int>(startOdo.value);
     }
     if (endOdo.present) {
       map['end_odo'] = Variable<int>(endOdo.value);
+    }
+    if (distanceKm.present) {
+      map['distance_km'] = Variable<int>(distanceKm.value);
     }
     if (status.present) {
       map['status'] = Variable<String>(status.value);
@@ -2022,8 +2163,11 @@ class TripsCompanion extends UpdateCompanion<Trip> {
           ..write('tripDate: $tripDate, ')
           ..write('agreedFarePaisa: $agreedFarePaisa, ')
           ..write('advancePaisa: $advancePaisa, ')
+          ..write('refundedPaisa: $refundedPaisa, ')
+          ..write('refundDate: $refundDate, ')
           ..write('startOdo: $startOdo, ')
           ..write('endOdo: $endOdo, ')
+          ..write('distanceKm: $distanceKm, ')
           ..write('status: $status, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -3091,8 +3235,11 @@ class $FuelRecordsTable extends FuelRecords
       const VerificationMeta('odometer');
   @override
   late final GeneratedColumn<int> odometer = GeneratedColumn<int>(
-      'odometer', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      'odometer', aliasedName, true,
+      check: () =>
+          odometer.isNull() | ComparableExpr(odometer).isBiggerOrEqualValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: false);
   static const VerificationMeta _fuelDateMeta =
       const VerificationMeta('fuelDate');
   @override
@@ -3176,8 +3323,6 @@ class $FuelRecordsTable extends FuelRecords
     if (data.containsKey('odometer')) {
       context.handle(_odometerMeta,
           odometer.isAcceptableOrUnknown(data['odometer']!, _odometerMeta));
-    } else if (isInserting) {
-      context.missing(_odometerMeta);
     }
     if (data.containsKey('fuel_date')) {
       context.handle(_fuelDateMeta,
@@ -3217,7 +3362,7 @@ class $FuelRecordsTable extends FuelRecords
       ratePerLitrePaisa: attachedDatabase.typeMapping.read(
           DriftSqlType.int, data['${effectivePrefix}rate_per_litre_paisa'])!,
       odometer: attachedDatabase.typeMapping
-          .read(DriftSqlType.int, data['${effectivePrefix}odometer'])!,
+          .read(DriftSqlType.int, data['${effectivePrefix}odometer']),
       fuelDate: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}fuel_date'])!,
       createdAt: attachedDatabase.typeMapping
@@ -3241,7 +3386,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
   final int expenseId;
   final double litres;
   final int ratePerLitrePaisa;
-  final int odometer;
+  final int? odometer;
   final DateTime fuelDate;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -3252,7 +3397,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       required this.expenseId,
       required this.litres,
       required this.ratePerLitrePaisa,
-      required this.odometer,
+      this.odometer,
       required this.fuelDate,
       required this.createdAt,
       required this.updatedAt,
@@ -3265,7 +3410,9 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
     map['expense_id'] = Variable<int>(expenseId);
     map['litres'] = Variable<double>(litres);
     map['rate_per_litre_paisa'] = Variable<int>(ratePerLitrePaisa);
-    map['odometer'] = Variable<int>(odometer);
+    if (!nullToAbsent || odometer != null) {
+      map['odometer'] = Variable<int>(odometer);
+    }
     map['fuel_date'] = Variable<DateTime>(fuelDate);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -3282,7 +3429,9 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       expenseId: Value(expenseId),
       litres: Value(litres),
       ratePerLitrePaisa: Value(ratePerLitrePaisa),
-      odometer: Value(odometer),
+      odometer: odometer == null && nullToAbsent
+          ? const Value.absent()
+          : Value(odometer),
       fuelDate: Value(fuelDate),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -3301,7 +3450,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       expenseId: serializer.fromJson<int>(json['expenseId']),
       litres: serializer.fromJson<double>(json['litres']),
       ratePerLitrePaisa: serializer.fromJson<int>(json['ratePerLitrePaisa']),
-      odometer: serializer.fromJson<int>(json['odometer']),
+      odometer: serializer.fromJson<int?>(json['odometer']),
       fuelDate: serializer.fromJson<DateTime>(json['fuelDate']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -3317,7 +3466,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       'expenseId': serializer.toJson<int>(expenseId),
       'litres': serializer.toJson<double>(litres),
       'ratePerLitrePaisa': serializer.toJson<int>(ratePerLitrePaisa),
-      'odometer': serializer.toJson<int>(odometer),
+      'odometer': serializer.toJson<int?>(odometer),
       'fuelDate': serializer.toJson<DateTime>(fuelDate),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -3331,7 +3480,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
           int? expenseId,
           double? litres,
           int? ratePerLitrePaisa,
-          int? odometer,
+          Value<int?> odometer = const Value.absent(),
           DateTime? fuelDate,
           DateTime? createdAt,
           DateTime? updatedAt,
@@ -3342,7 +3491,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
         expenseId: expenseId ?? this.expenseId,
         litres: litres ?? this.litres,
         ratePerLitrePaisa: ratePerLitrePaisa ?? this.ratePerLitrePaisa,
-        odometer: odometer ?? this.odometer,
+        odometer: odometer.present ? odometer.value : this.odometer,
         fuelDate: fuelDate ?? this.fuelDate,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
@@ -3407,7 +3556,7 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
   final Value<int> expenseId;
   final Value<double> litres;
   final Value<int> ratePerLitrePaisa;
-  final Value<int> odometer;
+  final Value<int?> odometer;
   final Value<DateTime> fuelDate;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -3430,7 +3579,7 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
     required int expenseId,
     required double litres,
     required int ratePerLitrePaisa,
-    required int odometer,
+    this.odometer = const Value.absent(),
     required DateTime fuelDate,
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -3439,7 +3588,6 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
         expenseId = Value(expenseId),
         litres = Value(litres),
         ratePerLitrePaisa = Value(ratePerLitrePaisa),
-        odometer = Value(odometer),
         fuelDate = Value(fuelDate);
   static Insertable<FuelRecord> custom({
     Expression<int>? id,
@@ -3473,7 +3621,7 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
       Value<int>? expenseId,
       Value<double>? litres,
       Value<int>? ratePerLitrePaisa,
-      Value<int>? odometer,
+      Value<int?>? odometer,
       Value<DateTime>? fuelDate,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
@@ -6943,8 +7091,11 @@ typedef $$TripsTableCreateCompanionBuilder = TripsCompanion Function({
   required DateTime tripDate,
   required int agreedFarePaisa,
   Value<int> advancePaisa,
-  required int startOdo,
+  Value<int> refundedPaisa,
+  Value<DateTime?> refundDate,
+  Value<int?> startOdo,
   Value<int?> endOdo,
+  Value<int?> distanceKm,
   Value<String> status,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -6959,8 +7110,11 @@ typedef $$TripsTableUpdateCompanionBuilder = TripsCompanion Function({
   Value<DateTime> tripDate,
   Value<int> agreedFarePaisa,
   Value<int> advancePaisa,
-  Value<int> startOdo,
+  Value<int> refundedPaisa,
+  Value<DateTime?> refundDate,
+  Value<int?> startOdo,
   Value<int?> endOdo,
+  Value<int?> distanceKm,
   Value<String> status,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -7065,11 +7219,20 @@ class $$TripsTableFilterComposer extends Composer<_$AppDatabase, $TripsTable> {
   ColumnFilters<int> get advancePaisa => $composableBuilder(
       column: $table.advancePaisa, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<int> get refundedPaisa => $composableBuilder(
+      column: $table.refundedPaisa, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get refundDate => $composableBuilder(
+      column: $table.refundDate, builder: (column) => ColumnFilters(column));
+
   ColumnFilters<int> get startOdo => $composableBuilder(
       column: $table.startOdo, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get endOdo => $composableBuilder(
       column: $table.endOdo, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get distanceKm => $composableBuilder(
+      column: $table.distanceKm, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get status => $composableBuilder(
       column: $table.status, builder: (column) => ColumnFilters(column));
@@ -7213,11 +7376,21 @@ class $$TripsTableOrderingComposer
       column: $table.advancePaisa,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get refundedPaisa => $composableBuilder(
+      column: $table.refundedPaisa,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get refundDate => $composableBuilder(
+      column: $table.refundDate, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get startOdo => $composableBuilder(
       column: $table.startOdo, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<int> get endOdo => $composableBuilder(
       column: $table.endOdo, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get distanceKm => $composableBuilder(
+      column: $table.distanceKm, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<String> get status => $composableBuilder(
       column: $table.status, builder: (column) => ColumnOrderings(column));
@@ -7316,11 +7489,20 @@ class $$TripsTableAnnotationComposer
   GeneratedColumn<int> get advancePaisa => $composableBuilder(
       column: $table.advancePaisa, builder: (column) => column);
 
+  GeneratedColumn<int> get refundedPaisa => $composableBuilder(
+      column: $table.refundedPaisa, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get refundDate => $composableBuilder(
+      column: $table.refundDate, builder: (column) => column);
+
   GeneratedColumn<int> get startOdo =>
       $composableBuilder(column: $table.startOdo, builder: (column) => column);
 
   GeneratedColumn<int> get endOdo =>
       $composableBuilder(column: $table.endOdo, builder: (column) => column);
+
+  GeneratedColumn<int> get distanceKm => $composableBuilder(
+      column: $table.distanceKm, builder: (column) => column);
 
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
@@ -7473,8 +7655,11 @@ class $$TripsTableTableManager extends RootTableManager<
             Value<DateTime> tripDate = const Value.absent(),
             Value<int> agreedFarePaisa = const Value.absent(),
             Value<int> advancePaisa = const Value.absent(),
-            Value<int> startOdo = const Value.absent(),
+            Value<int> refundedPaisa = const Value.absent(),
+            Value<DateTime?> refundDate = const Value.absent(),
+            Value<int?> startOdo = const Value.absent(),
             Value<int?> endOdo = const Value.absent(),
+            Value<int?> distanceKm = const Value.absent(),
             Value<String> status = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
@@ -7489,8 +7674,11 @@ class $$TripsTableTableManager extends RootTableManager<
             tripDate: tripDate,
             agreedFarePaisa: agreedFarePaisa,
             advancePaisa: advancePaisa,
+            refundedPaisa: refundedPaisa,
+            refundDate: refundDate,
             startOdo: startOdo,
             endOdo: endOdo,
+            distanceKm: distanceKm,
             status: status,
             createdAt: createdAt,
             updatedAt: updatedAt,
@@ -7505,8 +7693,11 @@ class $$TripsTableTableManager extends RootTableManager<
             required DateTime tripDate,
             required int agreedFarePaisa,
             Value<int> advancePaisa = const Value.absent(),
-            required int startOdo,
+            Value<int> refundedPaisa = const Value.absent(),
+            Value<DateTime?> refundDate = const Value.absent(),
+            Value<int?> startOdo = const Value.absent(),
             Value<int?> endOdo = const Value.absent(),
+            Value<int?> distanceKm = const Value.absent(),
             Value<String> status = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
@@ -7521,8 +7712,11 @@ class $$TripsTableTableManager extends RootTableManager<
             tripDate: tripDate,
             agreedFarePaisa: agreedFarePaisa,
             advancePaisa: advancePaisa,
+            refundedPaisa: refundedPaisa,
+            refundDate: refundDate,
             startOdo: startOdo,
             endOdo: endOdo,
+            distanceKm: distanceKm,
             status: status,
             createdAt: createdAt,
             updatedAt: updatedAt,
@@ -8546,7 +8740,7 @@ typedef $$FuelRecordsTableCreateCompanionBuilder = FuelRecordsCompanion
   required int expenseId,
   required double litres,
   required int ratePerLitrePaisa,
-  required int odometer,
+  Value<int?> odometer,
   required DateTime fuelDate,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -8559,7 +8753,7 @@ typedef $$FuelRecordsTableUpdateCompanionBuilder = FuelRecordsCompanion
   Value<int> expenseId,
   Value<double> litres,
   Value<int> ratePerLitrePaisa,
-  Value<int> odometer,
+  Value<int?> odometer,
   Value<DateTime> fuelDate,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -8849,7 +9043,7 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             Value<int> expenseId = const Value.absent(),
             Value<double> litres = const Value.absent(),
             Value<int> ratePerLitrePaisa = const Value.absent(),
-            Value<int> odometer = const Value.absent(),
+            Value<int?> odometer = const Value.absent(),
             Value<DateTime> fuelDate = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
@@ -8873,7 +9067,7 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             required int expenseId,
             required double litres,
             required int ratePerLitrePaisa,
-            required int odometer,
+            Value<int?> odometer = const Value.absent(),
             required DateTime fuelDate,
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),

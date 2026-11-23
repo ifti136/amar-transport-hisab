@@ -51,6 +51,8 @@ class TripRow {
   final DateTime tripDate;
   final int agreedFarePaisa;
   final int advancePaisa;
+  final int refundedPaisa;
+  final DateTime? refundDate;
   final String status;
   final DateTime? deletedAt;
 
@@ -63,6 +65,8 @@ class TripRow {
     required this.agreedFarePaisa,
     required this.advancePaisa,
     required this.status,
+    this.refundedPaisa = 0,
+    this.refundDate,
     this.deletedAt,
   });
 }
@@ -362,6 +366,7 @@ class CashFlowReport {
   final int openingCashPaisa;
   final int customerCollectionsPaisa;
   final int tripAdvancesPaisa;
+  final int tripRefundsPaisa;
   final int driverLoanRepaymentsPaisa;
   final int operatingExpensesPaisa;
   final int driverSalaryPaidPaisa;
@@ -377,6 +382,7 @@ class CashFlowReport {
     required this.openingCashPaisa,
     required this.customerCollectionsPaisa,
     required this.tripAdvancesPaisa,
+    required this.tripRefundsPaisa,
     required this.driverLoanRepaymentsPaisa,
     required this.operatingExpensesPaisa,
     required this.driverSalaryPaidPaisa,
@@ -864,6 +870,7 @@ int totalLoanOutstanding({
 class _CashParts {
   int customerCollections = 0;
   int tripAdvances = 0;
+  int tripRefunds = 0;
   int driverLoanRepayments = 0;
   int operatingExpenses = 0;
   int driverSalaryPaid = 0;
@@ -874,6 +881,7 @@ class _CashParts {
   int get receipts => customerCollections + tripAdvances + driverLoanRepayments;
   int get payments =>
       operatingExpenses +
+      tripRefunds +
       driverSalaryPaid +
       driverAdvancesGiven +
       driverLoansGiven +
@@ -911,6 +919,10 @@ _CashParts _cashParts({
   for (final trip in activeTrips) {
     if (_inRange(trip.tripDate, from, toExclusive)) {
       parts.tripAdvances += trip.advancePaisa;
+    }
+    if (trip.refundedPaisa > 0 &&
+        _inRange(trip.refundDate ?? trip.tripDate, from, toExclusive)) {
+      parts.tripRefunds += trip.refundedPaisa;
     }
   }
 
@@ -1005,6 +1017,7 @@ CashFlowReport cashFlowReport({
     openingCashPaisa: opening,
     customerCollectionsPaisa: period.customerCollections,
     tripAdvancesPaisa: period.tripAdvances,
+    tripRefundsPaisa: period.tripRefunds,
     driverLoanRepaymentsPaisa: period.driverLoanRepayments,
     operatingExpensesPaisa: period.operatingExpenses,
     driverSalaryPaidPaisa: period.driverSalaryPaid,

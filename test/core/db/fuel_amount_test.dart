@@ -41,7 +41,7 @@ void main() {
             expenseId: expenseId,
             litres: 10,
             ratePerLitrePaisa: 50000,
-            odometer: 100,
+            odometer: const Value(100),
             fuelDate: DateTime(2026, 1, 10),
           ),
         );
@@ -87,7 +87,7 @@ void main() {
               expenseId: expenseId,
               litres: 10,
               ratePerLitrePaisa: 1,
-              odometer: odometer,
+              odometer: Value(odometer),
               fuelDate: date,
             ),
           );
@@ -116,5 +116,48 @@ void main() {
     );
     expect(consumption, isNotNull);
     expect(consumption!.totalCostPaisa, 210000);
+  });
+
+  test('A27: consumption uses odometer gap between fills, cost uses expense',
+      () async {
+    final vehicleId = await db.into(db.vehicles).insert(
+          VehiclesCompanion.insert(regNo: 'TEST-A27'),
+        );
+
+    Future<void> fill(int day, int odo, int amount) async {
+      final expenseId = await db.into(db.expenses).insert(
+            ExpensesCompanion.insert(
+              vehicleId: vehicleId,
+              category: 'diesel',
+              amountPaisa: amount,
+              expenseDate: DateTime(2026, 1, day),
+            ),
+          );
+      await db.into(db.fuelRecords).insert(
+            FuelRecordsCompanion.insert(
+              vehicleId: vehicleId,
+              expenseId: expenseId,
+              litres: 10,
+              ratePerLitrePaisa: 1,
+              odometer: Value(odo),
+              fuelDate: DateTime(2026, 1, day),
+            ),
+          );
+    }
+
+    await fill(1, 1000, 100000);
+    await fill(10, 1500, 120000);
+
+    final consumption = await fuelDao.getFuelConsumption(
+      vehicleId,
+      DateTime(2026, 1, 1),
+      DateTime(2026, 2, 1),
+    );
+    expect(consumption, isNotNull);
+    expect(consumption!.totalKm, 500);
+    expect(consumption.totalLitres, 10);
+    expect(consumption.kmPerLitre, 50);
+    expect(consumption.costPerKm, 240);
+    expect(consumption.totalCostPaisa, 120000);
   });
 }

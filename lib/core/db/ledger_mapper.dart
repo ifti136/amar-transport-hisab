@@ -13,6 +13,8 @@ extension TripLedgerMapper on Trip {
         tripDate: tripDate,
         agreedFarePaisa: agreedFarePaisa,
         advancePaisa: advancePaisa,
+        refundedPaisa: refundedPaisa,
+        refundDate: refundDate,
         status: status,
         deletedAt: deletedAt,
       );

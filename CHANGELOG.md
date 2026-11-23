@@ -1,3 +1,22 @@
+## [1.2.0+18] — 2026-11-21
+
+Schema v3 and trip/fuel correctness (A22, A27, D1).
+
+- Trips: `start_odo`/`end_odo` are nullable legacy readings; new trips store
+  `distance_km`. Migration copies the old distance into `distance_km` and clears
+  placeholder zeros. Fuel odometer is optional too.
+- Trip form: distance replaces start/end odometer; advance > fare and fare below
+  money already received are rejected. Cancelling a trip with money received
+  opens a refund step (amount + date) stored on the trip; a refunded cancelled
+  trip cannot be un-cancelled.
+- Cash flow shows trip refunds as an outflow on the refund date; cancelled trips
+  stay out of revenue and customer outstanding.
+- Fuel: consumption uses the odometer gap between fills and the linked diesel
+  expense amount for cost; no readings means no consumption figure.
+- Schema: money checks, full index set created on fresh installs and upgrades,
+  v1→v3 and v2→v3 migration tests. Text UUIDs (F1) deferred to a later schema
+  version.
+
 ## [1.1.4+17] — 2026-11-21
 
 Export rewrite (A31).

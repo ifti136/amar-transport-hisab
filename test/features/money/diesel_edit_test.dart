@@ -39,7 +39,7 @@ void main() {
             expenseId: expenseId,
             litres: 10,
             ratePerLitrePaisa: 50000,
-            odometer: 123,
+            odometer: const Value(123),
             fuelDate: DateTime(2026, 1, 10),
           ),
         );

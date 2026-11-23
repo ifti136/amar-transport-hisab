@@ -178,6 +178,8 @@ class _TripDetailContent extends ConsumerWidget {
     final vehicle = vehicles?.firstWhereOrNull((v) => v.id == trip.vehicleId);
     final driver = drivers?.firstWhereOrNull((d) => d.id == trip.driverId);
 
+    final refundDue =
+        trip.advancePaisa + tripData.totalPaid - trip.refundedPaisa;
     final customerDisplay = customer?.name ??
         (trip.customCustomerName != null && trip.customCustomerName!.isNotEmpty
             ? trip.customCustomerName!
@@ -251,11 +253,20 @@ class _TripDetailContent extends ConsumerWidget {
                     label: l10n.advanceLabel,
                     value: formatMoney(Money.paisa(trip.advancePaisa),
                         context: context)),
-                if (trip.endOdo != null && trip.endOdo! > trip.startOdo)
+                if (trip.refundedPaisa > 0)
+                  _DetailRow(
+                      label: l10n.refundedLabel,
+                      value: formatMoney(Money.paisa(trip.refundedPaisa),
+                          context: context)),
+                if (trip.status == 'cancelled' && refundDue > 0)
+                  _DetailRow(
+                      label: l10n.refundDueLabel,
+                      value: formatMoney(Money.paisa(refundDue),
+                          context: context)),
+                if (trip.distanceKm != null)
                   _DetailRow(
                       label: l10n.distanceKmLabel,
-                      value:
-                          '${trip.endOdo! - trip.startOdo} km'), // i18n-ignore
+                      value: '${trip.distanceKm} km'), // i18n-ignore
                 _DetailRow(
                     label: l10n.outstandingLabel,
                     value: formatMoney(Money.paisa(tripData.outstanding),

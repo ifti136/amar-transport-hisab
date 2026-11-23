@@ -348,7 +348,10 @@ class _LinkedFuelRecord extends ConsumerWidget {
                       formatMoney(Money.paisa(amountPaisa), context: context),
                 ),
                 _DetailRow(
-                    label: l10n.odometerLabel, value: '${fuel.odometer} km'),
+                    label: l10n.odometerLabel,
+                    value: fuel.odometer == null
+                        ? '-'
+                        : '${fuel.odometer} km'), // i18n-ignore
                 _DetailRow(
                     label: l10n.dateLabel,
                     value: formatDate(fuel.fuelDate, context: context)),

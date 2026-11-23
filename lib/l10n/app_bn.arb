@@ -88,6 +88,42 @@
   "@errorAdvanceExceedsFare": {
     "description": "Validation error when advance > fare"
   },
+  "errorFareBelowReceived": "ফেয়ার ইতিমধ্যে গৃহীত টাকার চেয়ে কম হতে পারে না",
+  "@errorFareBelowReceived": {
+    "description": "Validation error when the new fare is below advance plus payments"
+  },
+  "errorCannotUncancelRefunded": "রিফান্ড দেওয়া ট্রিপ আবার চালু করা যায় না",
+  "@errorCannotUncancelRefunded": {
+    "description": "Validation error when un-cancelling a trip that has a refund"
+  },
+  "cancelTripRefundTitle": "ট্রিপ বাতিল ও রিফান্ড",
+  "@cancelTripRefundTitle": {
+    "description": "Title of the refund dialog when cancelling a trip"
+  },
+  "cancelTripRefundMessage": "গৃহীত {received}, আগে রিফান্ড {refunded}। ফেরত দেওয়ার পরিমাণ ও তারিখ লিখুন।",
+  "@cancelTripRefundMessage": {
+    "description": "Explains refund when cancelling a trip",
+    "placeholders": {
+      "received": {"type": "String"},
+      "refunded": {"type": "String"}
+    }
+  },
+  "refundAmountLabel": "ফেরত দেওয়ার পরিমাণ",
+  "@refundAmountLabel": {
+    "description": "Refund amount field label"
+  },
+  "refundDateLabel": "ফেরত দেওয়ার তারিখ",
+  "@refundDateLabel": {
+    "description": "Refund date field label"
+  },
+  "refundedLabel": "রিফান্ড দেওয়া হয়েছে",
+  "@refundedLabel": {
+    "description": "Total refunded on a cancelled trip"
+  },
+  "refundDueLabel": "ফেরত বাকি",
+  "@refundDueLabel": {
+    "description": "Refund still owed on a cancelled trip"
+  },
   "errorOdometerDecreased": "ওডোমিটার কমতে পারবে না",
   "@errorOdometerDecreased": {
     "description": "Validation error when odometer decreases"
@@ -1929,6 +1965,7 @@
   "cashFlowPaymentsLabel": "পরিশোধ",
   "cashFlowCustomerCollectionsLabel": "কাস্টমার আদায়",
   "cashFlowTripAdvancesLabel": "ট্রিপ অগ্রিম",
+  "cashFlowTripRefundsLabel": "ট্রিপ রিফান্ড",
   "cashFlowDriverLoanRepaymentsLabel": "ড্রাইভার ঋণ পরিশোধ",
   "cashFlowOperatingExpensesLabel": "পরিচালন খরচ",
   "cashFlowDriverSalaryPaidLabel": "প্রদত্ত ড্রাইভার বেতন",

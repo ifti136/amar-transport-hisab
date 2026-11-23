@@ -63,7 +63,7 @@ void main() {
             tripDate: tripDate,
             agreedFarePaisa: fare,
             advancePaisa: Value(advance),
-            startOdo: 0,
+            startOdo: const Value(0),
             status: const Value('completed'),
           ));
     }
@@ -183,7 +183,9 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    await container.read(expiryAlertsEnabledProvider.notifier).setEnabled(false);
+    await container
+        .read(expiryAlertsEnabledProvider.notifier)
+        .setEnabled(false);
     final off = await container.read(dashboardProvider.future);
     expect(off.expiryAlerts, isEmpty);
 
