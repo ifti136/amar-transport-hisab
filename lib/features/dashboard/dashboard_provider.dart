@@ -22,6 +22,7 @@ class DashboardData {
   final int vanNetCashTotalPaisa;
   final int unallocatedCashPaisa;
   final int totalOutstandingPaisa;
+  final int refundDuePaisa;
   final int totalCreditPaisa;
   final int loanOutstandingPaisa;
   final int driverBalancePaisa;
@@ -43,6 +44,7 @@ class DashboardData {
     required this.vanNetCashTotalPaisa,
     required this.unallocatedCashPaisa,
     required this.totalOutstandingPaisa,
+    required this.refundDuePaisa,
     required this.totalCreditPaisa,
     required this.loanOutstandingPaisa,
     required this.driverBalancePaisa,
@@ -164,6 +166,8 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
     toExclusive: nextMonth,
   );
 
+  final refundDuePaisa = tripRefundDuePaisa(trips: trips, payments: payments);
+
   final customerTotalsResult = customerTotals(
     customers: customers,
     trips: trips,
@@ -280,6 +284,7 @@ final dashboardProvider = FutureProvider<DashboardData>((ref) async {
     vanNetCashTotalPaisa: vanNetCashTotalPaisa,
     unallocatedCashPaisa: unallocatedCashPaisa,
     totalOutstandingPaisa: customerTotalsResult.outstandingPaisa,
+    refundDuePaisa: refundDuePaisa,
     totalCreditPaisa: customerTotalsResult.creditPaisa,
     loanOutstandingPaisa: totalLoanOutstanding(
       loans: loans,

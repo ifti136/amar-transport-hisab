@@ -25,6 +25,7 @@ DashboardData _dashboard({List<ExpiryAlert> expiryAlerts = const []}) =>
       vanNetCashTotalPaisa: 0,
       unallocatedCashPaisa: 123456789,
       totalOutstandingPaisa: 4567890,
+      refundDuePaisa: 0,
       totalCreditPaisa: 123456,
       loanOutstandingPaisa: 9876543,
       driverBalancePaisa: 2345678,

@@ -84,6 +84,10 @@
   "@errorPositiveAmount": {
     "description": "Validation error for amount <= 0"
   },
+  "errorDuplicateRegNo": "A vehicle with this registration already exists",
+  "@errorDuplicateRegNo": {
+    "description": "Validation error for a duplicate vehicle registration"
+  },
   "errorAdvanceExceedsFare": "Advance cannot exceed fare",
   "@errorAdvanceExceedsFare": {
     "description": "Validation error when advance > fare"
@@ -119,6 +123,10 @@
   "refundedLabel": "Refunded",
   "@refundedLabel": {
     "description": "Total refunded on a cancelled trip"
+  },
+  "refundDueDashboardMessage": "Cancelled trips still have money to return. Open the trip to record a refund.",
+  "@refundDueDashboardMessage": {
+    "description": "Dashboard banner explaining cancelled-trip refunds due"
   },
   "refundDueLabel": "Refund due",
   "@refundDueLabel": {

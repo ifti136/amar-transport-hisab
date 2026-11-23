@@ -7,9 +7,10 @@ class Vehicles extends Table {
   DateTimeColumn get insuranceExpiry => dateTime().nullable()();
   DateTimeColumn get fitnessExpiry => dateTime().nullable()();
   DateTimeColumn get taxExpiry => dateTime().nullable()();
-  TextColumn get status => text().withDefault(const Constant('active'))(); // active, sold, retired
+  TextColumn get status => text()
+      .withDefault(const Constant('active'))
+      .check(status.isIn(['active', 'sold', 'retired']))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get deletedAt => dateTime().nullable()();
-
 }

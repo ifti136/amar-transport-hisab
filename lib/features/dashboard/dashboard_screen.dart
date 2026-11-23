@@ -234,6 +234,17 @@ class _DashboardContent extends ConsumerWidget {
               child: _ExpiryAlertStrip(alerts: dashboard.expiryAlerts),
             ),
 
+          if (dashboard.refundDuePaisa > 0)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: _RefundDueBanner(
+                  amountPaisa: dashboard.refundDuePaisa,
+                  onTap: () => context.push('/trips'),
+                ),
+              ),
+            ),
+
           // Key figures. The nine-card grid is preserved; captions carry the
           // basis (all-time cash, period opening/closing, profit deductions).
           SliverPadding(
@@ -357,6 +368,57 @@ class _DashboardContent extends ConsumerWidget {
           // Quick Actions (already in FAB)
           const SliverToBoxAdapter(child: SizedBox(height: 100)),
         ],
+      ),
+    );
+  }
+}
+
+class _RefundDueBanner extends StatelessWidget {
+  final int amountPaisa;
+  final VoidCallback onTap;
+
+  const _RefundDueBanner({required this.amountPaisa, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final semantic = theme.extension<AppSemanticColors>()!;
+    return Material(
+      color: semantic.warning.withOpacity(0.12),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Icon(Icons.currency_exchange, color: semantic.warning),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l10n.refundDueLabel,
+                        style: theme.textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                    Text(
+                      l10n.refundDueDashboardMessage,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                formatMoney(Money.paisa(amountPaisa), context: context),
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

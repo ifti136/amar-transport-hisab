@@ -7,8 +7,9 @@ class FuelRecords extends Table {
   IntColumn get vehicleId => integer().references(Vehicles, #id)();
   IntColumn get expenseId =>
       integer().references(Expenses, #id)(); // links to diesel expense
-  RealColumn get litres => real()(); // 1 decimal precision
-  IntColumn get ratePerLitrePaisa => integer()();
+  RealColumn get litres => real().check(litres.isBiggerThanValue(0))();
+  IntColumn get ratePerLitrePaisa =>
+      integer().check(ratePerLitrePaisa.isBiggerOrEqualValue(0))();
   IntColumn get odometer => integer()
       .nullable()
       .check(odometer.isNull() | odometer.isBiggerOrEqualValue(0))();

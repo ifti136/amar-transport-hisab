@@ -169,8 +169,17 @@ class _VehicleFormState extends ConsumerState<VehicleForm> {
 
     try {
       final dao = ref.read(vehicleDaoProvider);
+      final regNo = _regNoController.text.trim();
+      final existingId = widget.vehicle?.id ?? _createdVehicleId;
+      if (await dao.isRegNoTaken(regNo, excludeId: existingId)) {
+        if (mounted) {
+          AppToast.showError(context, l10n.errorDuplicateRegNo);
+          setState(() => _isSaving = false);
+        }
+        return;
+      }
       final companion = VehiclesCompanion(
-        regNo: Value(_regNoController.text.trim()),
+        regNo: Value(regNo),
         type: Value(_typeController.text.trim().isEmpty
             ? l10n.vehicleTypeHint
             : _typeController.text.trim()),
@@ -182,7 +191,6 @@ class _VehicleFormState extends ConsumerState<VehicleForm> {
       );
 
       final wasCreate = widget.vehicle == null && _createdVehicleId == null;
-      final existingId = widget.vehicle?.id ?? _createdVehicleId;
       if (existingId != null) {
         await dao.updateWithAudit(companion,
             id: existingId, userNote: 'Vehicle updated');

@@ -498,4 +498,21 @@ void main() {
     );
     expect(profit.revenuePaisa, 0); // cancelled trips are never billable
   });
+
+  test('3.2a: refund due is received minus refunded on cancelled trips', () {
+    expect(
+      tripRefundDuePaisa(
+        trips: [
+          trip(id: 1, status: 'cancelled', advance: 30000, refunded: 20000),
+          trip(id: 2, status: 'cancelled', advance: 10000, refunded: 10000),
+          trip(id: 3, status: 'completed', advance: 90000),
+        ],
+        payments: [
+          payment(id: 1, tripId: 1, amount: 20000, date: DateTime(2026, 1, 6)),
+          payment(id: 2, tripId: 3, amount: 50000, date: DateTime(2026, 1, 6)),
+        ],
+      ),
+      30000, // (30,000 + 20,000 - 20,000)
+    );
+  });
 }

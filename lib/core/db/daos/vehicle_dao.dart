@@ -43,6 +43,25 @@ class VehicleDao extends BaseDao<Vehicles, VehiclesCompanion> {
     };
   }
 
+  /// F4: registration numbers are unique among active vehicles,
+  /// case-insensitively. The partial unique index is the hard guard; this
+  /// method lets the form show a friendly message before writing.
+  Future<bool> isRegNoTaken(String regNo, {int? excludeId}) async {
+    final normalized = regNo.trim().toLowerCase();
+    final rows = await (db.select(db.vehicles)
+          ..where((t) {
+            var predicate =
+                t.deletedAt.isNull() & t.regNo.lower().equals(normalized);
+            if (excludeId != null) {
+              predicate = predicate & t.id.equals(excludeId).not();
+            }
+            return predicate;
+          })
+          ..limit(1))
+        .get();
+    return rows.isNotEmpty;
+  }
+
   // Get active vehicles (not soft deleted)
   Stream<List<Vehicle>> watchActiveVehicles() {
     return (db.select(db.vehicles)

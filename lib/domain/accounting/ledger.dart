@@ -543,6 +543,31 @@ CustomerTotals customerTotals({
   return CustomerTotals(outstandingPaisa: outstanding, creditPaisa: credit);
 }
 
+/// Money still owed back to customers on cancelled trips.
+///
+/// A cancelled trip returns its advance plus any payments received, less
+/// refunds already recorded. Non-positive rows are settled.
+int tripRefundDuePaisa({
+  required List<TripRow> trips,
+  required List<PaymentRow> payments,
+}) {
+  final paidByTrip = <int, int>{};
+  for (final payment in payments) {
+    if (payment.deletedAt != null) continue;
+    paidByTrip[payment.tripId] =
+        (paidByTrip[payment.tripId] ?? 0) + payment.amountPaisa;
+  }
+
+  var total = 0;
+  for (final trip in trips) {
+    if (trip.deletedAt != null || trip.status != 'cancelled') continue;
+    final received = trip.advancePaisa + (paidByTrip[trip.id] ?? 0);
+    final due = received - trip.refundedPaisa;
+    if (due > 0) total += due;
+  }
+  return total;
+}
+
 CustomerLedgerResult customerLedger({
   required CustomerRow customer,
   required List<TripRow> trips,

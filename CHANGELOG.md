@@ -1,3 +1,19 @@
+## [1.2.1+19] — 2026-11-21
+
+Schema v4 data-integrity pass (F3–F6) and the dashboard refund reminder.
+
+- Every DAO update and soft delete now advances `updated_at`, so a future sync
+  cursor and last-write-wins have a real timestamp (F3).
+- Active vehicle registration numbers are unique case-insensitively via a
+  partial unique index; the vehicle form shows a friendly duplicate error
+  before writing (F4).
+- Schema v4 rebuilds financial tables with CHECKs: positive expense and payment
+  amounts, positive fuel litres, non-negative loan/installment portions, and
+  enum checks for vehicle/driver status and driver transaction types (F5, F6).
+  Expense categories remain owner-extensible, so they only require non-empty.
+- Dashboard shows a "refund due" banner for cancelled trips with money still
+  to return (3.2a), linking to the trip list.
+
 ## [1.2.0+18] — 2026-11-21
 
 Schema v3 and trip/fuel correctness (A22, A27, D1).

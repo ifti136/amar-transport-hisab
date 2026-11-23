@@ -84,6 +84,10 @@
   "@errorPositiveAmount": {
     "description": "Validation error for amount <= 0"
   },
+  "errorDuplicateRegNo": "এই নম্বরের একটি গাড়ি ইতিমধ্যে আছে",
+  "@errorDuplicateRegNo": {
+    "description": "Validation error for a duplicate vehicle registration"
+  },
   "errorAdvanceExceedsFare": "অগ্রিম ফেয়ারের চেয়ে বেশি হতে পারে না",
   "@errorAdvanceExceedsFare": {
     "description": "Validation error when advance > fare"
@@ -119,6 +123,10 @@
   "refundedLabel": "রিফান্ড দেওয়া হয়েছে",
   "@refundedLabel": {
     "description": "Total refunded on a cancelled trip"
+  },
+  "refundDueDashboardMessage": "বাতিল ট্রিপে টাকা ফেরত বাকি আছে। ট্রিপ খুলে রিফান্ড দিন।",
+  "@refundDueDashboardMessage": {
+    "description": "Dashboard banner explaining cancelled-trip refunds due"
   },
   "refundDueLabel": "ফেরত বাকি",
   "@refundDueLabel": {

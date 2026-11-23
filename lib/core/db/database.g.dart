@@ -54,6 +54,7 @@ class $VehiclesTable extends Vehicles with TableInfo<$VehiclesTable, Vehicle> {
   @override
   late final GeneratedColumn<String> status = GeneratedColumn<String>(
       'status', aliasedName, false,
+      check: () => status.isIn(['active', 'sold', 'retired']),
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant('active'));
@@ -540,11 +541,14 @@ class $DriversTable extends Drivers with TableInfo<$DriversTable, Driver> {
   @override
   late final GeneratedColumn<int> monthlySalaryPaisa = GeneratedColumn<int>(
       'monthly_salary_paisa', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      check: () => ComparableExpr(monthlySalaryPaisa).isBiggerOrEqualValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: true);
   static const VerificationMeta _statusMeta = const VerificationMeta('status');
   @override
   late final GeneratedColumn<String> status = GeneratedColumn<String>(
       'status', aliasedName, false,
+      check: () => status.isIn(['active', 'inactive']),
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant('active'));
@@ -2214,7 +2218,9 @@ class $CustomerPaymentsTable extends CustomerPayments
   @override
   late final GeneratedColumn<int> amountPaisa = GeneratedColumn<int>(
       'amount_paisa', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      check: () => ComparableExpr(amountPaisa).isBiggerThanValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: true);
   static const VerificationMeta _paymentDateMeta =
       const VerificationMeta('paymentDate');
   @override
@@ -2682,13 +2688,17 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
   @override
   late final GeneratedColumn<String> category = GeneratedColumn<String>(
       'category', aliasedName, false,
-      type: DriftSqlType.string, requiredDuringInsert: true);
+      check: () => const CustomExpression<bool>('length(category) > 0'),
+      type: DriftSqlType.string,
+      requiredDuringInsert: true);
   static const VerificationMeta _amountPaisaMeta =
       const VerificationMeta('amountPaisa');
   @override
   late final GeneratedColumn<int> amountPaisa = GeneratedColumn<int>(
       'amount_paisa', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      check: () => ComparableExpr(amountPaisa).isBiggerThanValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: true);
   static const VerificationMeta _expenseDateMeta =
       const VerificationMeta('expenseDate');
   @override
@@ -3224,13 +3234,17 @@ class $FuelRecordsTable extends FuelRecords
   @override
   late final GeneratedColumn<double> litres = GeneratedColumn<double>(
       'litres', aliasedName, false,
-      type: DriftSqlType.double, requiredDuringInsert: true);
+      check: () => ComparableExpr(litres).isBiggerThanValue(0),
+      type: DriftSqlType.double,
+      requiredDuringInsert: true);
   static const VerificationMeta _ratePerLitrePaisaMeta =
       const VerificationMeta('ratePerLitrePaisa');
   @override
   late final GeneratedColumn<int> ratePerLitrePaisa = GeneratedColumn<int>(
       'rate_per_litre_paisa', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      check: () => ComparableExpr(ratePerLitrePaisa).isBiggerOrEqualValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: true);
   static const VerificationMeta _odometerMeta =
       const VerificationMeta('odometer');
   @override
@@ -3720,15 +3734,27 @@ class $DriverTransactionsTable extends DriverTransactions
           GeneratedColumn.constraintIsAlways('REFERENCES drivers (id)'));
   static const VerificationMeta _typeMeta = const VerificationMeta('type');
   @override
-  late final GeneratedColumn<String> type = GeneratedColumn<String>(
-      'type', aliasedName, false,
-      type: DriftSqlType.string, requiredDuringInsert: true);
+  late final GeneratedColumn<String> type =
+      GeneratedColumn<String>('type', aliasedName, false,
+          check: () => type.isIn([
+                'salary_earned',
+                'salary_paid',
+                'advance_given',
+                'advance_deducted',
+                'loan_given',
+                'loan_repaid',
+                'opening_balance'
+              ]),
+          type: DriftSqlType.string,
+          requiredDuringInsert: true);
   static const VerificationMeta _amountPaisaMeta =
       const VerificationMeta('amountPaisa');
   @override
   late final GeneratedColumn<int> amountPaisa = GeneratedColumn<int>(
       'amount_paisa', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      check: () => ComparableExpr(amountPaisa).isBiggerOrEqualValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: true);
   static const VerificationMeta _transactionDateMeta =
       const VerificationMeta('transactionDate');
   @override
@@ -4187,13 +4213,18 @@ class $VehicleLoansTable extends VehicleLoans
   @override
   late final GeneratedColumn<int> principalPaisa = GeneratedColumn<int>(
       'principal_paisa', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      check: () => ComparableExpr(principalPaisa).isBiggerThanValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: true);
   static const VerificationMeta _annualInterestRateBpsMeta =
       const VerificationMeta('annualInterestRateBps');
   @override
   late final GeneratedColumn<int> annualInterestRateBps = GeneratedColumn<int>(
       'annual_interest_rate_bps', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      check: () =>
+          ComparableExpr(annualInterestRateBps).isBiggerOrEqualValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: true);
   static const VerificationMeta _startDateMeta =
       const VerificationMeta('startDate');
   @override
@@ -4626,19 +4657,26 @@ class $LoanInstallmentsTable extends LoanInstallments
   @override
   late final GeneratedColumn<int> totalPaidPaisa = GeneratedColumn<int>(
       'total_paid_paisa', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      check: () => ComparableExpr(totalPaidPaisa).isBiggerThanValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: true);
   static const VerificationMeta _principalPortionPaisaMeta =
       const VerificationMeta('principalPortionPaisa');
   @override
   late final GeneratedColumn<int> principalPortionPaisa = GeneratedColumn<int>(
       'principal_portion_paisa', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      check: () =>
+          ComparableExpr(principalPortionPaisa).isBiggerOrEqualValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: true);
   static const VerificationMeta _interestPortionPaisaMeta =
       const VerificationMeta('interestPortionPaisa');
   @override
   late final GeneratedColumn<int> interestPortionPaisa = GeneratedColumn<int>(
       'interest_portion_paisa', aliasedName, false,
-      type: DriftSqlType.int, requiredDuringInsert: true);
+      check: () => ComparableExpr(interestPortionPaisa).isBiggerOrEqualValue(0),
+      type: DriftSqlType.int,
+      requiredDuringInsert: true);
   static const VerificationMeta _noteMeta = const VerificationMeta('note');
   @override
   late final GeneratedColumn<String> note = GeneratedColumn<String>(

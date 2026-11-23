@@ -38,7 +38,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -96,6 +96,25 @@ class AppDatabase extends _$AppDatabase {
             );
             await _createIndexes();
           }
+          if (from < 4) {
+            // v3 -> v4: value and enum checks on every financial table.
+            // Rebuilding each table preserves rows; indexes are recreated
+            // below because SQLite drops them with the old table.
+            final tables = <TableInfo<Table, dynamic>>[
+              vehicles,
+              drivers,
+              customerPayments,
+              expenses,
+              fuelRecords,
+              driverTransactions,
+              vehicleLoans,
+              loanInstallments,
+            ];
+            for (final table in tables) {
+              await m.alterTable(TableMigration(table));
+            }
+            await _createIndexes();
+          }
         },
       );
 
@@ -122,6 +141,17 @@ class AppDatabase extends _$AppDatabase {
     ];
     for (final statement in statements) {
       await customStatement(statement);
+    }
+    // F4: one active vehicle per registration, case-insensitive. Old installs
+    // may already contain duplicates; keep working and let the DAO reject new
+    // ones instead of aborting the whole migration.
+    try {
+      await customStatement(
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_vehicles_reg_no_unique '
+        'ON vehicles(lower(reg_no)) WHERE deleted_at IS NULL',
+      );
+    } catch (_) {
+      // Duplicates exist; DAO validation still prevents new duplicates.
     }
   }
 }

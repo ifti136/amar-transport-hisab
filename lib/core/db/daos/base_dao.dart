@@ -32,9 +32,14 @@ abstract class BaseDao<T, C extends Insertable> {
     if (oldRow == null) return false;
 
     final oldValues = rowToMap(oldRow);
+    // Every write must advance updated_at for sync cursors and last-write-wins.
+    // All BaseDao tables have an updatedAt column; generated companions all
+    // expose copyWith, so this stays type-safe at runtime.
+    final stamped =
+        (companion as dynamic).copyWith(updatedAt: Value(DateTime.now())) as C;
     await (db.update(table)
           ..where((t) => ((t as dynamic).id as Expression<int>).equals(id)))
-        .write(companion);
+        .write(stamped);
 
     // Audit the final persisted row, not the partial companion. Absent
     // companion fields are not changes; comparing the full rows avoids
@@ -57,9 +62,14 @@ abstract class BaseDao<T, C extends Insertable> {
     final oldRow = await getById(id);
     if (oldRow == null) return false;
 
+    final now = DateTime.now();
     await db.customUpdate(
-      'UPDATE $tableName SET deleted_at = ? WHERE id = ?',
-      variables: [Variable.withDateTime(DateTime.now()), Variable.withInt(id)],
+      'UPDATE $tableName SET deleted_at = ?, updated_at = ? WHERE id = ?',
+      variables: [
+        Variable.withDateTime(now),
+        Variable.withDateTime(now),
+        Variable.withInt(id),
+      ],
       updates: {table},
     );
     await audit.logSoftDelete(

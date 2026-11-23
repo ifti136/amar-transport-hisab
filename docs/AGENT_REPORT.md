@@ -110,7 +110,7 @@ Implement in `lib/domain/accounting/` (pure Dart). All amounts are paisa `int`. 
 
 **3.2 Receipts (cash in)** — for the period: trip advances (dated `trip_date`), plus `customer_payments`, plus driver `loan_repaid`, plus the opening cash (only in the all-time balance).
 
-**3.2a Cancelled trips (owner decision)** — a cancelled trip's advance is cancelled too and the owner must give it back (same for any payment received on that trip). Cancelling a trip with money received opens a refund step: amount (default = advance + payments) and date, stored in `trips.refunded_paisa` and `trips.refund_date` (schema v3). Cash effect: the original advance/payments stay as receipts on their own dates; the refund is a payment on `refund_date`. A cancelled trip is never billable (3.1) and never part of customer outstanding (3.3). `refund_due = (advance + payments) − refunded` on cancelled trips shows on the dashboard until zero; a trip with a recorded refund cannot be un-cancelled.
+**3.2a Cancelled trips (owner decision)** — a cancelled trip's advance is cancelled too and the owner must give it back (same for any payment received on that trip). Cancelling a trip with money received opens a refund step: amount (default = advance + payments) and date, stored in `trips.refunded_paisa` and `trips.refund_date` (schema v3). Cash effect: the original advance/payments stay as receipts on their own dates; the refund is a payment on `refund_date`. A cancelled trip is never billable (3.1) and never part of customer outstanding (3.3). `refund_due = (advance + payments) − refunded` on cancelled trips shows on the dashboard until zero (done 1.2.1+19); a trip with a recorded refund cannot be un-cancelled.
 
 **3.3 Customer outstanding** — per customer:
 `opening_balance + Σ billable fares − Σ advances on those trips − Σ payments`, then `max(0, ·)` per customer for "outstanding"; negative values are reported as "credit". Advances/payments on non-billable trips go to credit, not outstanding. The trip screen's `fare − advance − paid` is the per-trip version of the same formula.
@@ -153,10 +153,10 @@ Implement in `lib/domain/accounting/` (pure Dart). All amounts are paisa `int`. 
 |---|---|---|---|
 | F1 | Autoincrement int IDs | Collide across devices; cannot sync | uuid text IDs, client-generated |
 | F2 | No `owner_id` | No multi-user/RLS | Add on the Supabase side only; local DB stays single-user |
-| F3 | `updated_at` only defaulted at insert | Sync cursor/last-write-wins fails | Every DAO write sets `updated_at = now`; test it |
-| F4 | No unique constraint on `vehicles.reg_no` | Duplicate vehicles | Unique on lower(reg_no) where not deleted |
-| F5 | No CHECK constraints (amount > 0, enums) | Bad data | Add (see schema.sql). In SQLite use Drift `check()` |
-| F6 | Enums are free text (`status`, `type`, `category`) | Typos, undocumented `opening_balance` type | Enum-like CHECK; document all values |
+| F3 | `updated_at` only defaulted at insert | Sync cursor/last-write-wins fails | Every DAO write sets `updated_at = now`; test it | done (1.2.1+19) |
+| F4 | No unique constraint on `vehicles.reg_no` | Duplicate vehicles | Unique on lower(reg_no) where not deleted | done (1.2.1+19) |
+| F5 | No CHECK constraints (amount > 0, enums) | Bad data | Add (see schema.sql). In SQLite use Drift `check()` | done (1.2.1+19, schema v4) |
+| F6 | Enums are free text (`status`, `type`, `category`) | Typos, undocumented `opening_balance` type | Enum-like CHECK; document all values | done (1.2.1+19): vehicle/driver status, driver transaction types; expense categories stay owner-extensible |
 | F7 | `startOdo` / `fuel.odometer` NOT NULL, always 0 | Meaningless data | Nullable; add `distance_km` to trips |
 | F8 | `litres` is `real`, 1 decimal "in UI" but not enforced | Rounding drift | `numeric(10,2)` remote; local store litres × 100 as int (`litres_centi`) |
 | F9 | `photoPath` is a local path | Breaks on restore/sync | Storage object path |
@@ -172,7 +172,7 @@ Implement in `lib/domain/accounting/` (pure Dart). All amounts are paisa `int`. 
 
 ### 4.3 Drift v3 — make local equal to Supabase
 
-> **Actual v3 (1.2.0+18):** nullable odometers, `distance_km`, `refunded_paisa`/`refund_date`, checks and indexes, plus migration tests. Text UUID primary keys (F1) were deferred: they touch every DAO, FK and test and belong in their own dedicated schema version before sync. Local IDs remain integer for now.
+> **Actual v3/v4 (1.2.0+18 → 1.2.1+19):** v3 added nullable odometers, `distance_km`, `refunded_paisa`/`refund_date`, trip/fuel checks and indexes. v4 rebuilt every financial table with value/enum CHECKs, added the case-insensitive partial unique index on active `vehicles.reg_no`, and every DAO write now advances `updated_at`. Expense categories remain free text by design because the owner can add custom categories. Text UUID primary keys (F1) were deferred: they touch every DAO, FK and test and belong in their own dedicated schema version before sync. Local IDs remain integer for now.
 
 Bump `schemaVersion` to 3 and write the migration (with a test from a v2 DB file):
 
@@ -279,7 +279,7 @@ Version rule: `AGENTS.md` section 4. Major 1 = "Correct books, then cloud".
 | 1.1.9 | Expiry days single function and setting (A29, A30); registers use all vehicles (A32); date picker ranges (A33) | A29, A30, A32, A33 |
 | 1.1.8 | Date range half-open + backdating (A12, A15), validators and formatter (A16, A17), vehicle loan rules (A24) | A12, A15, A16, A17, A24 |
 | **1.2.0** | Schema v3: nullable odometers, `distance_km`, refund columns, checks/indexes, v1→v3 and v2→v3 migration tests; distance map on boards; fuel consumption from odometer gaps (A22, A27, D1). Local IDs stay int; text UUIDs (F1) move to a later schema version before sync | D1, A22, A27, F7, F13, F14 |
-| 1.2.1 | `updated_at` on every write + test (F3) | F3 |
+| 1.2.1 | Schema v4 CHECKs/enums (F5, F6); unique active reg no (F4); `updated_at` on every DAO write (F3); dashboard refund-due banner (3.2a) | F3, F4, F5, F6 |
 | 1.2.2 | `photoPath` model (D7); audit retention (D5, owner keeps current) | D5, D7 |
 | 1.1.4 | Export rewrite: numeric Excel cells, PDF totals fix, period/generated header (A31) | A31 |
 | **1.3.0** | Phase 1.3 start: new vehicle card (section 5) | U1 |

@@ -224,9 +224,9 @@ void main() {
     expect(partyTrip.customerId, isNull);
     expect(partyTrip.customCustomerName, 'Direct Cash Party');
 
-    // 7. Verify PRAGMA user_version is updated to 3
+    // 7. Verify PRAGMA user_version is updated to the current schema
     final versionResult = rawDb.select('PRAGMA user_version');
-    expect(versionResult.first['user_version'], 3);
+    expect(versionResult.first['user_version'], 4);
 
     await appDb.close();
   });
@@ -255,12 +255,13 @@ void main() {
         ));
 
     final version = await appDb.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data['user_version'], 3);
+    expect(version.data['user_version'], 4);
 
     await appDb.close();
   });
 
-  test('Migrates v2 database to v3 without losing custom names or distance',
+  test(
+      'Migrates v2 database to current schema without losing custom names or distance',
       () async {
     final rawDb = sqlite3.openInMemory();
     rawDb.execute('PRAGMA user_version = 2;');
@@ -301,7 +302,41 @@ void main() {
     expect(fuel.single.odometer, isNull);
 
     final version = await appDb.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data['user_version'], 3);
+    expect(version.data['user_version'], 4);
+
+    await appDb.close();
+  });
+
+  test('v4 rejects invalid amounts, statuses, and duplicate registrations',
+      () async {
+    final appDb = AppDatabase(NativeDatabase.memory());
+    final now = DateTime.now();
+    final firstId = await appDb.into(appDb.vehicles).insert(
+          VehiclesCompanion.insert(regNo: 'DHK-33-4455'),
+        );
+
+    await expectLater(
+      appDb.into(appDb.expenses).insert(ExpensesCompanion.insert(
+            vehicleId: firstId,
+            category: 'toll',
+            amountPaisa: 0,
+            expenseDate: now,
+          )),
+      throwsA(isA<SqliteException>()),
+    );
+    await expectLater(
+      appDb.into(appDb.vehicles).insert(VehiclesCompanion.insert(
+            regNo: 'dhk-33-4455',
+          )),
+      throwsA(isA<SqliteException>()),
+    );
+    await expectLater(
+      appDb.into(appDb.vehicles).insert(VehiclesCompanion.insert(
+            regNo: 'DHK-44-5566',
+            status: const Value('lost'),
+          )),
+      throwsA(isA<SqliteException>()),
+    );
 
     await appDb.close();
   });
