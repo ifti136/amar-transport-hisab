@@ -84,6 +84,7 @@ Severity: **C** critical (wrong money), **S** serious, **M** minor.
 | D5 | M | Audit log writes one row per field per change (large) | Keep for now; add retention/compaction setting later | open |
 | D6 | M | No tests and no docs folder in the repo | Add `test/` for accounting and migrations | `test/` (core, domain, features) and `docs/` exist; accounting unit tests present | done (1.1.2+15) |
 | D7 | M | `photoPath` is a local device path (breaks on restore/sync) | Store storage object path after upload; keep local cache path separately | open |
+| D8 | S | Backup JSON stores raw Drift rows, so schema v3–v5 additions make older backups unrestorable | Normalize legacy trip/fuel rows on restore; add a regression test | done (1.2.3+21) |
 
 ### 2.3 UI (target phase 1.3)
 
@@ -281,7 +282,8 @@ Version rule: `AGENTS.md` section 4. Major 1 = "Correct books, then cloud".
 | **1.2.0** | Schema v3: nullable odometers, `distance_km`, refund columns, checks/indexes, v1→v3 and v2→v3 migration tests; distance map on boards; fuel consumption from odometer gaps (A22, A27, D1). Local IDs stay int; text UUIDs (F1) move to a later schema version before sync | D1, A22, A27, F7, F13, F14 |
 | 1.2.1 | Schema v4 CHECKs/enums (F5, F6); unique active reg no (F4); `updated_at` on every DAO write (F3); dashboard refund-due banner (3.2a) | F3, F4, F5, F6 |
 | 1.2.2 | Integer centi-litres schema v5 (F8); fuel validation uses the same 2-decimal parser | F8 |
-| 1.2.3 | `photoPath` model (D7); audit retention (D5, owner keeps current) | D5, D7 |
+| 1.2.3 | Backup compatibility: upgrade legacy trip/fuel rows during restore (D8) | D8 |
+| 1.2.4 | `photoPath` model (D7); audit retention (D5, owner keeps current) | D5, D7 |
 | 1.1.4 | Export rewrite: numeric Excel cells, PDF totals fix, period/generated header (A31) | A31 |
 | **1.3.0** | Phase 1.3 start: new vehicle card (section 5) | U1 |
 | 1.3.1 | Align other places that show expiry badges; Bangla/scale tests | U1 |

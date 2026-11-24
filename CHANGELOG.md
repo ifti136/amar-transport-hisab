@@ -1,3 +1,12 @@
+## [1.2.3+21] — 2026-11-21
+
+Restore older backups after the schema v3–v5 changes.
+
+- Legacy trip rows gain `refundedPaisa = 0`, derive `distanceKm` from the old
+  odometer values, and clear placeholder zero odometers.
+- Legacy fuel rows convert `litres` (REAL) to `litresCenti` and clear a zero
+  odometer, so backups made before 1.2.x restore correctly.
+
 ## [1.2.2+20] — 2026-11-21
 
 Exact litre storage (F8).

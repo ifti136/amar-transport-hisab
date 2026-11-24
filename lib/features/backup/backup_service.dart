@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:transport_hisab/core/db/database.dart';
+import 'package:flutter/foundation.dart';
 
 /// Backup service for local backup/restore
 class BackupService {
@@ -16,7 +17,10 @@ class BackupService {
       await backupsDir.create(recursive: true);
     }
 
-    final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').replaceAll('.', '-');
+    final timestamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .replaceAll('.', '-');
     final fileName = '$_backupPrefix$timestamp.json';
     final file = File('${backupsDir.path}/$fileName');
 
@@ -52,12 +56,42 @@ class BackupService {
       'customer_payments': customerPayments.map((p) => p.toJson()).toList(),
       'expenses': expenses.map((e) => e.toJson()).toList(),
       'fuel_records': fuelRecords.map((f) => f.toJson()).toList(),
-      'driver_transactions': driverTransactions.map((dt) => dt.toJson()).toList(),
+      'driver_transactions':
+          driverTransactions.map((dt) => dt.toJson()).toList(),
       'vehicle_loans': vehicleLoans.map((vl) => vl.toJson()).toList(),
       'loan_installments': loanInstallments.map((li) => li.toJson()).toList(),
       'audit_log': auditLog.map((al) => al.toJson()).toList(),
       'app_settings': appSettings.map((s) => s.toJson()).toList(),
     };
+  }
+
+  /// Upgrades a row from an older backup in memory before insert.
+  ///
+  /// Backups store raw Drift JSON, so schema additions otherwise make old
+  /// backups unrestorable. Keep each migration idempotent.
+  @visibleForTesting
+  static Map<String, dynamic> normalizeBackupRow(
+    String table,
+    Map<String, dynamic> row,
+  ) {
+    final out = Map<String, dynamic>.from(row);
+    switch (table) {
+      case 'trips':
+        out.putIfAbsent('refundedPaisa', () => 0);
+        final start = out['startOdo'] as int?;
+        final end = out['endOdo'] as int?;
+        if (out['distanceKm'] == null && end != null) {
+          out['distanceKm'] = (start == null || start == 0) ? end : end - start;
+        }
+        if (start == 0) out['startOdo'] = null;
+      case 'fuel_records':
+        if (!out.containsKey('litresCenti')) {
+          final litres = (out.remove('litres') as num?)?.toDouble() ?? 0;
+          out['litresCenti'] = (litres * 100).round();
+        }
+        if (out['odometer'] == 0) out['odometer'] = null;
+    }
+    return out;
   }
 
   /// Restore from backup file
@@ -68,14 +102,24 @@ class BackupService {
     // Validate version
     final version = backupData['version'] as String?;
     if (version != backupVersion) {
-      throw Exception('Incompatible backup version: $version (expected $backupVersion)');
+      throw Exception(
+          'Incompatible backup version: $version (expected $backupVersion)');
     }
 
     // Validate required tables
     final requiredTables = [
-      'vehicles', 'drivers', 'customers', 'trips', 'customer_payments',
-      'expenses', 'fuel_records', 'driver_transactions', 'vehicle_loans',
-      'loan_installments', 'audit_log', 'app_settings'
+      'vehicles',
+      'drivers',
+      'customers',
+      'trips',
+      'customer_payments',
+      'expenses',
+      'fuel_records',
+      'driver_transactions',
+      'vehicle_loans',
+      'loan_installments',
+      'audit_log',
+      'app_settings'
     ];
 
     for (final table in requiredTables) {
@@ -105,40 +149,60 @@ class BackupService {
 
       // Restore data (in dependency order)
       for (final r in (backupData['app_settings'] as List? ?? [])) {
-        await db.into(db.appSettings).insert(AppSetting.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db
+            .into(db.appSettings)
+            .insert(AppSetting.fromJson(Map<String, dynamic>.from(r as Map)));
       }
       for (final r in (backupData['vehicles'] as List? ?? [])) {
-        await db.into(db.vehicles).insert(Vehicle.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db
+            .into(db.vehicles)
+            .insert(Vehicle.fromJson(Map<String, dynamic>.from(r as Map)));
       }
       for (final r in (backupData['drivers'] as List? ?? [])) {
-        await db.into(db.drivers).insert(Driver.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db
+            .into(db.drivers)
+            .insert(Driver.fromJson(Map<String, dynamic>.from(r as Map)));
       }
       for (final r in (backupData['customers'] as List? ?? [])) {
-        await db.into(db.customers).insert(Customer.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db
+            .into(db.customers)
+            .insert(Customer.fromJson(Map<String, dynamic>.from(r as Map)));
       }
       for (final r in (backupData['trips'] as List? ?? [])) {
-        await db.into(db.trips).insert(Trip.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.trips).insert(Trip.fromJson(
+            normalizeBackupRow('trips', Map<String, dynamic>.from(r as Map))));
       }
       for (final r in (backupData['customer_payments'] as List? ?? [])) {
-        await db.into(db.customerPayments).insert(CustomerPayment.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.customerPayments).insert(
+            CustomerPayment.fromJson(Map<String, dynamic>.from(r as Map)));
       }
       for (final r in (backupData['expenses'] as List? ?? [])) {
-        await db.into(db.expenses).insert(Expense.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db
+            .into(db.expenses)
+            .insert(Expense.fromJson(Map<String, dynamic>.from(r as Map)));
       }
       for (final r in (backupData['fuel_records'] as List? ?? [])) {
-        await db.into(db.fuelRecords).insert(FuelRecord.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.fuelRecords).insert(FuelRecord.fromJson(
+            normalizeBackupRow(
+                'fuel_records', Map<String, dynamic>.from(r as Map))));
       }
       for (final r in (backupData['driver_transactions'] as List? ?? [])) {
-        await db.into(db.driverTransactions).insert(DriverTransaction.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.driverTransactions).insert(
+            DriverTransaction.fromJson(Map<String, dynamic>.from(r as Map)));
       }
       for (final r in (backupData['vehicle_loans'] as List? ?? [])) {
-        await db.into(db.vehicleLoans).insert(VehicleLoan.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db
+            .into(db.vehicleLoans)
+            .insert(VehicleLoan.fromJson(Map<String, dynamic>.from(r as Map)));
       }
       for (final r in (backupData['loan_installments'] as List? ?? [])) {
-        await db.into(db.loanInstallments).insert(LoanInstallment.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.loanInstallments).insert(
+            LoanInstallment.fromJson(Map<String, dynamic>.from(r as Map)));
       }
       for (final r in (backupData['audit_log'] as List? ?? [])) {
-        await db.into(db.auditLog).insert(AuditLogData.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db
+            .into(db.auditLog)
+            .insert(AuditLogData.fromJson(Map<String, dynamic>.from(r as Map)));
       }
     });
   }
@@ -153,7 +217,10 @@ class BackupService {
       await snapshotDir.create(recursive: true);
     }
 
-    final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').replaceAll('.', '-');
+    final timestamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .replaceAll('.', '-');
     final file = File('${snapshotDir.path}/pre_restore_$timestamp.json');
 
     final backupData = await _fetchBackupData(db);
