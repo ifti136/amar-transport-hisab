@@ -38,7 +38,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -90,10 +90,9 @@ class AppDatabase extends _$AppDatabase {
               'UPDATE trips SET start_odo = NULL, end_odo = NULL '
               'WHERE start_odo = 0',
             );
-            await m.alterTable(TableMigration(fuelRecords));
-            await customStatement(
-              'UPDATE fuel_records SET odometer = NULL WHERE odometer = 0',
-            );
+            // Fuel odometer/checks are handled by the v5 rebuild; keeping the
+            // current table definition out of older steps lets migrations
+            // remain historical as the schema evolves.
             await _createIndexes();
           }
           if (from < 4) {
@@ -105,7 +104,6 @@ class AppDatabase extends _$AppDatabase {
               drivers,
               customerPayments,
               expenses,
-              fuelRecords,
               driverTransactions,
               vehicleLoans,
               loanInstallments,
@@ -113,6 +111,21 @@ class AppDatabase extends _$AppDatabase {
             for (final table in tables) {
               await m.alterTable(TableMigration(table));
             }
+            await _createIndexes();
+          }
+          if (from < 5) {
+            // v4 -> v5: store litres as integer hundredths (F8). The old
+            // REAL column is dropped by the table rebuild.
+            await m.alterTable(TableMigration(
+              fuelRecords,
+              newColumns: [fuelRecords.litresCenti],
+              columnTransformer: {
+                fuelRecords.litresCenti: const CustomExpression<int>(
+                    'CAST(ROUND(litres * 100) AS INTEGER)'),
+                fuelRecords.odometer:
+                    const CustomExpression<int>('NULLIF(odometer, 0)'),
+              },
+            ));
             await _createIndexes();
           }
         },

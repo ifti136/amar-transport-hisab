@@ -89,6 +89,11 @@ String formatNumber(num n, {int? decimals, BuildContext? context}) {
   return _formatGrouped(n, decimals: decimals, isBn: isBn);
 }
 
+/// Formats integer centi-litres with 1 decimal place and unit.
+String formatLitresCenti(int centiLitres, {BuildContext? context}) {
+  return formatLitres(centiLitres / 100, context: context);
+}
+
 /// Formats litres with 1 decimal place and unit.
 String formatLitres(double litres, {BuildContext? context}) {
   final isBn = _isBnLocale(context);

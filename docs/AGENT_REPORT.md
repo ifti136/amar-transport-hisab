@@ -158,7 +158,7 @@ Implement in `lib/domain/accounting/` (pure Dart). All amounts are paisa `int`. 
 | F5 | No CHECK constraints (amount > 0, enums) | Bad data | Add (see schema.sql). In SQLite use Drift `check()` | done (1.2.1+19, schema v4) |
 | F6 | Enums are free text (`status`, `type`, `category`) | Typos, undocumented `opening_balance` type | Enum-like CHECK; document all values | done (1.2.1+19): vehicle/driver status, driver transaction types; expense categories stay owner-extensible |
 | F7 | `startOdo` / `fuel.odometer` NOT NULL, always 0 | Meaningless data | Nullable; add `distance_km` to trips |
-| F8 | `litres` is `real`, 1 decimal "in UI" but not enforced | Rounding drift | `numeric(10,2)` remote; local store litres × 100 as int (`litres_centi`) |
+| F8 | `litres` is `real`, 1 decimal "in UI" but not enforced | Rounding drift | `numeric(10,2)` remote; local store litres × 100 as int (`litres_centi`) | done (1.2.2+20, schema v5) |
 | F9 | `photoPath` is a local path | Breaks on restore/sync | Storage object path |
 | F10 | `app_settings` mixes device and business settings | Device settings would sync | Only `opening_cash_paisa`, business name, currency sync; locale/theme/app lock/credentials stay local |
 | F11 | `audit_log` stores one row per field | Very large | Keep; retention later; append-only remote |
@@ -172,7 +172,7 @@ Implement in `lib/domain/accounting/` (pure Dart). All amounts are paisa `int`. 
 
 ### 4.3 Drift v3 — make local equal to Supabase
 
-> **Actual v3/v4 (1.2.0+18 → 1.2.1+19):** v3 added nullable odometers, `distance_km`, `refunded_paisa`/`refund_date`, trip/fuel checks and indexes. v4 rebuilt every financial table with value/enum CHECKs, added the case-insensitive partial unique index on active `vehicles.reg_no`, and every DAO write now advances `updated_at`. Expense categories remain free text by design because the owner can add custom categories. Text UUID primary keys (F1) were deferred: they touch every DAO, FK and test and belong in their own dedicated schema version before sync. Local IDs remain integer for now.
+> **Actual v3/v4/v5 (1.2.0+18 → 1.2.2+20):** v3 added nullable odometers, `distance_km`, `refunded_paisa`/`refund_date`, trip/fuel checks and indexes. v4 rebuilt every financial table with value/enum CHECKs, added the case-insensitive partial unique index on active `vehicles.reg_no`, and every DAO write now advances `updated_at`. v5 stores fuel as integer `litres_centi` (old REAL values ×100) so litre sums are exact. Expense categories remain free text by design because the owner can add custom categories. Text UUID primary keys (F1) were deferred: they touch every DAO, FK and test and belong in their own dedicated schema version before sync. Local IDs remain integer for now.
 
 Bump `schemaVersion` to 3 and write the migration (with a test from a v2 DB file):
 
@@ -280,7 +280,8 @@ Version rule: `AGENTS.md` section 4. Major 1 = "Correct books, then cloud".
 | 1.1.8 | Date range half-open + backdating (A12, A15), validators and formatter (A16, A17), vehicle loan rules (A24) | A12, A15, A16, A17, A24 |
 | **1.2.0** | Schema v3: nullable odometers, `distance_km`, refund columns, checks/indexes, v1→v3 and v2→v3 migration tests; distance map on boards; fuel consumption from odometer gaps (A22, A27, D1). Local IDs stay int; text UUIDs (F1) move to a later schema version before sync | D1, A22, A27, F7, F13, F14 |
 | 1.2.1 | Schema v4 CHECKs/enums (F5, F6); unique active reg no (F4); `updated_at` on every DAO write (F3); dashboard refund-due banner (3.2a) | F3, F4, F5, F6 |
-| 1.2.2 | `photoPath` model (D7); audit retention (D5, owner keeps current) | D5, D7 |
+| 1.2.2 | Integer centi-litres schema v5 (F8); fuel validation uses the same 2-decimal parser | F8 |
+| 1.2.3 | `photoPath` model (D7); audit retention (D5, owner keeps current) | D5, D7 |
 | 1.1.4 | Export rewrite: numeric Excel cells, PDF totals fix, period/generated header (A31) | A31 |
 | **1.3.0** | Phase 1.3 start: new vehicle card (section 5) | U1 |
 | 1.3.1 | Align other places that show expiry badges; Bangla/scale tests | U1 |

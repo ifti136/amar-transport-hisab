@@ -3230,12 +3230,13 @@ class $FuelRecordsTable extends FuelRecords
       requiredDuringInsert: true,
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('REFERENCES expenses (id)'));
-  static const VerificationMeta _litresMeta = const VerificationMeta('litres');
+  static const VerificationMeta _litresCentiMeta =
+      const VerificationMeta('litresCenti');
   @override
-  late final GeneratedColumn<double> litres = GeneratedColumn<double>(
-      'litres', aliasedName, false,
-      check: () => ComparableExpr(litres).isBiggerThanValue(0),
-      type: DriftSqlType.double,
+  late final GeneratedColumn<int> litresCenti = GeneratedColumn<int>(
+      'litres_centi', aliasedName, false,
+      check: () => ComparableExpr(litresCenti).isBiggerThanValue(0),
+      type: DriftSqlType.int,
       requiredDuringInsert: true);
   static const VerificationMeta _ratePerLitrePaisaMeta =
       const VerificationMeta('ratePerLitrePaisa');
@@ -3287,7 +3288,7 @@ class $FuelRecordsTable extends FuelRecords
         id,
         vehicleId,
         expenseId,
-        litres,
+        litresCenti,
         ratePerLitrePaisa,
         odometer,
         fuelDate,
@@ -3320,11 +3321,13 @@ class $FuelRecordsTable extends FuelRecords
     } else if (isInserting) {
       context.missing(_expenseIdMeta);
     }
-    if (data.containsKey('litres')) {
-      context.handle(_litresMeta,
-          litres.isAcceptableOrUnknown(data['litres']!, _litresMeta));
+    if (data.containsKey('litres_centi')) {
+      context.handle(
+          _litresCentiMeta,
+          litresCenti.isAcceptableOrUnknown(
+              data['litres_centi']!, _litresCentiMeta));
     } else if (isInserting) {
-      context.missing(_litresMeta);
+      context.missing(_litresCentiMeta);
     }
     if (data.containsKey('rate_per_litre_paisa')) {
       context.handle(
@@ -3371,8 +3374,8 @@ class $FuelRecordsTable extends FuelRecords
           .read(DriftSqlType.int, data['${effectivePrefix}vehicle_id'])!,
       expenseId: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}expense_id'])!,
-      litres: attachedDatabase.typeMapping
-          .read(DriftSqlType.double, data['${effectivePrefix}litres'])!,
+      litresCenti: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}litres_centi'])!,
       ratePerLitrePaisa: attachedDatabase.typeMapping.read(
           DriftSqlType.int, data['${effectivePrefix}rate_per_litre_paisa'])!,
       odometer: attachedDatabase.typeMapping
@@ -3398,7 +3401,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
   final int id;
   final int vehicleId;
   final int expenseId;
-  final double litres;
+  final int litresCenti;
   final int ratePerLitrePaisa;
   final int? odometer;
   final DateTime fuelDate;
@@ -3409,7 +3412,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       {required this.id,
       required this.vehicleId,
       required this.expenseId,
-      required this.litres,
+      required this.litresCenti,
       required this.ratePerLitrePaisa,
       this.odometer,
       required this.fuelDate,
@@ -3422,7 +3425,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
     map['id'] = Variable<int>(id);
     map['vehicle_id'] = Variable<int>(vehicleId);
     map['expense_id'] = Variable<int>(expenseId);
-    map['litres'] = Variable<double>(litres);
+    map['litres_centi'] = Variable<int>(litresCenti);
     map['rate_per_litre_paisa'] = Variable<int>(ratePerLitrePaisa);
     if (!nullToAbsent || odometer != null) {
       map['odometer'] = Variable<int>(odometer);
@@ -3441,7 +3444,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       id: Value(id),
       vehicleId: Value(vehicleId),
       expenseId: Value(expenseId),
-      litres: Value(litres),
+      litresCenti: Value(litresCenti),
       ratePerLitrePaisa: Value(ratePerLitrePaisa),
       odometer: odometer == null && nullToAbsent
           ? const Value.absent()
@@ -3462,7 +3465,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       id: serializer.fromJson<int>(json['id']),
       vehicleId: serializer.fromJson<int>(json['vehicleId']),
       expenseId: serializer.fromJson<int>(json['expenseId']),
-      litres: serializer.fromJson<double>(json['litres']),
+      litresCenti: serializer.fromJson<int>(json['litresCenti']),
       ratePerLitrePaisa: serializer.fromJson<int>(json['ratePerLitrePaisa']),
       odometer: serializer.fromJson<int?>(json['odometer']),
       fuelDate: serializer.fromJson<DateTime>(json['fuelDate']),
@@ -3478,7 +3481,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       'id': serializer.toJson<int>(id),
       'vehicleId': serializer.toJson<int>(vehicleId),
       'expenseId': serializer.toJson<int>(expenseId),
-      'litres': serializer.toJson<double>(litres),
+      'litresCenti': serializer.toJson<int>(litresCenti),
       'ratePerLitrePaisa': serializer.toJson<int>(ratePerLitrePaisa),
       'odometer': serializer.toJson<int?>(odometer),
       'fuelDate': serializer.toJson<DateTime>(fuelDate),
@@ -3492,7 +3495,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
           {int? id,
           int? vehicleId,
           int? expenseId,
-          double? litres,
+          int? litresCenti,
           int? ratePerLitrePaisa,
           Value<int?> odometer = const Value.absent(),
           DateTime? fuelDate,
@@ -3503,7 +3506,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
         id: id ?? this.id,
         vehicleId: vehicleId ?? this.vehicleId,
         expenseId: expenseId ?? this.expenseId,
-        litres: litres ?? this.litres,
+        litresCenti: litresCenti ?? this.litresCenti,
         ratePerLitrePaisa: ratePerLitrePaisa ?? this.ratePerLitrePaisa,
         odometer: odometer.present ? odometer.value : this.odometer,
         fuelDate: fuelDate ?? this.fuelDate,
@@ -3516,7 +3519,8 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       id: data.id.present ? data.id.value : this.id,
       vehicleId: data.vehicleId.present ? data.vehicleId.value : this.vehicleId,
       expenseId: data.expenseId.present ? data.expenseId.value : this.expenseId,
-      litres: data.litres.present ? data.litres.value : this.litres,
+      litresCenti:
+          data.litresCenti.present ? data.litresCenti.value : this.litresCenti,
       ratePerLitrePaisa: data.ratePerLitrePaisa.present
           ? data.ratePerLitrePaisa.value
           : this.ratePerLitrePaisa,
@@ -3534,7 +3538,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
           ..write('id: $id, ')
           ..write('vehicleId: $vehicleId, ')
           ..write('expenseId: $expenseId, ')
-          ..write('litres: $litres, ')
+          ..write('litresCenti: $litresCenti, ')
           ..write('ratePerLitrePaisa: $ratePerLitrePaisa, ')
           ..write('odometer: $odometer, ')
           ..write('fuelDate: $fuelDate, ')
@@ -3546,7 +3550,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
   }
 
   @override
-  int get hashCode => Object.hash(id, vehicleId, expenseId, litres,
+  int get hashCode => Object.hash(id, vehicleId, expenseId, litresCenti,
       ratePerLitrePaisa, odometer, fuelDate, createdAt, updatedAt, deletedAt);
   @override
   bool operator ==(Object other) =>
@@ -3555,7 +3559,7 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
           other.id == this.id &&
           other.vehicleId == this.vehicleId &&
           other.expenseId == this.expenseId &&
-          other.litres == this.litres &&
+          other.litresCenti == this.litresCenti &&
           other.ratePerLitrePaisa == this.ratePerLitrePaisa &&
           other.odometer == this.odometer &&
           other.fuelDate == this.fuelDate &&
@@ -3568,7 +3572,7 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
   final Value<int> id;
   final Value<int> vehicleId;
   final Value<int> expenseId;
-  final Value<double> litres;
+  final Value<int> litresCenti;
   final Value<int> ratePerLitrePaisa;
   final Value<int?> odometer;
   final Value<DateTime> fuelDate;
@@ -3579,7 +3583,7 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
     this.id = const Value.absent(),
     this.vehicleId = const Value.absent(),
     this.expenseId = const Value.absent(),
-    this.litres = const Value.absent(),
+    this.litresCenti = const Value.absent(),
     this.ratePerLitrePaisa = const Value.absent(),
     this.odometer = const Value.absent(),
     this.fuelDate = const Value.absent(),
@@ -3591,7 +3595,7 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
     this.id = const Value.absent(),
     required int vehicleId,
     required int expenseId,
-    required double litres,
+    required int litresCenti,
     required int ratePerLitrePaisa,
     this.odometer = const Value.absent(),
     required DateTime fuelDate,
@@ -3600,14 +3604,14 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
     this.deletedAt = const Value.absent(),
   })  : vehicleId = Value(vehicleId),
         expenseId = Value(expenseId),
-        litres = Value(litres),
+        litresCenti = Value(litresCenti),
         ratePerLitrePaisa = Value(ratePerLitrePaisa),
         fuelDate = Value(fuelDate);
   static Insertable<FuelRecord> custom({
     Expression<int>? id,
     Expression<int>? vehicleId,
     Expression<int>? expenseId,
-    Expression<double>? litres,
+    Expression<int>? litresCenti,
     Expression<int>? ratePerLitrePaisa,
     Expression<int>? odometer,
     Expression<DateTime>? fuelDate,
@@ -3619,7 +3623,7 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
       if (id != null) 'id': id,
       if (vehicleId != null) 'vehicle_id': vehicleId,
       if (expenseId != null) 'expense_id': expenseId,
-      if (litres != null) 'litres': litres,
+      if (litresCenti != null) 'litres_centi': litresCenti,
       if (ratePerLitrePaisa != null) 'rate_per_litre_paisa': ratePerLitrePaisa,
       if (odometer != null) 'odometer': odometer,
       if (fuelDate != null) 'fuel_date': fuelDate,
@@ -3633,7 +3637,7 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
       {Value<int>? id,
       Value<int>? vehicleId,
       Value<int>? expenseId,
-      Value<double>? litres,
+      Value<int>? litresCenti,
       Value<int>? ratePerLitrePaisa,
       Value<int?>? odometer,
       Value<DateTime>? fuelDate,
@@ -3644,7 +3648,7 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
       id: id ?? this.id,
       vehicleId: vehicleId ?? this.vehicleId,
       expenseId: expenseId ?? this.expenseId,
-      litres: litres ?? this.litres,
+      litresCenti: litresCenti ?? this.litresCenti,
       ratePerLitrePaisa: ratePerLitrePaisa ?? this.ratePerLitrePaisa,
       odometer: odometer ?? this.odometer,
       fuelDate: fuelDate ?? this.fuelDate,
@@ -3666,8 +3670,8 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
     if (expenseId.present) {
       map['expense_id'] = Variable<int>(expenseId.value);
     }
-    if (litres.present) {
-      map['litres'] = Variable<double>(litres.value);
+    if (litresCenti.present) {
+      map['litres_centi'] = Variable<int>(litresCenti.value);
     }
     if (ratePerLitrePaisa.present) {
       map['rate_per_litre_paisa'] = Variable<int>(ratePerLitrePaisa.value);
@@ -3696,7 +3700,7 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
           ..write('id: $id, ')
           ..write('vehicleId: $vehicleId, ')
           ..write('expenseId: $expenseId, ')
-          ..write('litres: $litres, ')
+          ..write('litresCenti: $litresCenti, ')
           ..write('ratePerLitrePaisa: $ratePerLitrePaisa, ')
           ..write('odometer: $odometer, ')
           ..write('fuelDate: $fuelDate, ')
@@ -8776,7 +8780,7 @@ typedef $$FuelRecordsTableCreateCompanionBuilder = FuelRecordsCompanion
   Value<int> id,
   required int vehicleId,
   required int expenseId,
-  required double litres,
+  required int litresCenti,
   required int ratePerLitrePaisa,
   Value<int?> odometer,
   required DateTime fuelDate,
@@ -8789,7 +8793,7 @@ typedef $$FuelRecordsTableUpdateCompanionBuilder = FuelRecordsCompanion
   Value<int> id,
   Value<int> vehicleId,
   Value<int> expenseId,
-  Value<double> litres,
+  Value<int> litresCenti,
   Value<int> ratePerLitrePaisa,
   Value<int?> odometer,
   Value<DateTime> fuelDate,
@@ -8841,8 +8845,8 @@ class $$FuelRecordsTableFilterComposer
   ColumnFilters<int> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<double> get litres => $composableBuilder(
-      column: $table.litres, builder: (column) => ColumnFilters(column));
+  ColumnFilters<int> get litresCenti => $composableBuilder(
+      column: $table.litresCenti, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get ratePerLitrePaisa => $composableBuilder(
       column: $table.ratePerLitrePaisa,
@@ -8916,8 +8920,8 @@ class $$FuelRecordsTableOrderingComposer
   ColumnOrderings<int> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<double> get litres => $composableBuilder(
-      column: $table.litres, builder: (column) => ColumnOrderings(column));
+  ColumnOrderings<int> get litresCenti => $composableBuilder(
+      column: $table.litresCenti, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<int> get ratePerLitrePaisa => $composableBuilder(
       column: $table.ratePerLitrePaisa,
@@ -8991,8 +8995,8 @@ class $$FuelRecordsTableAnnotationComposer
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<double> get litres =>
-      $composableBuilder(column: $table.litres, builder: (column) => column);
+  GeneratedColumn<int> get litresCenti => $composableBuilder(
+      column: $table.litresCenti, builder: (column) => column);
 
   GeneratedColumn<int> get ratePerLitrePaisa => $composableBuilder(
       column: $table.ratePerLitrePaisa, builder: (column) => column);
@@ -9079,7 +9083,7 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<int> vehicleId = const Value.absent(),
             Value<int> expenseId = const Value.absent(),
-            Value<double> litres = const Value.absent(),
+            Value<int> litresCenti = const Value.absent(),
             Value<int> ratePerLitrePaisa = const Value.absent(),
             Value<int?> odometer = const Value.absent(),
             Value<DateTime> fuelDate = const Value.absent(),
@@ -9091,7 +9095,7 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             id: id,
             vehicleId: vehicleId,
             expenseId: expenseId,
-            litres: litres,
+            litresCenti: litresCenti,
             ratePerLitrePaisa: ratePerLitrePaisa,
             odometer: odometer,
             fuelDate: fuelDate,
@@ -9103,7 +9107,7 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             required int vehicleId,
             required int expenseId,
-            required double litres,
+            required int litresCenti,
             required int ratePerLitrePaisa,
             Value<int?> odometer = const Value.absent(),
             required DateTime fuelDate,
@@ -9115,7 +9119,7 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             id: id,
             vehicleId: vehicleId,
             expenseId: expenseId,
-            litres: litres,
+            litresCenti: litresCenti,
             ratePerLitrePaisa: ratePerLitrePaisa,
             odometer: odometer,
             fuelDate: fuelDate,

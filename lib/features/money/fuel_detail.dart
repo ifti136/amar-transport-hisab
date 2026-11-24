@@ -21,9 +21,10 @@ class FuelDetail extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final totalPaisa =
-        amountPaisa ?? (record.ratePerLitrePaisa * record.litres).round();
-    final ratePaisa = record.litres > 0
-        ? (totalPaisa / record.litres).round()
+        amountPaisa ??
+        (record.ratePerLitrePaisa * record.litresCenti / 100).round();
+    final ratePaisa = record.litresCenti > 0
+        ? (totalPaisa * 100 / record.litresCenti).round()
         : record.ratePerLitrePaisa;
 
     return Scaffold(
@@ -82,7 +83,7 @@ class FuelDetail extends ConsumerWidget {
                       value: 'Vehicle #${record.vehicleId}'),
                   _DetailRow(
                       label: l10n.litresLabel,
-                      value: formatLitres(record.litres, context: context)),
+                      value: formatLitresCenti(record.litresCenti, context: context)),
                   _DetailRow(
                       label: l10n.rateLabel,
                       value: formatMoney(Money.paisa(ratePaisa),
@@ -120,7 +121,8 @@ class FuelDetail extends ConsumerWidget {
       builder: (context) => FuelForm(
         fuel: record,
         amountPaisa:
-            amountPaisa ?? (record.ratePerLitrePaisa * record.litres).round(),
+            amountPaisa ??
+                (record.ratePerLitrePaisa * record.litresCenti / 100).round(),
       ),
     );
   }

@@ -57,7 +57,7 @@ class _FuelRegisterReportState extends ConsumerState<FuelRegisterReport> {
 
         for (final r in records) {
           final record = r.record;
-          totalLitres += record.litres;
+          totalLitres += record.litresCenti / 100;
           final cost = r.amountPaisa;
           totalCost += cost;
           final vehicle =
@@ -66,7 +66,7 @@ class _FuelRegisterReportState extends ConsumerState<FuelRegisterReport> {
           rows.add([
             formatDate(record.fuelDate, short: true, context: context),
             vehicle?.regNo ?? 'Vehicle #${record.vehicleId}', // i18n-ignore
-            formatLitres(record.litres, context: context),
+            formatLitresCenti(record.litresCenti, context: context),
             formatMoney(Money.paisa(r.ratePerLitrePaisa), context: context),
             formatMoney(Money.paisa(cost), context: context),
           ]);

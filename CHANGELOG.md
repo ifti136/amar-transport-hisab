@@ -1,3 +1,14 @@
+## [1.2.2+20] — 2026-11-21
+
+Exact litre storage (F8).
+
+- Fuel litres move from `REAL` to integer `litres_centi` (hundredths of a litre);
+  schema v5 converts existing rows with `round(litres × 100)`.
+- Fuel forms parse litres with the shared two-decimal money parser, so the
+  stored value, the displayed rate, and the input precision always agree.
+- Fuel totals, rate, and consumption calculations use integer centi-litres;
+  only display converts to `double`.
+
 ## [1.2.1+19] — 2026-11-21
 
 Schema v4 data-integrity pass (F3–F6) and the dashboard refund reminder.

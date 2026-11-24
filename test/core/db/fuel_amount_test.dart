@@ -39,7 +39,7 @@ void main() {
           FuelRecordsCompanion.insert(
             vehicleId: vehicleId,
             expenseId: expenseId,
-            litres: 10,
+            litresCenti: 1000,
             ratePerLitrePaisa: 50000,
             odometer: const Value(100),
             fuelDate: DateTime(2026, 1, 10),
@@ -85,7 +85,7 @@ void main() {
             FuelRecordsCompanion.insert(
               vehicleId: vehicleId,
               expenseId: expenseId,
-              litres: 10,
+              litresCenti: 1000,
               ratePerLitrePaisa: 1,
               odometer: Value(odometer),
               fuelDate: date,
@@ -137,7 +137,7 @@ void main() {
             FuelRecordsCompanion.insert(
               vehicleId: vehicleId,
               expenseId: expenseId,
-              litres: 10,
+              litresCenti: 1000,
               ratePerLitrePaisa: 1,
               odometer: Value(odo),
               fuelDate: DateTime(2026, 1, day),

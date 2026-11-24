@@ -796,7 +796,7 @@ class _FuelCard extends ConsumerWidget {
                     child: _InfoItem(
                       icon: Icons.local_gas_station,
                       label: l10n.litresLabel,
-                      value: formatLitres(record.litres, context: context),
+                      value: formatLitresCenti(record.litresCenti, context: context),
                     ),
                   ),
                   Expanded(

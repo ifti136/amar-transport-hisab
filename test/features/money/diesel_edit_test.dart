@@ -37,7 +37,7 @@ void main() {
           FuelRecordsCompanion.insert(
             vehicleId: vehicleId,
             expenseId: expenseId,
-            litres: 10,
+            litresCenti: 1000,
             ratePerLitrePaisa: 50000,
             odometer: const Value(123),
             fuelDate: DateTime(2026, 1, 10),
@@ -107,7 +107,7 @@ void main() {
     final fuel = await db.select(db.fuelRecords).getSingle();
     expect(expense.amountPaisa, 100000);
     expect(expense.note, 'Original note');
-    expect(fuel.litres, 10);
+    expect(fuel.litresCenti, 1000);
     expect(fuel.odometer, 123);
     expect(fuel.expenseId, expenseId);
 

@@ -40,9 +40,11 @@ class _FuelFormState extends ConsumerState<FuelForm> {
     if (widget.fuel != null) {
       _vehicleId = widget.fuel!.vehicleId;
       _fuelDate = widget.fuel!.fuelDate;
-      _litresController.text = widget.fuel!.litres.toStringAsFixed(1);
+      _litresController.text =
+          (widget.fuel!.litresCenti / 100).toStringAsFixed(1);
       final totalPaisa = widget.amountPaisa ??
-          (widget.fuel!.ratePerLitrePaisa * widget.fuel!.litres).round();
+          (widget.fuel!.ratePerLitrePaisa * widget.fuel!.litresCenti / 100)
+              .round();
       _totalController.text = (totalPaisa / 100).toStringAsFixed(2);
       if (widget.fuel!.odometer != null) {
         _odometerController.text = widget.fuel!.odometer.toString();
@@ -62,11 +64,11 @@ class _FuelFormState extends ConsumerState<FuelForm> {
 
   /// Total is authoritative; the displayed rate is derived from total/litres.
   void _syncRateFromTotal() {
-    final litres =
-        double.tryParse(toEnDigits(_litresController.text.trim())) ?? 0;
+    final litresRes = parseMoneyInput(_litresController.text.trim());
+    final litresCenti = litresRes is Success ? litresRes.value.paisa : 0;
     final total = parseMoneyInput(_totalController.text);
-    if (litres > 0 && total is Success) {
-      final ratePaisa = (total.value.paisa / litres).round();
+    if (litresCenti > 0 && total is Success) {
+      final ratePaisa = (total.value.paisa * 100 / litresCenti).round();
       _rateController.text = (ratePaisa / 100).toStringAsFixed(2);
     }
   }
@@ -146,8 +148,8 @@ class _FuelFormState extends ConsumerState<FuelForm> {
                 validator: (value) {
                   if (value == null || value.trim().isEmpty)
                     return l10n.errorRequired;
-                  final parsed = double.tryParse(toEnDigits(value.trim()));
-                  if (parsed == null || parsed <= 0)
+                  final parsed = parseMoneyInput(value.trim());
+                  if (parsed is! Success || parsed.value.paisa <= 0)
                     return l10n.errorPositiveAmount;
                   return null;
                 },
@@ -259,10 +261,12 @@ class _FuelFormState extends ConsumerState<FuelForm> {
     setState(() => _isSaving = true);
 
     try {
-      final litres = double.parse(toEnDigits(_litresController.text.trim()));
+      final litresRes = parseMoneyInput(_litresController.text.trim());
+      final litresCenti = litresRes is Success ? litresRes.value.paisa : 0;
       final totalRes = parseMoneyInput(_totalController.text);
       final totalPaisa = totalRes is Success ? totalRes.value.paisa : 0;
-      final ratePaisa = litres > 0 ? (totalPaisa / litres).round() : 0;
+      final ratePaisa =
+          litresCenti > 0 ? (totalPaisa * 100 / litresCenti).round() : 0;
       final odometer = _odometerController.text.trim().isEmpty
           ? null
           : int.tryParse(toEnDigits(_odometerController.text.trim()));
@@ -286,7 +290,7 @@ class _FuelFormState extends ConsumerState<FuelForm> {
         // Update the fuel record, including its optional odometer.
         final fuelCompanion = FuelRecordsCompanion(
           vehicleId: Value(_vehicleId!),
-          litres: Value(litres),
+          litresCenti: Value(litresCenti),
           ratePerLitrePaisa: Value(ratePaisa),
           odometer: Value(odometer),
           fuelDate: Value(_fuelDate),
@@ -311,7 +315,7 @@ class _FuelFormState extends ConsumerState<FuelForm> {
         final fuelCompanion = FuelRecordsCompanion(
           vehicleId: Value(_vehicleId!),
           expenseId: Value(expenseId),
-          litres: Value(litres),
+          litresCenti: Value(litresCenti),
           ratePerLitrePaisa: Value(ratePaisa),
           odometer: Value(odometer),
           fuelDate: Value(_fuelDate),

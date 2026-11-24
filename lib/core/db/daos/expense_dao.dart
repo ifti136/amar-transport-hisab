@@ -169,7 +169,7 @@ class FuelDao extends BaseDao<FuelRecords, FuelRecordsCompanion> {
     return {
       'vehicle_id': companion.vehicleId.valueOrNull,
       'expense_id': companion.expenseId.valueOrNull,
-      'litres': companion.litres.valueOrNull,
+      'litres_centi': companion.litresCenti.valueOrNull,
       'rate_per_litre_paisa': companion.ratePerLitrePaisa.valueOrNull,
       'odometer': companion.odometer.valueOrNull,
       'fuel_date': companion.fuelDate.valueOrNull?.toIso8601String(),
@@ -185,7 +185,7 @@ class FuelDao extends BaseDao<FuelRecords, FuelRecordsCompanion> {
       'id': row.id,
       'vehicle_id': row.vehicleId,
       'expense_id': row.expenseId,
-      'litres': row.litres,
+      'litres_centi': row.litresCenti,
       'rate_per_litre_paisa': row.ratePerLitrePaisa,
       'odometer': row.odometer,
       'fuel_date': row.fuelDate.toIso8601String(),
@@ -330,7 +330,7 @@ class FuelDao extends BaseDao<FuelRecords, FuelRecordsCompanion> {
     return FuelRecordWithAmount(
       record: fuel,
       amountPaisa: expense?.amountPaisa ??
-          (fuel.ratePerLitrePaisa * fuel.litres).round(),
+          (fuel.ratePerLitrePaisa * fuel.litresCenti / 100).round(),
     );
   }
 
@@ -364,7 +364,7 @@ class FuelDao extends BaseDao<FuelRecords, FuelRecordsCompanion> {
       final km = currOdo - prevOdo;
       if (km > 0) {
         totalKm += km;
-        totalLitres += curr.litres;
+        totalLitres += curr.litresCenti / 100;
         totalCostPaisa += amountById[curr.id] ?? 0;
       }
     }
@@ -394,7 +394,9 @@ class FuelRecordWithAmount {
   /// Rate derived from the authoritative total so a stale stored rate can
   /// never disagree with the expense.
   int get ratePerLitrePaisa =>
-      record.litres > 0 ? (amountPaisa / record.litres).round() : 0;
+      record.litresCenti > 0
+          ? (amountPaisa * 100 / record.litresCenti).round()
+          : 0;
 }
 
 class FuelConsumption {

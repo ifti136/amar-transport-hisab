@@ -65,7 +65,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
       _category = 'diesel';
       _vehicleId = widget.fuel!.vehicleId;
       _expenseDate = widget.fuel!.fuelDate;
-      _litresController.text = widget.fuel!.litres.toStringAsFixed(1);
+      _litresController.text =
+          (widget.fuel!.litresCenti / 100).toStringAsFixed(1);
       if (widget.fuel!.odometer != null) {
         _odometerController.text = widget.fuel!.odometer.toString();
       }
@@ -99,7 +100,10 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
       // The linked expense amount is the source of truth; the rate is derived.
       final totalPaisa = widget.expense?.amountPaisa ??
           (widget.fuel != null
-              ? (widget.fuel!.ratePerLitrePaisa * widget.fuel!.litres).round()
+              ? (widget.fuel!.ratePerLitrePaisa *
+                      widget.fuel!.litresCenti /
+                      100)
+                  .round()
               : 0);
       _amountController.text = (totalPaisa / 100).toStringAsFixed(2);
       _syncRateFromAmount();
@@ -122,11 +126,11 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
   /// Total is authoritative: rate is always total / litres, never the other
   /// way around.
   void _syncRateFromAmount() {
-    final litres =
-        double.tryParse(toEnDigits(_litresController.text.trim())) ?? 0;
+    final litresRes = parseMoneyInput(_litresController.text.trim());
+    final litresCenti = litresRes is Success ? litresRes.value.paisa : 0;
     final total = parseMoneyInput(_amountController.text);
-    if (litres > 0 && total is Success) {
-      final ratePaisa = (total.value.paisa / litres).round();
+    if (litresCenti > 0 && total is Success) {
+      final ratePaisa = (total.value.paisa * 100 / litresCenti).round();
       _rateController.text = (ratePaisa / 100).toStringAsFixed(2);
     }
   }
@@ -356,9 +360,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                         validator: (value) {
                           if (value == null || value.trim().isEmpty)
                             return l10n.errorRequired;
-                          final parsed =
-                              double.tryParse(toEnDigits(value.trim()));
-                          if (parsed == null || parsed <= 0)
+                          final parsed = parseMoneyInput(value.trim());
+                          if (parsed is! Success || parsed.value.paisa <= 0)
                             return l10n.errorInvalidNumber;
                           return null;
                         },
@@ -666,8 +669,10 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
       final fuelDao = ref.read(fuelDaoProvider);
 
       if (_mode == ExpenseEntryMode.fuel) {
-        final litres = double.parse(toEnDigits(_litresController.text.trim()));
-        final ratePaisa = litres > 0 ? (amountPaisa / litres).round() : 0;
+        final litresRes = parseMoneyInput(_litresController.text.trim());
+        final litresCenti = litresRes is Success ? litresRes.value.paisa : 0;
+        final ratePaisa =
+            litresCenti > 0 ? (amountPaisa * 100 / litresCenti).round() : 0;
         final odometer = _odometerController.text.trim().isEmpty
             ? null
             : int.tryParse(toEnDigits(_odometerController.text.trim()));
@@ -689,7 +694,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
         );
         final fuelCompanion = FuelRecordsCompanion(
           vehicleId: Value(vehicleId),
-          litres: Value(litres),
+          litresCenti: Value(litresCenti),
           ratePerLitrePaisa: Value(ratePaisa),
           odometer: Value(odometer),
           fuelDate: Value(_expenseDate),

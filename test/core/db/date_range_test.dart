@@ -30,7 +30,7 @@ void main() {
           FuelRecordsCompanion.insert(
             vehicleId: vehicleId,
             expenseId: expenseId,
-            litres: 10,
+            litresCenti: 1000,
             ratePerLitrePaisa: 10000,
             odometer: const Value(0),
             fuelDate: lateOnEndDay,

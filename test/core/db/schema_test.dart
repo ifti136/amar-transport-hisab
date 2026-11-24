@@ -194,7 +194,7 @@ void main() {
             'id',
             'vehicle_id',
             'expense_id',
-            'litres',
+            'litres_centi',
             'rate_per_litre_paisa',
             'odometer',
             'fuel_date',
@@ -617,7 +617,7 @@ void main() {
         FuelRecordsCompanion(
           vehicleId: const Value(1),
           expenseId: Value(expenseId),
-          litres: const Value(50.0),
+          litresCenti: const Value(5000),
           ratePerLitrePaisa: const Value(10000),
           odometer: const Value(0),
           fuelDate: Value(DateTime.now()),

@@ -149,7 +149,7 @@ CREATE TABLE app_settings (
 ''';
 
 void main() {
-  test('Migrates v1 database to v3 preserving existing trips and distance',
+  test('Migrates v1 database to current schema preserving trips and distance',
       () async {
     // 1. Create an in-memory SQLite database using raw sqlite3 to simulate an authentic v1 schema
     final rawDb = sqlite3.openInMemory();
@@ -226,7 +226,7 @@ void main() {
 
     // 7. Verify PRAGMA user_version is updated to the current schema
     final versionResult = rawDb.select('PRAGMA user_version');
-    expect(versionResult.first['user_version'], 4);
+    expect(versionResult.first['user_version'], 5);
 
     await appDb.close();
   });
@@ -255,7 +255,7 @@ void main() {
         ));
 
     final version = await appDb.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data['user_version'], 4);
+    expect(version.data['user_version'], 5);
 
     await appDb.close();
   });
@@ -300,14 +300,15 @@ void main() {
     expect(trips.single.endOdo, isNull);
     expect(trips.single.refundedPaisa, 0);
     expect(fuel.single.odometer, isNull);
+    expect(fuel.single.litresCenti, 1000);
 
     final version = await appDb.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data['user_version'], 4);
+    expect(version.data['user_version'], 5);
 
     await appDb.close();
   });
 
-  test('v4 rejects invalid amounts, statuses, and duplicate registrations',
+  test('current schema rejects invalid amounts, statuses, and duplicate registrations',
       () async {
     final appDb = AppDatabase(NativeDatabase.memory());
     final now = DateTime.now();

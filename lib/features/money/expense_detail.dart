@@ -331,12 +331,12 @@ class _LinkedFuelRecord extends ConsumerWidget {
                 const SizedBox(height: 12),
                 _DetailRow(
                     label: l10n.litresLabel,
-                    value: formatLitres(fuel.litres, context: context)),
+                    value: formatLitresCenti(fuel.litresCenti, context: context)),
                 _DetailRow(
                   label: l10n.rateLabel,
                   value: formatMoney(
-                        Money.paisa(fuel.litres > 0
-                            ? (amountPaisa / fuel.litres).round()
+                        Money.paisa(fuel.litresCenti > 0
+                            ? (amountPaisa * 100 / fuel.litresCenti).round()
                             : 0),
                         context: context,
                       ) +
