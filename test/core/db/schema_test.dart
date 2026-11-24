@@ -176,6 +176,7 @@ void main() {
             'expense_date',
             'note',
             'photo_path',
+            'photo_object_path',
             'created_at',
             'updated_at',
             'deleted_at'

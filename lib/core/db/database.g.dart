@@ -2716,6 +2716,12 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
   late final GeneratedColumn<String> photoPath = GeneratedColumn<String>(
       'photo_path', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _photoObjectPathMeta =
+      const VerificationMeta('photoObjectPath');
+  @override
+  late final GeneratedColumn<String> photoObjectPath = GeneratedColumn<String>(
+      'photo_object_path', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
   @override
@@ -2748,6 +2754,7 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         expenseDate,
         note,
         photoPath,
+        photoObjectPath,
         createdAt,
         updatedAt,
         deletedAt
@@ -2805,6 +2812,12 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
       context.handle(_photoPathMeta,
           photoPath.isAcceptableOrUnknown(data['photo_path']!, _photoPathMeta));
     }
+    if (data.containsKey('photo_object_path')) {
+      context.handle(
+          _photoObjectPathMeta,
+          photoObjectPath.isAcceptableOrUnknown(
+              data['photo_object_path']!, _photoObjectPathMeta));
+    }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
           createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
@@ -2842,6 +2855,8 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
           .read(DriftSqlType.string, data['${effectivePrefix}note']),
       photoPath: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}photo_path']),
+      photoObjectPath: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}photo_object_path']),
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping
@@ -2866,6 +2881,7 @@ class Expense extends DataClass implements Insertable<Expense> {
   final DateTime expenseDate;
   final String? note;
   final String? photoPath;
+  final String? photoObjectPath;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -2878,6 +2894,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       required this.expenseDate,
       this.note,
       this.photoPath,
+      this.photoObjectPath,
       required this.createdAt,
       required this.updatedAt,
       this.deletedAt});
@@ -2897,6 +2914,9 @@ class Expense extends DataClass implements Insertable<Expense> {
     }
     if (!nullToAbsent || photoPath != null) {
       map['photo_path'] = Variable<String>(photoPath);
+    }
+    if (!nullToAbsent || photoObjectPath != null) {
+      map['photo_object_path'] = Variable<String>(photoObjectPath);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -2919,6 +2939,9 @@ class Expense extends DataClass implements Insertable<Expense> {
       photoPath: photoPath == null && nullToAbsent
           ? const Value.absent()
           : Value(photoPath),
+      photoObjectPath: photoObjectPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(photoObjectPath),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -2939,6 +2962,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       expenseDate: serializer.fromJson<DateTime>(json['expenseDate']),
       note: serializer.fromJson<String?>(json['note']),
       photoPath: serializer.fromJson<String?>(json['photoPath']),
+      photoObjectPath: serializer.fromJson<String?>(json['photoObjectPath']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -2956,6 +2980,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       'expenseDate': serializer.toJson<DateTime>(expenseDate),
       'note': serializer.toJson<String?>(note),
       'photoPath': serializer.toJson<String?>(photoPath),
+      'photoObjectPath': serializer.toJson<String?>(photoObjectPath),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -2971,6 +2996,7 @@ class Expense extends DataClass implements Insertable<Expense> {
           DateTime? expenseDate,
           Value<String?> note = const Value.absent(),
           Value<String?> photoPath = const Value.absent(),
+          Value<String?> photoObjectPath = const Value.absent(),
           DateTime? createdAt,
           DateTime? updatedAt,
           Value<DateTime?> deletedAt = const Value.absent()}) =>
@@ -2983,6 +3009,9 @@ class Expense extends DataClass implements Insertable<Expense> {
         expenseDate: expenseDate ?? this.expenseDate,
         note: note.present ? note.value : this.note,
         photoPath: photoPath.present ? photoPath.value : this.photoPath,
+        photoObjectPath: photoObjectPath.present
+            ? photoObjectPath.value
+            : this.photoObjectPath,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -2999,6 +3028,9 @@ class Expense extends DataClass implements Insertable<Expense> {
           data.expenseDate.present ? data.expenseDate.value : this.expenseDate,
       note: data.note.present ? data.note.value : this.note,
       photoPath: data.photoPath.present ? data.photoPath.value : this.photoPath,
+      photoObjectPath: data.photoObjectPath.present
+          ? data.photoObjectPath.value
+          : this.photoObjectPath,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -3016,6 +3048,7 @@ class Expense extends DataClass implements Insertable<Expense> {
           ..write('expenseDate: $expenseDate, ')
           ..write('note: $note, ')
           ..write('photoPath: $photoPath, ')
+          ..write('photoObjectPath: $photoObjectPath, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -3024,8 +3057,19 @@ class Expense extends DataClass implements Insertable<Expense> {
   }
 
   @override
-  int get hashCode => Object.hash(id, vehicleId, tripId, category, amountPaisa,
-      expenseDate, note, photoPath, createdAt, updatedAt, deletedAt);
+  int get hashCode => Object.hash(
+      id,
+      vehicleId,
+      tripId,
+      category,
+      amountPaisa,
+      expenseDate,
+      note,
+      photoPath,
+      photoObjectPath,
+      createdAt,
+      updatedAt,
+      deletedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3038,6 +3082,7 @@ class Expense extends DataClass implements Insertable<Expense> {
           other.expenseDate == this.expenseDate &&
           other.note == this.note &&
           other.photoPath == this.photoPath &&
+          other.photoObjectPath == this.photoObjectPath &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -3052,6 +3097,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
   final Value<DateTime> expenseDate;
   final Value<String?> note;
   final Value<String?> photoPath;
+  final Value<String?> photoObjectPath;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -3064,6 +3110,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.expenseDate = const Value.absent(),
     this.note = const Value.absent(),
     this.photoPath = const Value.absent(),
+    this.photoObjectPath = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -3077,6 +3124,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     required DateTime expenseDate,
     this.note = const Value.absent(),
     this.photoPath = const Value.absent(),
+    this.photoObjectPath = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -3093,6 +3141,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Expression<DateTime>? expenseDate,
     Expression<String>? note,
     Expression<String>? photoPath,
+    Expression<String>? photoObjectPath,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -3106,6 +3155,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       if (expenseDate != null) 'expense_date': expenseDate,
       if (note != null) 'note': note,
       if (photoPath != null) 'photo_path': photoPath,
+      if (photoObjectPath != null) 'photo_object_path': photoObjectPath,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -3121,6 +3171,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       Value<DateTime>? expenseDate,
       Value<String?>? note,
       Value<String?>? photoPath,
+      Value<String?>? photoObjectPath,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
       Value<DateTime?>? deletedAt}) {
@@ -3133,6 +3184,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       expenseDate: expenseDate ?? this.expenseDate,
       note: note ?? this.note,
       photoPath: photoPath ?? this.photoPath,
+      photoObjectPath: photoObjectPath ?? this.photoObjectPath,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -3166,6 +3218,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     if (photoPath.present) {
       map['photo_path'] = Variable<String>(photoPath.value);
     }
+    if (photoObjectPath.present) {
+      map['photo_object_path'] = Variable<String>(photoObjectPath.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -3189,6 +3244,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
           ..write('expenseDate: $expenseDate, ')
           ..write('note: $note, ')
           ..write('photoPath: $photoPath, ')
+          ..write('photoObjectPath: $photoObjectPath, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -8286,6 +8342,7 @@ typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
   required DateTime expenseDate,
   Value<String?> note,
   Value<String?> photoPath,
+  Value<String?> photoObjectPath,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
@@ -8299,6 +8356,7 @@ typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
   Value<DateTime> expenseDate,
   Value<String?> note,
   Value<String?> photoPath,
+  Value<String?> photoObjectPath,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
@@ -8375,6 +8433,10 @@ class $$ExpensesTableFilterComposer
 
   ColumnFilters<String> get photoPath => $composableBuilder(
       column: $table.photoPath, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get photoObjectPath => $composableBuilder(
+      column: $table.photoObjectPath,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -8474,6 +8536,10 @@ class $$ExpensesTableOrderingComposer
   ColumnOrderings<String> get photoPath => $composableBuilder(
       column: $table.photoPath, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get photoObjectPath => $composableBuilder(
+      column: $table.photoObjectPath,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
@@ -8550,6 +8616,9 @@ class $$ExpensesTableAnnotationComposer
 
   GeneratedColumn<String> get photoPath =>
       $composableBuilder(column: $table.photoPath, builder: (column) => column);
+
+  GeneratedColumn<String> get photoObjectPath => $composableBuilder(
+      column: $table.photoObjectPath, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -8654,6 +8723,7 @@ class $$ExpensesTableTableManager extends RootTableManager<
             Value<DateTime> expenseDate = const Value.absent(),
             Value<String?> note = const Value.absent(),
             Value<String?> photoPath = const Value.absent(),
+            Value<String?> photoObjectPath = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
@@ -8667,6 +8737,7 @@ class $$ExpensesTableTableManager extends RootTableManager<
             expenseDate: expenseDate,
             note: note,
             photoPath: photoPath,
+            photoObjectPath: photoObjectPath,
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
@@ -8680,6 +8751,7 @@ class $$ExpensesTableTableManager extends RootTableManager<
             required DateTime expenseDate,
             Value<String?> note = const Value.absent(),
             Value<String?> photoPath = const Value.absent(),
+            Value<String?> photoObjectPath = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
@@ -8693,6 +8765,7 @@ class $$ExpensesTableTableManager extends RootTableManager<
             expenseDate: expenseDate,
             note: note,
             photoPath: photoPath,
+            photoObjectPath: photoObjectPath,
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,

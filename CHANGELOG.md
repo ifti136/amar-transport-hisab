@@ -1,3 +1,11 @@
+## [1.2.4+22] — 2026-11-21
+
+Separate receipt storage paths from device cache paths.
+
+- Schema v6 adds nullable `expenses.photo_object_path` for the future Supabase
+  Storage location; `photo_path` remains this device's local cache.
+- Audit rows include both fields. Upload and syncing land in Part 4/5.
+
 ## [1.2.3+21] — 2026-11-21
 
 Restore older backups after the schema v3–v5 changes.

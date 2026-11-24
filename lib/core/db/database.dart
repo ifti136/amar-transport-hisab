@@ -38,7 +38,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -125,6 +125,14 @@ class AppDatabase extends _$AppDatabase {
                 fuelRecords.odometer:
                     const CustomExpression<int>('NULLIF(odometer, 0)'),
               },
+            ));
+            await _createIndexes();
+          }
+          if (from < 6) {
+            // v5 -> v6: separate storage object path from the local cache path.
+            await m.alterTable(TableMigration(
+              expenses,
+              newColumns: [expenses.photoObjectPath],
             ));
             await _createIndexes();
           }

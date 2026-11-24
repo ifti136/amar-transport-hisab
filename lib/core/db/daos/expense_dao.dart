@@ -21,6 +21,7 @@ class ExpenseDao extends BaseDao<Expenses, ExpensesCompanion> {
       'expense_date': companion.expenseDate.valueOrNull?.toIso8601String(),
       'note': companion.note.valueOrNull,
       'photo_path': companion.photoPath.valueOrNull,
+      'photo_object_path': companion.photoObjectPath.valueOrNull,
       'created_at': companion.createdAt.valueOrNull?.toIso8601String(),
       'updated_at': companion.updatedAt.valueOrNull?.toIso8601String(),
       'deleted_at': companion.deletedAt.valueOrNull?.toIso8601String(),
@@ -38,6 +39,7 @@ class ExpenseDao extends BaseDao<Expenses, ExpensesCompanion> {
       'expense_date': row.expenseDate.toIso8601String(),
       'note': row.note,
       'photo_path': row.photoPath,
+      'photo_object_path': row.photoObjectPath,
       'created_at': row.createdAt.toIso8601String(),
       'updated_at': row.updatedAt.toIso8601String(),
       'deleted_at': row.deletedAt?.toIso8601String(),
@@ -393,10 +395,9 @@ class FuelRecordWithAmount {
 
   /// Rate derived from the authoritative total so a stale stored rate can
   /// never disagree with the expense.
-  int get ratePerLitrePaisa =>
-      record.litresCenti > 0
-          ? (amountPaisa * 100 / record.litresCenti).round()
-          : 0;
+  int get ratePerLitrePaisa => record.litresCenti > 0
+      ? (amountPaisa * 100 / record.litresCenti).round()
+      : 0;
 }
 
 class FuelConsumption {

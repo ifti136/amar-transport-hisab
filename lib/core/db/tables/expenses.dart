@@ -13,7 +13,10 @@ class Expenses extends Table {
       integer().check(amountPaisa.isBiggerThanValue(0))();
   DateTimeColumn get expenseDate => dateTime()();
   TextColumn get note => text().nullable()();
+  // Local cache path on this device.
   TextColumn get photoPath => text().nullable()();
+  // Supabase Storage object path; survives restore/sync. Set after upload.
+  TextColumn get photoObjectPath => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get deletedAt => dateTime().nullable()();

@@ -226,7 +226,7 @@ void main() {
 
     // 7. Verify PRAGMA user_version is updated to the current schema
     final versionResult = rawDb.select('PRAGMA user_version');
-    expect(versionResult.first['user_version'], 5);
+    expect(versionResult.first['user_version'], 6);
 
     await appDb.close();
   });
@@ -255,7 +255,7 @@ void main() {
         ));
 
     final version = await appDb.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data['user_version'], 5);
+    expect(version.data['user_version'], 6);
 
     await appDb.close();
   });
@@ -303,12 +303,13 @@ void main() {
     expect(fuel.single.litresCenti, 1000);
 
     final version = await appDb.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data['user_version'], 5);
+    expect(version.data['user_version'], 6);
 
     await appDb.close();
   });
 
-  test('current schema rejects invalid amounts, statuses, and duplicate registrations',
+  test(
+      'current schema rejects invalid amounts, statuses, and duplicate registrations',
       () async {
     final appDb = AppDatabase(NativeDatabase.memory());
     final now = DateTime.now();
