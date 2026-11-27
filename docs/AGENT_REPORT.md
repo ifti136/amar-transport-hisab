@@ -72,6 +72,7 @@ Severity: **C** critical (wrong money), **S** serious, **M** minor.
 - **A29 — expiry** is covered by `test/domain/accounting/expiry_test.dart`, `test/core/db/vehicle_expiry_test.dart`, `test/features/vehicles/vehicle_summary_card_test.dart` and the dashboard strip test.
 - **A34 — van cash reconciliation** is covered by `test/features/dashboard/dashboard_provider_test.dart` (independent arithmetic and identity check).
 - **A35** is documented in `docs/ACCOUNTING.md` §2.8/§2.10 and `docs/DECISIONS.md` as option (a).
+- **Cloud setup** is covered by `test/features/cloud/cloud_config_test.dart`, `cloud_controller_test.dart`, `cloud_probe_test.dart` and `cloud_setup_screen_test.dart` (360×640 at 1.3× in bn/en). A real Supabase project is still required for an end-to-end auth/Storage test.
 
 ### 2.2 Data and integrity (target phase 1.2 unless noted)
 
@@ -96,8 +97,8 @@ Severity: **C** critical (wrong money), **S** serious, **M** minor.
 
 | ID | Item | Status |
 |---|---|---|
-| S1 | Bring-your-own project setup screen, secure storage, runtime client | open |
-| S2 | Auth + RLS + `supabase/schema.sql` setup wizard | open |
+| S1 | Bring-your-own project setup screen, secure storage, runtime client | done (1.4.0+23) |
+| S2 | Auth + RLS + `supabase/schema.sql` setup wizard | auth + Storage RLS done (1.4.0+23); data-table RLS lands with sync |
 | S3 | Backup/restore to Storage | open |
 | S4 | Offline-first sync | open |
 
@@ -287,7 +288,7 @@ Version rule: `AGENTS.md` section 4. Major 1 = "Correct books, then cloud".
 | 1.1.4 | Export rewrite: numeric Excel cells, PDF totals fix, period/generated header (A31) | A31 |
 | **1.3.0** | Phase 1.3 start: new vehicle card (section 5) | U1 |
 | 1.3.1 | Align other places that show expiry badges; Bangla/scale tests | U1 |
-| **1.4.0** | Phase 1.4 start: Supabase setup screen + secure credentials + auth | S1, S2 |
+| **1.4.0** | Supabase setup screen, Keystore-backed credentials/session, runtime client, email auth, schema.wizard, Storage RLS; data-table RLS follows with sync | S1, S2 |
 | 1.4.1 | Backup upload/list/restore, real pre-restore snapshot, honest encryption wording | S3, D3, D4 |
 | **1.5.0** | Phase 1.5 start: schema v4 (dirty/synced_at) + sync engine push | S4 |
 | 1.5.1 | Pull, conflicts, tombstones, receipts upload, sync status UI | S4 |

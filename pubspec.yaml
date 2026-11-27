@@ -1,7 +1,7 @@
 name: transport_hisab
 description: "Amar Transport Hisab - Offline-first transport accounting app for Bangladesh"
 publish_to: 'none'
-version: 1.2.4+22
+version: 1.4.0+23
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -39,6 +39,10 @@ dependencies:
   cryptography: ^2.8.0
   local_auth: ^2.3.0
 
+  # Optional cloud backup/sync (user-supplied Supabase project)
+  supabase: 2.13.4
+  flutter_secure_storage: 9.2.4
+
   # Export
   pdf: ^3.11.0
   printing: ^5.13.0
@@ -69,6 +73,7 @@ flutter:
   assets:
     - assets/fonts/
     - assets/images/
+    - supabase/schema.sql
 
   fonts:
     - family: NotoSansBengali

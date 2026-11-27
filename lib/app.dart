@@ -22,6 +22,7 @@ import 'features/backup/backup_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/settings/about_screen.dart';
 import 'features/settings/expense_categories_screen.dart';
+import 'features/cloud/cloud_setup_screen.dart';
 import 'features/drivers/driver_provider.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -139,6 +140,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: rootNavigatorKey,
         path: '/settings/expense-categories',
         builder: (context, state) => const ExpenseCategoriesScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/settings/cloud',
+        builder: (context, state) => const CloudSetupScreen(),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

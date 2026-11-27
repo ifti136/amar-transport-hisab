@@ -7,6 +7,7 @@ import 'package:transport_hisab/core/theme/theme_provider.dart';
 import 'package:transport_hisab/core/services/app_lock_service.dart';
 import 'package:transport_hisab/core/services/expiry_alert_service.dart';
 import 'package:transport_hisab/core/services/cloud_backup_service.dart';
+import 'package:transport_hisab/features/cloud/cloud_controller.dart';
 import 'package:transport_hisab/core/services/business_name_provider.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 
@@ -23,6 +24,7 @@ class SettingsScreen extends ConsumerWidget {
     final expiryAlerts = ref.watch(vehicleExpiryAlertsListProvider);
     final cloudBackupEnabled = ref.watch(cloudBackupEnabledProvider);
     final lastCloudSync = ref.watch(cloudBackupLastSyncProvider);
+    final cloud = ref.watch(cloudControllerProvider);
     final businessName = ref.watch(businessNameProvider);
 
     return Scaffold(
@@ -253,6 +255,21 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => context.push('/settings/backup'),
                 ),
                 const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.cloud_queue, size: 28),
+                  title: Text(l10n.cloudSectionTitle,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(
+                    cloud.config == null
+                        ? l10n.cloudNotConfigured
+                        : cloud.email != null
+                            ? l10n.cloudConfiguredAs(cloud.email!)
+                            : l10n.cloudConfiguredNoUser,
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/settings/cloud'),
+                ),
+                const Divider(height: 1),
                 SwitchListTile(
                   secondary: const Icon(Icons.cloud_upload_outlined, size: 28),
                   title: Text(l10n.cloudBackupLabel,
@@ -280,8 +297,7 @@ class SettingsScreen extends ConsumerWidget {
                             label: Text(l10n.cloudBackupExport),
                             onPressed: () async {
                               try {
-                                await CloudBackupService
-                                    .exportEncryptedCloudBackup(ref);
+                                await CloudBackupService.shareBackupFile(ref);
                               } catch (e) {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(

@@ -506,11 +506,11 @@
   "@notificationsDesc": {
     "description": "Expiry notifications setting description"
   },
-  "cloudBackupLabel": "ক্লাউড ব্যাকআপ",
+  "cloudBackupLabel": "ব্যাকআপ শেয়ার করুন",
   "@cloudBackupLabel": {
     "description": "Cloud backup setting label"
   },
-  "cloudBackupDesc": "এনক্রিপ্টেড ব্যাকআপ ক্লাউডে আপলোড করুন",
+  "cloudBackupDesc": "Drive, ইমেইল বা অন্য অ্যাপে এনক্রিপ্ট না করা ব্যাকআপ ফাইল শেয়ার করুন",
   "@cloudBackupDesc": {
     "description": "Cloud backup setting description"
   },
@@ -750,11 +750,11 @@
   "@notificationsDesc": {
     "description": "Expiry notifications setting description"
   },
-  "cloudBackupLabel": "ক্লাউড ব্যাকআপ",
+  "cloudBackupLabel": "ব্যাকআপ শেয়ার করুন",
   "@cloudBackupLabel": {
     "description": "Cloud backup setting label"
   },
-  "cloudBackupDesc": "এনক্রিপ্টেড ব্যাকআপ ক্লাউডে আপলোড করুন",
+  "cloudBackupDesc": "Drive, ইমেইল বা অন্য অ্যাপে এনক্রিপ্ট না করা ব্যাকআপ ফাইল শেয়ার করুন",
   "@cloudBackupDesc": {
     "description": "Cloud backup setting description"
   },
@@ -1642,11 +1642,11 @@
   "@expiryAlertsDesc": {
     "description": "Expiry alerts description"
   },
-  "cloudBackupExport": "ক্লাউডে সেভ করুন",
+  "cloudBackupExport": "ব্যাকআপ শেয়ার",
   "@cloudBackupExport": {
     "description": "Export to cloud button"
   },
-  "cloudBackupStatus": "ফোনে এনক্রিপ্ট করা ব্যাকআপ যা ক্লাউডে রাখা নিরাপদ",
+  "cloudBackupStatus": "ব্যাকআপ ফাইল শেয়ার করার জন্য প্রস্তুত",
   "@cloudBackupStatus": {
     "description": "Cloud backup status description"
   },
@@ -2068,6 +2068,76 @@
   "newVehicleExpiryPromptMessage": "কোনো মেয়াদ শেষের তারিখ দেওয়া হয়নি। এখনই যোগ করতে পারেন, অথবা পরে।",
   "@newVehicleExpiryPromptMessage": {
     "description": "New-vehicle prompt message when expiry dates are empty"
-  }
-
+  },
+  "cloudSectionTitle": "ক্লাউড ব্যাকআপ",
+  "cloudNotConfigured": "কনফিগার করা হয়নি",
+  "cloudConfiguredNoUser": "কনফিগার করা হয়েছে — সাইন ইন করুন",
+  "cloudConfiguredAs": "{email} হিসেবে সাইন ইন",
+  "@cloudConfiguredAs": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "cloudSetupTitle": "সুপাবেজ ক্লাউড",
+  "cloudIntro": "ঐচ্ছিক ব্যাকআপের জন্য নিজের Supabase প্রজেক্ট ব্যবহার করুন। দৈনন্দিন হিসাব পুরোপুরি ইন্টারনেট ছাড়াই চলে।",
+  "cloudProjectUrlLabel": "প্রজেক্ট URL",
+  "cloudProjectUrlHint": "https://your-project.supabase.co",
+  "cloudPublishableKeyLabel": "Publishable key",
+  "cloudKeyHelp": "Publishable key (বা পুরোনো anon key) দিন। secret বা service_role key কখনো দেবেন না।",
+  "cloudKeyShow": "কী দেখান",
+  "cloudKeyHide": "কী লুকান",
+  "cloudSaveConnect": "সেভ করে সংযোগ করুন",
+  "cloudTestConnection": "সংযোগ পরীক্ষা",
+  "cloudTesting": "পরীক্ষা চলছে…",
+  "cloudConnectionOk": "সংযোগ সফল",
+  "cloudConnectionInvalidKey": "কী গ্রহণ করা হয়নি। Publishable/anon key যাচাই করুন।",
+  "cloudConnectionNotFound": "প্রজেক্ট পাওয়া যায়নি। URL যাচাই করুন।",
+  "cloudConnectionNetwork": "সার্ভারে পৌঁছানো যাচ্ছে না। ইন্টারনেট দেখুন; ফ্রি প্রজেক্ট নিষ্ক্রিয় থাকলে Supabase ড্যাশবোর্ড থেকে চালু করুন।",
+  "cloudConnectionServer": "Supabase সার্ভার সমস্যা করেছে। একটু পরে চেষ্টা করুন।",
+  "cloudCopySql": "সেটআপ SQL কপি করুন",
+  "cloudSqlCopied": "SQL কপি হয়েছে। Supabase → SQL Editor-এ চালান।",
+  "cloudSqlCopyFailed": "SQL কপি করা যায়নি।",
+  "cloudSetupGuide": "সেটআপ নির্দেশনা",
+  "cloudGuideStep1": "supabase.com-এ একটি ফ্রি প্রজেক্ট তৈরি করুন।",
+  "cloudGuideStep2": "Project Settings → API থেকে Project URL ও publishable key কপি করুন।",
+  "cloudGuideStep3": "উপরের “সেটআপ SQL কপি করুন” চাপুন, SQL Editor-এ পেস্ট করে Run করুন।",
+  "cloudGuideStep4": "Authentication → Providers-এ Email চালু রাখুন। Email confirmation চালু বা বন্ধ রাখতে পারেন।",
+  "cloudGuideStep5": "এখানে URL ও key সেভ করুন, তারপর অ্যাকাউন্ট তৈরি বা সাইন ইন করুন।",
+  "cloudRemoveConfig": "ক্লাউড কনফিগারেশন মুছুন",
+  "cloudRemoveTitle": "ক্লাউড কনফিগারেশন মুছবেন?",
+  "cloudRemoveBody": "Project URL ও key এই ডিভাইস থেকে মুছে যাবে। ক্লাউডে থাকা ব্যাকআপ মুছবে না।",
+  "cloudRemoveConfirm": "মুছুন",
+  "cloudAccountTitle": "ক্লাউড অ্যাকাউন্ট",
+  "cloudSignedInAs": "সাইন ইন করা আছে: {email}",
+  "@cloudSignedInAs": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "cloudAccountHint": "একই প্রজেক্টে অন্য ডিভাইসেও সাইন ইন করতে পারবেন।",
+  "cloudSignOut": "সাইন আউট",
+  "cloudSignInTitle": "সাইন ইন",
+  "cloudEmailLabel": "ইমেইল",
+  "cloudPasswordLabel": "পাসওয়ার্ড",
+  "cloudSignIn": "সাইন ইন",
+  "cloudCreateAccount": "অ্যাকাউন্ট তৈরি করুন",
+  "cloudPasswordMin": "কমপক্ষে ৬ অক্ষর",
+  "cloudConfirmEmail": "ইমেইল যাচাই করুন, তারপর সাইন ইন করুন।",
+  "cloudSignedUp": "অ্যাকাউন্ট তৈরি হয়েছে।",
+  "cloudSaved": "ক্লাউড সেটিংস সেভ হয়েছে।",
+  "cloudSignedOut": "সাইন আউট হয়েছে।",
+  "cloudConfigInvalidUrl": "URL অবশ্যই https://<project>.supabase.co হতে হবে।",
+  "cloudConfigInvalidKey": "সঠিক publishable বা পুরোনো anon key দিন।",
+  "cloudConfigSecretKey": "Secret ও service_role key ব্যবহার করা যাবে না।",
+  "cloudErrorInvalidCredentials": "ইমেইল বা পাসওয়ার্ড ভুল।",
+  "cloudErrorEmailNotConfirmed": "আগে ইমেইল যাচাই করুন, তারপর সাইন ইন করুন।",
+  "cloudErrorUserExists": "এই ইমেইলে অ্যাকাউন্ট আছে। সাইন ইন করুন।",
+  "cloudErrorWeakPassword": "পাসওয়ার্ড দুর্বল; কমপক্ষে ৬ অক্ষর দিন।",
+  "cloudErrorRateLimited": "অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার করুন।",
+  "cloudErrorNetwork": "নেটওয়ার্ক নেই বা সার্ভারে পৌঁছানো যাচ্ছে না।",
+  "cloudErrorServer": "সার্ভার সমস্যা করেছে। একটু পরে চেষ্টা করুন।",
+  "cloudErrorNotFound": "প্রজেক্ট বা সার্ভিস পাওয়া যায়নি। URL যাচাই করুন।",
+  "cloudErrorUnknown": "কিছু ভুল হয়েছে। আবার চেষ্টা করুন।",
+  "cloudErrorInvalidEmail": "সঠিক ইমেইল দিন।",
+  "cloudErrorPasswordRequired": "পাসওয়ার্ড দিন।"
 }

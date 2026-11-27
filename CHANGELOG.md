@@ -1,3 +1,21 @@
+## [1.4.0+23] — 2026-11-22
+
+Optional Supabase cloud setup (bring your own project).
+
+- Settings → Cloud backup opens a setup screen for the user's own project URL
+  and publishable/anon key. Secret and service_role keys are rejected.
+- Credentials and the auth session live in Android Keystore-backed secure
+  storage. A runtime `SupabaseClient` is created only when configured; normal
+  offline flows never touch it.
+- Email/password sign-in and account creation, including the email-confirmation
+  path. Session refresh is persisted; sign-out clears only the session.
+- "Copy setup SQL" bundles `supabase/schema.sql`, which creates private
+  `backups` and `receipts` buckets with per-user Storage RLS.
+- Connection errors explain paused free projects. The old cloud toggle is now
+  honestly labelled "Share backup file" (plain JSON via the system sheet).
+- Android: minSdk 24 (as specified), compileSdk 35, INTERNET permission for the
+  optional cloud path.
+
 ## [1.2.4+22] — 2026-11-21
 
 Separate receipt storage paths from device cache paths.

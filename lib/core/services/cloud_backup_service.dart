@@ -52,9 +52,9 @@ final cloudBackupLastSyncProvider = StateNotifierProvider<CloudBackupLastSyncNot
 });
 
 class CloudBackupService {
-  /// Prepares an encrypted backup file and invokes the native system share/export sheet
+  /// Prepares a backup file and invokes the native system share/export sheet
   /// allowing upload to Google Drive, Cloud, or email.
-  static Future<File> exportEncryptedCloudBackup(WidgetRef ref) async {
+  static Future<File> shareBackupFile(WidgetRef ref) async {
     final db = ref.read(databaseProvider);
     final backupFile = await BackupService.createBackup(db);
 
@@ -64,8 +64,8 @@ class CloudBackupService {
     // Trigger system share sheet for cloud upload
     await Share.shareXFiles(
       [XFile(backupFile.path)],
-      subject: 'Amar Transport Hisab Encrypted Backup',
-      text: 'Encrypted database backup for Amar Transport Hisab',
+      subject: 'Amar Transport Hisab Backup',
+      text: 'Database backup for Amar Transport Hisab',
     );
 
     return backupFile;

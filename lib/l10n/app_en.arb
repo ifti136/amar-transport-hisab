@@ -506,11 +506,11 @@
   "@notificationsDesc": {
     "description": "Expiry notifications setting description"
   },
-  "cloudBackupLabel": "Cloud Backup",
+  "cloudBackupLabel": "Share backup file",
   "@cloudBackupLabel": {
     "description": "Cloud backup setting label"
   },
-  "cloudBackupDesc": "Upload encrypted backup to cloud",
+  "cloudBackupDesc": "Share an unencrypted backup file via Drive, email, or another app",
   "@cloudBackupDesc": {
     "description": "Cloud backup setting description"
   },
@@ -750,11 +750,11 @@
   "@notificationsDesc": {
     "description": "Expiry notifications setting description"
   },
-  "cloudBackupLabel": "Cloud Backup",
+  "cloudBackupLabel": "Share backup file",
   "@cloudBackupLabel": {
     "description": "Cloud backup setting label"
   },
-  "cloudBackupDesc": "Upload encrypted backup to cloud",
+  "cloudBackupDesc": "Share an unencrypted backup file via Drive, email, or another app",
   "@cloudBackupDesc": {
     "description": "Cloud backup setting description"
   },
@@ -1650,11 +1650,11 @@
   "@expiryAlertsDesc": {
     "description": "Expiry alerts description"
   },
-  "cloudBackupExport": "Export to Cloud",
+  "cloudBackupExport": "Share backup",
   "@cloudBackupExport": {
     "description": "Export to cloud button"
   },
-  "cloudBackupStatus": "Client-side encrypted backup ready to sync",
+  "cloudBackupStatus": "Backup file ready to share",
   "@cloudBackupStatus": {
     "description": "Cloud backup status description"
   },
@@ -2076,6 +2076,76 @@
   "newVehicleExpiryPromptMessage": "No expiry dates were entered. You can add them now or later.",
   "@newVehicleExpiryPromptMessage": {
     "description": "New-vehicle prompt message when expiry dates are empty"
-  }
-
+  },
+  "cloudSectionTitle": "Cloud backup",
+  "cloudNotConfigured": "Not configured",
+  "cloudConfiguredNoUser": "Configured — sign in",
+  "cloudConfiguredAs": "Signed in as {email}",
+  "@cloudConfiguredAs": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "cloudSetupTitle": "Supabase cloud",
+  "cloudIntro": "Use your own Supabase project for optional backup. Daily entry still works fully offline.",
+  "cloudProjectUrlLabel": "Project URL",
+  "cloudProjectUrlHint": "https://your-project.supabase.co",
+  "cloudPublishableKeyLabel": "Publishable key",
+  "cloudKeyHelp": "Use the publishable key (or a legacy anon key). Never paste a secret or service_role key.",
+  "cloudKeyShow": "Show key",
+  "cloudKeyHide": "Hide key",
+  "cloudSaveConnect": "Save and connect",
+  "cloudTestConnection": "Test connection",
+  "cloudTesting": "Testing…",
+  "cloudConnectionOk": "Connection successful",
+  "cloudConnectionInvalidKey": "The key was rejected. Check the publishable/anon key.",
+  "cloudConnectionNotFound": "Project not found. Check the URL.",
+  "cloudConnectionNetwork": "Cannot reach the server. Check the internet; a free project paused after inactivity can be restored from the Supabase dashboard.",
+  "cloudConnectionServer": "Supabase returned a server error. Try again shortly.",
+  "cloudCopySql": "Copy setup SQL",
+  "cloudSqlCopied": "SQL copied. Run it in Supabase → SQL Editor.",
+  "cloudSqlCopyFailed": "Could not copy the SQL.",
+  "cloudSetupGuide": "Setup guide",
+  "cloudGuideStep1": "Create a free project at supabase.com.",
+  "cloudGuideStep2": "Copy the Project URL and publishable key from Project Settings → API.",
+  "cloudGuideStep3": "Tap “Copy setup SQL” above, paste it into SQL Editor, and run it.",
+  "cloudGuideStep4": "Keep Email enabled under Authentication → Providers. Email confirmation can stay on or off.",
+  "cloudGuideStep5": "Save the URL and key here, then create an account or sign in.",
+  "cloudRemoveConfig": "Remove cloud configuration",
+  "cloudRemoveTitle": "Remove cloud configuration?",
+  "cloudRemoveBody": "The project URL and key will be deleted from this device. Backups already in the cloud are not deleted.",
+  "cloudRemoveConfirm": "Remove",
+  "cloudAccountTitle": "Cloud account",
+  "cloudSignedInAs": "Signed in as {email}",
+  "@cloudSignedInAs": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "cloudAccountHint": "You can sign in on another device with the same project.",
+  "cloudSignOut": "Sign out",
+  "cloudSignInTitle": "Sign in",
+  "cloudEmailLabel": "Email",
+  "cloudPasswordLabel": "Password",
+  "cloudSignIn": "Sign in",
+  "cloudCreateAccount": "Create account",
+  "cloudPasswordMin": "At least 6 characters",
+  "cloudConfirmEmail": "Check your email, then sign in.",
+  "cloudSignedUp": "Account created.",
+  "cloudSaved": "Cloud settings saved.",
+  "cloudSignedOut": "Signed out.",
+  "cloudConfigInvalidUrl": "URL must be https://<project>.supabase.co.",
+  "cloudConfigInvalidKey": "Enter a valid publishable or legacy anon key.",
+  "cloudConfigSecretKey": "Secret and service_role keys are not allowed.",
+  "cloudErrorInvalidCredentials": "Wrong email or password.",
+  "cloudErrorEmailNotConfirmed": "Confirm your email first, then sign in.",
+  "cloudErrorUserExists": "An account with this email already exists. Sign in instead.",
+  "cloudErrorWeakPassword": "Password is too weak; use at least 6 characters.",
+  "cloudErrorRateLimited": "Too many attempts. Wait a moment and try again.",
+  "cloudErrorNetwork": "No network, or the server cannot be reached.",
+  "cloudErrorServer": "The server returned an error. Try again shortly.",
+  "cloudErrorNotFound": "Project or service not found. Check the URL.",
+  "cloudErrorUnknown": "Something went wrong. Try again.",
+  "cloudErrorInvalidEmail": "Enter a valid email.",
+  "cloudErrorPasswordRequired": "Enter your password."
 }

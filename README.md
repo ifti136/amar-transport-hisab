@@ -88,6 +88,21 @@
 4. **Add Drivers:** Register regular drivers and set monthly salaries or trip allowance rates.
 5. **Create Initial Backup:** Go to `Settings (সেটিংস) → Backup & Restore (ব্যাকআপ ও রিস্টোর)` and create a safety backup.
 
+## Optional cloud backup (bring your own Supabase)
+
+Daily use needs no account. If you want cloud backups, create your own free
+Supabase project and open **Settings → Cloud backup → Supabase cloud**:
+
+1. Create a project at supabase.com.
+2. Copy its **Project URL** and **publishable** key (not a secret/service_role key).
+3. Tap **Copy setup SQL**, run it in the Supabase SQL Editor, then save the URL/key.
+4. Create an account and confirm the email if your project requires it.
+
+The app stores these values in Android Keystore-backed secure storage. No keys
+or secrets are bundled in the repository, and nothing is uploaded unless you
+sign in and choose to upload.
+
+
 ---
 
 ## 💾 Backup & Restore (ব্যাকআপ ও রিস্টোর)
