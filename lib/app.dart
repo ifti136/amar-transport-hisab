@@ -22,6 +22,7 @@ import 'features/backup/backup_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/settings/about_screen.dart';
 import 'features/settings/expense_categories_screen.dart';
+import 'features/cloud/cloud_backups_screen.dart';
 import 'features/cloud/cloud_setup_screen.dart';
 import 'features/drivers/driver_provider.dart';
 
@@ -146,11 +147,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/settings/cloud',
         builder: (context, state) => const CloudSetupScreen(),
       ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/settings/cloud/backups',
+        builder: (context, state) => const CloudBackupsScreen(),
+      ),
     ],
     errorBuilder: (context, state) => Scaffold(
       appBar: AppBar(title: const Text('Amar Transport Hisab')), // i18n-ignore
       body: Center(
-        child: Text(AppLocalizations.of(context)!.pageNotFound(state.error.toString())),
+        child: Text(
+            AppLocalizations.of(context)!.pageNotFound(state.error.toString())),
       ),
     ),
   );
@@ -231,7 +238,8 @@ class AmarTransportHisabApp extends ConsumerWidget {
       builder: (context, child) {
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(
-            textScaleFactor: MediaQuery.of(context).textScaleFactor.clamp(1.0, 1.3),
+            textScaleFactor:
+                MediaQuery.of(context).textScaleFactor.clamp(1.0, 1.3),
           ),
           child: AppLockOverlay(child: child ?? const SizedBox.shrink()),
         );
@@ -250,7 +258,8 @@ class AppLockOverlay extends ConsumerStatefulWidget {
   ConsumerState<AppLockOverlay> createState() => _AppLockOverlayState();
 }
 
-class _AppLockOverlayState extends ConsumerState<AppLockOverlay> with WidgetsBindingObserver {
+class _AppLockOverlayState extends ConsumerState<AppLockOverlay>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
@@ -338,7 +347,10 @@ class _AppLockOverlayState extends ConsumerState<AppLockOverlay> with WidgetsBin
                 const SizedBox(height: 24),
                 Text(
                   title,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),

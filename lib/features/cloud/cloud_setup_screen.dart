@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'cloud_config.dart';
 import 'cloud_controller.dart';
@@ -248,6 +249,15 @@ class _CloudSetupScreenState extends ConsumerState<CloudSetupScreen> {
         const SizedBox(height: 4),
         Text(l10n.cloudAccountHint,
             style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.tonalIcon(
+            onPressed: () => context.push('/settings/cloud/backups'),
+            icon: const Icon(Icons.cloud_sync_outlined),
+            label: Text(l10n.cloudBackupsOpen),
+          ),
+        ),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerRight,

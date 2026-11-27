@@ -97,10 +97,12 @@ Supabase project and open **Settings → Cloud backup → Supabase cloud**:
 2. Copy its **Project URL** and **publishable** key (not a secret/service_role key).
 3. Tap **Copy setup SQL**, run it in the Supabase SQL Editor, then save the URL/key.
 4. Create an account and confirm the email if your project requires it.
+5. Open **Cloud backups** to upload a backup, list older ones, or restore one.
+   Restore validates the file and saves a pre-restore snapshot first.
 
 The app stores these values in Android Keystore-backed secure storage. No keys
 or secrets are bundled in the repository, and nothing is uploaded unless you
-sign in and choose to upload.
+sign in and choose **Back up now**.
 
 
 ---

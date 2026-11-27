@@ -1,3 +1,18 @@
+## [1.4.1+24] — 2026-11-27
+
+Cloud backup upload, list, download and restore.
+
+- Signed-in users can open **Cloud backups** from Cloud setup or Settings and
+  upload a full JSON backup to `backups/<uid>/backup-<timestamp>.json`.
+- The list is newest-first, with restore and delete actions. Restore downloads
+  the file, runs the same validation as local restore, confirms with record
+  counts, and creates the existing pre-restore snapshot before replacing data.
+- Object names are restricted to `backup-*.json` without path separators, so a
+  remote name cannot escape the user's Storage folder.
+- Missing bucket/404 errors point back to the setup SQL. The old fake cloud
+  switch is replaced by a plain "Share backup file" action and a real Cloud
+  backups entry that appears only when signed in.
+
 ## [1.4.0+23] — 2026-11-22
 
 Optional Supabase cloud setup (bring your own project).

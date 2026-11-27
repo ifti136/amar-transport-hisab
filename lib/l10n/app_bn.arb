@@ -2139,5 +2139,36 @@
   "cloudErrorNotFound": "প্রজেক্ট বা সার্ভিস পাওয়া যায়নি। URL যাচাই করুন।",
   "cloudErrorUnknown": "কিছু ভুল হয়েছে। আবার চেষ্টা করুন।",
   "cloudErrorInvalidEmail": "সঠিক ইমেইল দিন।",
-  "cloudErrorPasswordRequired": "পাসওয়ার্ড দিন।"
+  "cloudErrorPasswordRequired": "পাসওয়ার্ড দিন।",
+  "cloudBackupsTitle": "ক্লাউড ব্যাকআপ",
+  "cloudBackupsUpload": "এখন ব্যাকআপ করুন",
+  "cloudBackupsUploading": "আপলোড হচ্ছে…",
+  "cloudBackupsUploadHint": "সম্পূর্ণ JSON ব্যাকআপ আপনার ব্যক্তিগত ফোল্ডারে আপলোড হবে।",
+  "cloudBackupsEmpty": "এখনো কোনো ক্লাউড ব্যাকআপ নেই।",
+  "cloudBackupsLoadFailed": "ক্লাউড ব্যাকআপ লোড করা যায়নি।",
+  "cloudBackupsUploadSuccess": "ব্যাকআপ আপলোড হয়েছে।",
+  "cloudBackupsUploadFailed": "আপলোড ব্যর্থ। সেটআপ SQL ও সংযোগ যাচাই করুন।",
+  "cloudBackupsBucketMissing": "ব্যাকআপ বাকেট পাওয়া যায়নি। Supabase-এ সেটআপ SQL চালান।",
+  "cloudBackupsDownloadFailed": "এই ব্যাকআপ ডাউনলোড করা যায়নি।",
+  "cloudBackupsRestore": "রিস্টোর",
+  "cloudBackupsDelete": "মুছুন",
+  "cloudBackupsDeleteTitle": "এই ক্লাউড ব্যাকআপ মুছবেন?",
+  "cloudBackupsDeleteBody": "এটি Supabase Storage থেকে ফাইলটি মুছে দেবে। আপনার লোকাল ডেটা অপরিবর্তিত থাকবে।",
+  "cloudBackupsDeleted": "ক্লাউড ব্যাকআপ মুছে ফেলা হয়েছে।",
+  "cloudBackupsDeleteFailed": "ব্যাকআপ মোছা যায়নি।",
+  "cloudBackupsRestoreSuccess": "ক্লাউড ব্যাকআপ রিস্টোর হয়েছে।",
+  "cloudBackupsRestoreInvalid": "এই ফাইলটি বৈধ ব্যাকআপ নয়।",
+  "cloudBackupsSignInRequired": "ক্লাউড ব্যাকআপ পরিচালনা করতে সাইন ইন করুন।",
+  "cloudBackupsOpenSetup": "ক্লাউড সেটআপ খুলুন",
+  "cloudBackupsRefresh": "রিফ্রেশ",
+  "cloudBackupsRestoreHint": "রিস্টোর করলে সব লোকাল ডেটা প্রতিস্থাপিত হবে; আগে একটি প্রি-রিস্টোর স্ন্যাপশট সেভ হবে।",
+  "cloudBackupsOpen": "ক্লাউড ব্যাকআপ",
+  "cloudBackupsSize": "{size} KB",
+  "@cloudBackupsSize": {
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  },
+  "shareBackupFailed": "ব্যাকআপ ফাইল শেয়ার করা যায়নি।",
+  "cloudBackupsRestoreFailed": "এই ব্যাকআপ রিস্টোর করা যায়নি।"
 }

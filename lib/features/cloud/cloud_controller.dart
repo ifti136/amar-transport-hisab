@@ -36,6 +36,7 @@ class CloudState {
   final bool ready;
   final CloudConfig? config;
   final String? email;
+  final String? userId;
   final bool busy;
   final CloudNotice? notice;
   final CloudError? error;
@@ -44,6 +45,7 @@ class CloudState {
     this.ready = false,
     this.config,
     this.email,
+    this.userId,
     this.busy = false,
     this.notice,
     this.error,
@@ -58,6 +60,7 @@ class CloudState {
     bool? ready,
     Object? config = _unset,
     Object? email = _unset,
+    Object? userId = _unset,
     bool? busy,
     Object? notice = _unset,
     Object? error = _unset,
@@ -66,6 +69,7 @@ class CloudState {
       ready: ready ?? this.ready,
       config: identical(config, _unset) ? this.config : config as CloudConfig?,
       email: identical(email, _unset) ? this.email : email as String?,
+      userId: identical(userId, _unset) ? this.userId : userId as String?,
       busy: busy ?? this.busy,
       notice: identical(notice, _unset) ? this.notice : notice as CloudNotice?,
       error: identical(error, _unset) ? this.error : error as CloudError?,
@@ -233,6 +237,7 @@ class CloudController extends StateNotifier<CloudState> {
         state = state.copyWith(
           busy: false,
           email: null,
+          userId: null,
           notice: CloudNotice.signedOut,
         );
       }
@@ -250,6 +255,8 @@ class CloudController extends StateNotifier<CloudState> {
       state = const CloudState(ready: true);
     }
   }
+
+  SupabaseClient? get client => _client;
 
   void clearFeedback() {
     if (!mounted) return;
@@ -297,6 +304,7 @@ class CloudController extends StateNotifier<CloudState> {
     state = state.copyWith(
       config: config,
       email: client.auth.currentUser?.email,
+      userId: client.auth.currentUser?.id,
       error: null,
     );
   }
@@ -315,11 +323,14 @@ class CloudController extends StateNotifier<CloudState> {
     final session = authState.session;
     if (session == null) {
       unawaited(_store.clearSession());
-      if (mounted) state = state.copyWith(email: null);
+      if (mounted) state = state.copyWith(email: null, userId: null);
       return;
     }
     unawaited(_store.saveSession(jsonEncode(session.toJson())));
-    if (mounted) state = state.copyWith(email: session.user.email);
+    if (mounted) {
+      state =
+          state.copyWith(email: session.user.email, userId: session.user.id);
+    }
   }
 
   CloudError _mapAuthError(Object error) {

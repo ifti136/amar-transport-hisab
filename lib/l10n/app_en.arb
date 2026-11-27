@@ -2147,5 +2147,36 @@
   "cloudErrorNotFound": "Project or service not found. Check the URL.",
   "cloudErrorUnknown": "Something went wrong. Try again.",
   "cloudErrorInvalidEmail": "Enter a valid email.",
-  "cloudErrorPasswordRequired": "Enter your password."
+  "cloudErrorPasswordRequired": "Enter your password.",
+  "cloudBackupsTitle": "Cloud backups",
+  "cloudBackupsUpload": "Back up now",
+  "cloudBackupsUploading": "Uploading…",
+  "cloudBackupsUploadHint": "A full JSON backup is uploaded to your private folder.",
+  "cloudBackupsEmpty": "No cloud backups yet.",
+  "cloudBackupsLoadFailed": "Could not load cloud backups.",
+  "cloudBackupsUploadSuccess": "Backup uploaded.",
+  "cloudBackupsUploadFailed": "Upload failed. Check the setup SQL and your connection.",
+  "cloudBackupsBucketMissing": "Backup bucket not found. Run the setup SQL in Supabase.",
+  "cloudBackupsDownloadFailed": "Could not download this backup.",
+  "cloudBackupsRestore": "Restore",
+  "cloudBackupsDelete": "Delete",
+  "cloudBackupsDeleteTitle": "Delete this cloud backup?",
+  "cloudBackupsDeleteBody": "This removes the file from Supabase Storage. Your local data is unchanged.",
+  "cloudBackupsDeleted": "Cloud backup deleted.",
+  "cloudBackupsDeleteFailed": "Could not delete the backup.",
+  "cloudBackupsRestoreSuccess": "Cloud backup restored.",
+  "cloudBackupsRestoreInvalid": "This file is not a valid backup.",
+  "cloudBackupsSignInRequired": "Sign in to manage cloud backups.",
+  "cloudBackupsOpenSetup": "Open cloud setup",
+  "cloudBackupsRefresh": "Refresh",
+  "cloudBackupsRestoreHint": "Restoring replaces all local data; a pre-restore snapshot is saved first.",
+  "cloudBackupsOpen": "Cloud backups",
+  "cloudBackupsSize": "{size} KB",
+  "@cloudBackupsSize": {
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  },
+  "shareBackupFailed": "Could not share the backup file.",
+  "cloudBackupsRestoreFailed": "Could not restore this backup."
 }

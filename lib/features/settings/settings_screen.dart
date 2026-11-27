@@ -22,8 +22,6 @@ class SettingsScreen extends ConsumerWidget {
     final appLockEnabled = ref.watch(appLockEnabledProvider);
     final expiryAlertsEnabled = ref.watch(expiryAlertsEnabledProvider);
     final expiryAlerts = ref.watch(vehicleExpiryAlertsListProvider);
-    final cloudBackupEnabled = ref.watch(cloudBackupEnabledProvider);
-    final lastCloudSync = ref.watch(cloudBackupLastSyncProvider);
     final cloud = ref.watch(cloudControllerProvider);
     final businessName = ref.watch(businessNameProvider);
 
@@ -270,49 +268,32 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => context.push('/settings/cloud'),
                 ),
                 const Divider(height: 1),
-                SwitchListTile(
-                  secondary: const Icon(Icons.cloud_upload_outlined, size: 28),
+                ListTile(
+                  leading: const Icon(Icons.share_outlined, size: 28),
                   title: Text(l10n.cloudBackupLabel,
                       style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(
-                    lastCloudSync != null
-                        ? '${l10n.cloudBackupDesc} (Last: $lastCloudSync)'
-                        : l10n.cloudBackupDesc,
-                  ),
-                  value: cloudBackupEnabled,
-                  onChanged: (val) {
-                    ref
-                        .read(cloudBackupEnabledProvider.notifier)
-                        .setEnabled(val);
+                  subtitle: Text(l10n.cloudBackupDesc),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    try {
+                      await CloudBackupService.shareBackupFile(ref);
+                    } catch (_) {
+                      if (context.mounted) {
+                        AppToast.showError(context, l10n.shareBackupFailed);
+                      }
+                    }
                   },
                 ),
-                if (cloudBackupEnabled)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            icon: const Icon(Icons.share_outlined),
-                            label: Text(l10n.cloudBackupExport),
-                            onPressed: () async {
-                              try {
-                                await CloudBackupService.shareBackupFile(ref);
-                              } catch (e) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                        content: Text(
-                                            'Export failed: $e')), // i18n-ignore
-                                  );
-                                }
-                              }
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
+                if (cloud.isSignedIn) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.cloud_sync_outlined, size: 28),
+                    title: Text(l10n.cloudBackupsOpen,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/settings/cloud/backups'),
                   ),
+                ],
               ],
             ),
           ),
