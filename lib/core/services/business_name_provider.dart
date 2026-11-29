@@ -28,7 +28,9 @@ class BusinessNameNotifier extends StateNotifier<String> {
 
     try {
       final db = _ref.read(databaseProvider);
-      final setting = await (db.select(db.appSettings)..where((t) => t.key.equals(kBusinessNameKey))).getSingleOrNull();
+      final setting = await (db.select(db.appSettings)
+            ..where((t) => t.key.equals(kBusinessNameKey)))
+          .getSingleOrNull();
       if (setting != null && setting.value.isNotEmpty) {
         state = setting.value;
         await prefs.setString(kBusinessNameKey, setting.value);
@@ -45,16 +47,19 @@ class BusinessNameNotifier extends StateNotifier<String> {
     try {
       final db = _ref.read(databaseProvider);
       await db.into(db.appSettings).insertOnConflictUpdate(
-        AppSettingsCompanion.insert(
-          key: kBusinessNameKey,
-          value: trimmed,
-        ),
-      );
+            AppSettingsCompanion.insert(
+              key: kBusinessNameKey,
+              value: trimmed,
+              updatedAt: Value(DateTime.now()),
+              dirty: const Value(true),
+            ),
+          );
     } catch (_) {}
   }
 }
 
-final businessNameProvider = StateNotifierProvider<BusinessNameNotifier, String>((ref) {
+final businessNameProvider =
+    StateNotifierProvider<BusinessNameNotifier, String>((ref) {
   final initial = ref.watch(initialBusinessNameProvider);
   return BusinessNameNotifier(ref, initial);
 });
@@ -77,8 +82,8 @@ class OnboardingCompletedNotifier extends StateNotifier<bool> {
   }
 }
 
-final onboardingCompletedStateProvider = StateNotifierProvider<OnboardingCompletedNotifier, bool>((ref) {
+final onboardingCompletedStateProvider =
+    StateNotifierProvider<OnboardingCompletedNotifier, bool>((ref) {
   final initial = ref.watch(initialOnboardingCompletedProvider);
   return OnboardingCompletedNotifier(initial);
 });
-

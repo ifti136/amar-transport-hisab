@@ -29,6 +29,8 @@ Trip trip({
     createdAt: day,
     updatedAt: day,
     deletedAt: deletedAt,
+    syncId: 'test-sync-$id',
+    dirty: true,
   );
 }
 

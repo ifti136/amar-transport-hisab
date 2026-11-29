@@ -31,6 +31,7 @@ class TripDao extends BaseDao<Trips, TripsCompanion> {
       'status': companion.status.valueOrNull,
       'created_at': companion.createdAt.valueOrNull?.toIso8601String(),
       'updated_at': companion.updatedAt.valueOrNull?.toIso8601String(),
+      'sync_id': companion.syncId.valueOrNull,
       'deleted_at': companion.deletedAt.valueOrNull?.toIso8601String(),
     };
   }
@@ -54,6 +55,7 @@ class TripDao extends BaseDao<Trips, TripsCompanion> {
       'status': row.status,
       'created_at': row.createdAt.toIso8601String(),
       'updated_at': row.updatedAt.toIso8601String(),
+      'sync_id': row.syncId,
       'deleted_at': row.deletedAt?.toIso8601String(),
     };
   }
@@ -240,6 +242,7 @@ class TripDao extends BaseDao<Trips, TripsCompanion> {
           tableName: 'customer_payments',
           rowId: payment.id,
           userNote: userNote ?? 'Trip cascade delete',
+          rowSyncId: payment.syncId,
         );
       }
 
@@ -254,6 +257,7 @@ class TripDao extends BaseDao<Trips, TripsCompanion> {
           tableName: 'fuel_records',
           rowId: fuelRecord.id,
           userNote: userNote ?? 'Trip cascade delete',
+          rowSyncId: fuelRecord.syncId,
         );
       }
 
@@ -267,6 +271,7 @@ class TripDao extends BaseDao<Trips, TripsCompanion> {
           tableName: 'expenses',
           rowId: expense.id,
           userNote: userNote ?? 'Trip cascade delete',
+          rowSyncId: expense.syncId,
         );
       }
 
@@ -280,6 +285,7 @@ class TripDao extends BaseDao<Trips, TripsCompanion> {
         tableName: 'trips',
         rowId: tripId,
         userNote: userNote ?? 'Trip deleted',
+        rowSyncId: (trip as dynamic).syncId as String?,
       );
     });
   }

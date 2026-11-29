@@ -12,12 +12,16 @@ abstract class BaseDao<T, C extends Insertable> {
   // Insert with audit logging
   Future<int> insertWithAudit(C companion, {String? userNote}) async {
     final id = await db.into(table).insert(companion);
+    final newRow = await getByIdIncludingDeleted(id);
+    final rowSyncId = _syncIdOf(newRow);
     final newValues = companionToMap(companion);
+    if (rowSyncId != null) newValues['sync_id'] = rowSyncId;
     await audit.logInsert(
       tableName: tableName,
       rowId: id,
       newValues: newValues,
       userNote: userNote,
+      rowSyncId: rowSyncId,
     );
     return id;
   }
@@ -53,6 +57,7 @@ abstract class BaseDao<T, C extends Insertable> {
       oldValues: oldValues,
       newValues: newValues,
       userNote: userNote,
+      rowSyncId: _syncIdOf(newRow) ?? _syncIdOf(oldRow),
     );
     return true;
   }
@@ -76,6 +81,7 @@ abstract class BaseDao<T, C extends Insertable> {
       tableName: tableName,
       rowId: id,
       userNote: userNote,
+      rowSyncId: _syncIdOf(oldRow),
     );
     return true;
   }
@@ -96,6 +102,7 @@ abstract class BaseDao<T, C extends Insertable> {
       rowId: id,
       oldValues: oldValues,
       userNote: userNote,
+      rowSyncId: _syncIdOf(oldRow),
     );
     return true;
   }
@@ -132,6 +139,11 @@ abstract class BaseDao<T, C extends Insertable> {
           ..where((t) =>
               ((t as dynamic).deletedAt as Expression<DateTime>).isNull()))
         .get();
+  }
+
+  String? _syncIdOf(dynamic row) {
+    if (row == null) return null;
+    return (row as dynamic).syncId as String?;
   }
 
   // Abstract getters to be implemented by subclasses

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:transport_hisab/core/db/database.dart';
@@ -224,14 +224,24 @@ void main() {
     expect(partyTrip.customerId, isNull);
     expect(partyTrip.customCustomerName, 'Direct Cash Party');
 
-    // 7. Verify PRAGMA user_version is updated to the current schema
+    // 7. Existing rows get cross-device ids and start dirty.
+    final migratedTrips = await appDb.select(appDb.trips).get();
+    expect(migratedTrips.first.syncId, isNotEmpty);
+    expect(migratedTrips.first.syncId.startsWith('legacy-'), isFalse);
+    expect(migratedTrips.first.dirty, isTrue);
+    expect(migratedTrips.first.syncedAt, isNull);
+    final migratedPayments = await appDb.select(appDb.customerPayments).get();
+    expect(migratedPayments.single.syncId, isNotEmpty);
+    expect(migratedPayments.single.dirty, isTrue);
+
+    // 8. Verify PRAGMA user_version is updated to the current schema
     final versionResult = rawDb.select('PRAGMA user_version');
-    expect(versionResult.first['user_version'], 6);
+    expect(versionResult.first['user_version'], 7);
 
     await appDb.close();
   });
 
-  test('Fresh installation creates all 12 tables and current schemaVersion',
+  test('Fresh installation creates all 13 tables and current schemaVersion',
       () async {
     final appDb = AppDatabase(NativeDatabase.memory());
 
@@ -242,7 +252,7 @@ void main() {
       ORDER BY name
     ''').get();
 
-    expect(tables.length, 12);
+    expect(tables.length, 13);
 
     final tripsCols =
         await appDb.customSelect('PRAGMA table_info(trips)').get();
@@ -255,7 +265,7 @@ void main() {
         ));
 
     final version = await appDb.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data['user_version'], 6);
+    expect(version.data['user_version'], 7);
 
     await appDb.close();
   });
@@ -303,7 +313,7 @@ void main() {
     expect(fuel.single.litresCenti, 1000);
 
     final version = await appDb.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data['user_version'], 6);
+    expect(version.data['user_version'], 7);
 
     await appDb.close();
   });
@@ -339,6 +349,79 @@ void main() {
           )),
       throwsA(isA<SqliteException>()),
     );
+
+    await appDb.close();
+  });
+
+  test('v7 dirty triggers mark normal edits but not sync writes', () async {
+    final appDb = AppDatabase(NativeDatabase.memory());
+    final id = await appDb.into(appDb.vehicles).insert(
+          VehiclesCompanion.insert(regNo: 'DHK-77-8899'),
+        );
+
+    var row = await (appDb.select(appDb.vehicles)
+          ..where((t) => t.id.equals(id)))
+        .getSingle();
+    expect(row.syncId, isNotEmpty);
+    expect(row.dirty, isTrue);
+
+    final firstSync = DateTime.now();
+    await (appDb.update(appDb.vehicles)..where((t) => t.id.equals(id))).write(
+      VehiclesCompanion(
+        dirty: const Value(false),
+        syncedAt: Value(firstSync),
+      ),
+    );
+    row = await (appDb.select(appDb.vehicles)..where((t) => t.id.equals(id)))
+        .getSingle();
+    expect(row.dirty, isFalse);
+
+    // A normal edit leaves dirty=0 and the same synced_at, so the trigger
+    // must put the row back in the push queue.
+    await (appDb.update(appDb.vehicles)..where((t) => t.id.equals(id))).write(
+      const VehiclesCompanion(regNo: Value('DHK-77-9900')),
+    );
+    row = await (appDb.select(appDb.vehicles)..where((t) => t.id.equals(id)))
+        .getSingle();
+    expect(row.dirty, isTrue);
+
+    // Sync marking a row clean must not immediately re-dirty it.
+    await (appDb.update(appDb.vehicles)..where((t) => t.id.equals(id))).write(
+      VehiclesCompanion(
+        dirty: const Value(false),
+        syncedAt: Value(DateTime.now()),
+      ),
+    );
+    row = await (appDb.select(appDb.vehicles)..where((t) => t.id.equals(id)))
+        .getSingle();
+    expect(row.dirty, isFalse);
+
+    await appDb.close();
+  });
+
+  test('app_settings syncs only business settings and tracks edits', () async {
+    final appDb = AppDatabase(NativeDatabase.memory());
+    await appDb.into(appDb.appSettings).insert(
+          AppSettingsCompanion.insert(
+            key: 'business_name',
+            value: 'Amar Transport',
+          ),
+        );
+
+    var setting = await (appDb.select(appDb.appSettings)
+          ..where((t) => t.key.equals('business_name')))
+        .getSingle();
+    expect(setting.dirty, isTrue);
+    expect(setting.updatedAt, isNotNull);
+
+    await (appDb.update(appDb.appSettings)
+          ..where((t) => t.key.equals('business_name')))
+        .write(const AppSettingsCompanion(value: Value('New Name')));
+    setting = await (appDb.select(appDb.appSettings)
+          ..where((t) => t.key.equals('business_name')))
+        .getSingle();
+    expect(setting.dirty, isTrue);
+    expect(setting.value, 'New Name');
 
     await appDb.close();
   });

@@ -12,19 +12,21 @@ class AuditService {
     required int rowId,
     required Map<String, dynamic> newValues,
     String? userNote,
+    String? rowSyncId,
   }) async {
     for (final entry in newValues.entries) {
       await db.into(db.auditLog).insert(
-        AuditLogCompanion.insert(
-          targetTable: tableName,
-          rowId: rowId,
-          fieldName: entry.key,
-          oldValue: const Value.absent(),
-          newValue: Value(entry.value.toString()),
-          action: 'insert',
-          userNote: Value(userNote),
-        ),
-      );
+            AuditLogCompanion.insert(
+              targetTable: tableName,
+              rowId: rowId,
+              fieldName: entry.key,
+              oldValue: const Value.absent(),
+              newValue: Value(entry.value.toString()),
+              action: 'insert',
+              userNote: Value(userNote),
+              rowSyncId: Value(rowSyncId),
+            ),
+          );
     }
   }
 
@@ -34,6 +36,7 @@ class AuditService {
     required Map<String, dynamic> oldValues,
     required Map<String, dynamic> newValues,
     String? userNote,
+    String? rowSyncId,
   }) async {
     final allKeys = <String>{...oldValues.keys, ...newValues.keys};
     for (final key in allKeys) {
@@ -41,16 +44,17 @@ class AuditService {
       final newVal = newValues[key];
       if (oldVal != newVal) {
         await db.into(db.auditLog).insert(
-          AuditLogCompanion.insert(
-            targetTable: tableName,
-            rowId: rowId,
-            fieldName: key,
-            oldValue: Value(oldVal?.toString()),
-            newValue: Value(newVal?.toString()),
-            action: 'update',
-            userNote: Value(userNote),
-          ),
-        );
+              AuditLogCompanion.insert(
+                targetTable: tableName,
+                rowId: rowId,
+                fieldName: key,
+                oldValue: Value(oldVal?.toString()),
+                newValue: Value(newVal?.toString()),
+                action: 'update',
+                userNote: Value(userNote),
+                rowSyncId: Value(rowSyncId),
+              ),
+            );
       }
     }
   }
@@ -60,19 +64,21 @@ class AuditService {
     required int rowId,
     required Map<String, dynamic> oldValues,
     String? userNote,
+    String? rowSyncId,
   }) async {
     for (final entry in oldValues.entries) {
       await db.into(db.auditLog).insert(
-        AuditLogCompanion.insert(
-          targetTable: tableName,
-          rowId: rowId,
-          fieldName: entry.key,
-          oldValue: Value(entry.value.toString()),
-          newValue: const Value.absent(),
-          action: 'delete',
-          userNote: Value(userNote),
-        ),
-      );
+            AuditLogCompanion.insert(
+              targetTable: tableName,
+              rowId: rowId,
+              fieldName: entry.key,
+              oldValue: Value(entry.value.toString()),
+              newValue: const Value.absent(),
+              action: 'delete',
+              userNote: Value(userNote),
+              rowSyncId: Value(rowSyncId),
+            ),
+          );
     }
   }
 
@@ -80,18 +86,20 @@ class AuditService {
     required String tableName,
     required int rowId,
     String? userNote,
+    String? rowSyncId,
   }) async {
     await db.into(db.auditLog).insert(
-      AuditLogCompanion.insert(
-        targetTable: tableName,
-        rowId: rowId,
-        fieldName: 'deletedAt',
-        oldValue: const Value.absent(),
-        newValue: Value(DateTime.now().toIso8601String()),
-        action: 'soft_delete',
-        userNote: Value(userNote),
-      ),
-    );
+          AuditLogCompanion.insert(
+            targetTable: tableName,
+            rowId: rowId,
+            fieldName: 'deletedAt',
+            oldValue: const Value.absent(),
+            newValue: Value(DateTime.now().toIso8601String()),
+            action: 'soft_delete',
+            userNote: Value(userNote),
+            rowSyncId: Value(rowSyncId),
+          ),
+        );
   }
 
   Future<List<AuditLogData>> getAuditLog({
@@ -99,7 +107,8 @@ class AuditService {
     required int rowId,
   }) async {
     return (db.select(db.auditLog)
-          ..where((t) => t.targetTable.equals(tableName) & t.rowId.equals(rowId))
+          ..where(
+              (t) => t.targetTable.equals(tableName) & t.rowId.equals(rowId))
           ..orderBy([(t) => OrderingTerm.desc(t.timestamp)]))
         .get();
   }

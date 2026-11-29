@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:transport_hisab/core/db/database.dart';
+import 'package:uuid/uuid.dart';
 import 'package:flutter/foundation.dart';
 
 /// Backup service for local backup/restore
@@ -45,6 +46,7 @@ class BackupService {
     final loanInstallments = await db.select(db.loanInstallments).get();
     final auditLog = await db.select(db.auditLog).get();
     final appSettings = await db.select(db.appSettings).get();
+    // sync_meta is local-only and deliberately not part of a user backup.
 
     return {
       'version': backupVersion,
@@ -91,11 +93,30 @@ class BackupService {
         }
         if (out['odometer'] == 0) out['odometer'] = null;
     }
+
+    // v7 sync fields. Restored rows are local edits until they are pushed.
+    if (table == 'app_settings') {
+      out.putIfAbsent('updatedAt', () => DateTime.now().toIso8601String());
+    } else {
+      final existing = out['syncId'];
+      if (existing is! String || existing.isEmpty) {
+        out['syncId'] = const Uuid().v4();
+      }
+    }
+    out['dirty'] = true;
+    out['syncedAt'] = null;
+    if (table == 'audit_log') {
+      out.putIfAbsent('rowSyncId', () => null);
+    }
     return out;
   }
 
   /// Restore from backup file
-  static Future<void> restoreBackup(AppDatabase db, File backupFile) async {
+  static Future<void> restoreBackup(
+    AppDatabase db,
+    File backupFile, {
+    bool createSnapshot = true,
+  }) async {
     final jsonString = await backupFile.readAsString();
     final backupData = jsonDecode(jsonString) as Map<String, dynamic>;
 
@@ -129,7 +150,7 @@ class BackupService {
     }
 
     // Create pre-restore snapshot
-    await createPreRestoreSnapshot(db);
+    if (createSnapshot) await createPreRestoreSnapshot(db);
 
     // Restore data in transaction
     await db.transaction(() async {
@@ -146,40 +167,39 @@ class BackupService {
       await db.delete(db.vehicles).go();
       await db.delete(db.auditLog).go();
       await db.delete(db.appSettings).go();
+      // A restored device must re-sync; never keep a stale cursor.
+      await db.delete(db.syncMeta).go();
 
       // Restore data (in dependency order)
       for (final r in (backupData['app_settings'] as List? ?? [])) {
-        await db
-            .into(db.appSettings)
-            .insert(AppSetting.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.appSettings).insert(AppSetting.fromJson(
+            normalizeBackupRow(
+                'app_settings', Map<String, dynamic>.from(r as Map))));
       }
       for (final r in (backupData['vehicles'] as List? ?? [])) {
-        await db
-            .into(db.vehicles)
-            .insert(Vehicle.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.vehicles).insert(Vehicle.fromJson(normalizeBackupRow(
+            'vehicles', Map<String, dynamic>.from(r as Map))));
       }
       for (final r in (backupData['drivers'] as List? ?? [])) {
-        await db
-            .into(db.drivers)
-            .insert(Driver.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.drivers).insert(Driver.fromJson(normalizeBackupRow(
+            'drivers', Map<String, dynamic>.from(r as Map))));
       }
       for (final r in (backupData['customers'] as List? ?? [])) {
-        await db
-            .into(db.customers)
-            .insert(Customer.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.customers).insert(Customer.fromJson(normalizeBackupRow(
+            'customers', Map<String, dynamic>.from(r as Map))));
       }
       for (final r in (backupData['trips'] as List? ?? [])) {
         await db.into(db.trips).insert(Trip.fromJson(
             normalizeBackupRow('trips', Map<String, dynamic>.from(r as Map))));
       }
       for (final r in (backupData['customer_payments'] as List? ?? [])) {
-        await db.into(db.customerPayments).insert(
-            CustomerPayment.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.customerPayments).insert(CustomerPayment.fromJson(
+            normalizeBackupRow(
+                'customer_payments', Map<String, dynamic>.from(r as Map))));
       }
       for (final r in (backupData['expenses'] as List? ?? [])) {
-        await db
-            .into(db.expenses)
-            .insert(Expense.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.expenses).insert(Expense.fromJson(normalizeBackupRow(
+            'expenses', Map<String, dynamic>.from(r as Map))));
       }
       for (final r in (backupData['fuel_records'] as List? ?? [])) {
         await db.into(db.fuelRecords).insert(FuelRecord.fromJson(
@@ -187,22 +207,24 @@ class BackupService {
                 'fuel_records', Map<String, dynamic>.from(r as Map))));
       }
       for (final r in (backupData['driver_transactions'] as List? ?? [])) {
-        await db.into(db.driverTransactions).insert(
-            DriverTransaction.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.driverTransactions).insert(DriverTransaction.fromJson(
+            normalizeBackupRow(
+                'driver_transactions', Map<String, dynamic>.from(r as Map))));
       }
       for (final r in (backupData['vehicle_loans'] as List? ?? [])) {
-        await db
-            .into(db.vehicleLoans)
-            .insert(VehicleLoan.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.vehicleLoans).insert(VehicleLoan.fromJson(
+            normalizeBackupRow(
+                'vehicle_loans', Map<String, dynamic>.from(r as Map))));
       }
       for (final r in (backupData['loan_installments'] as List? ?? [])) {
-        await db.into(db.loanInstallments).insert(
-            LoanInstallment.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.loanInstallments).insert(LoanInstallment.fromJson(
+            normalizeBackupRow(
+                'loan_installments', Map<String, dynamic>.from(r as Map))));
       }
       for (final r in (backupData['audit_log'] as List? ?? [])) {
-        await db
-            .into(db.auditLog)
-            .insert(AuditLogData.fromJson(Map<String, dynamic>.from(r as Map)));
+        await db.into(db.auditLog).insert(AuditLogData.fromJson(
+            normalizeBackupRow(
+                'audit_log', Map<String, dynamic>.from(r as Map))));
       }
     });
   }

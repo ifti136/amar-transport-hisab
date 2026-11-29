@@ -22,6 +22,7 @@ class CustomerDao extends BaseDao<Customers, CustomersCompanion> {
       'opening_balance_paisa': companion.openingBalancePaisa.valueOrNull,
       'created_at': companion.createdAt.valueOrNull?.toIso8601String(),
       'updated_at': companion.updatedAt.valueOrNull?.toIso8601String(),
+      'sync_id': companion.syncId.valueOrNull,
       'deleted_at': companion.deletedAt.valueOrNull?.toIso8601String(),
     };
   }
@@ -35,6 +36,7 @@ class CustomerDao extends BaseDao<Customers, CustomersCompanion> {
       'opening_balance_paisa': row.openingBalancePaisa,
       'created_at': row.createdAt.toIso8601String(),
       'updated_at': row.updatedAt.toIso8601String(),
+      'sync_id': row.syncId,
       'deleted_at': row.deletedAt?.toIso8601String(),
     };
   }
@@ -56,8 +58,8 @@ class CustomerDao extends BaseDao<Customers, CustomersCompanion> {
 
   Future<List<Trip>> _customerTrips(int customerId) async {
     return (db.select(db.trips)
-          ..where((t) =>
-              t.customerId.equals(customerId) & t.deletedAt.isNull()))
+          ..where(
+              (t) => t.customerId.equals(customerId) & t.deletedAt.isNull()))
         .get();
   }
 
@@ -71,8 +73,7 @@ class CustomerDao extends BaseDao<Customers, CustomersCompanion> {
     if (ids.isEmpty) {
       query.where((t) => t.customerId.equals(customerId));
     } else {
-      query.where((t) =>
-          t.customerId.equals(customerId) | t.tripId.isIn(ids));
+      query.where((t) => t.customerId.equals(customerId) | t.tripId.isIn(ids));
     }
     return query.get();
   }

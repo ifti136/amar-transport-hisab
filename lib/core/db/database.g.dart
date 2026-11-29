@@ -80,6 +80,28 @@ class $VehiclesTable extends Vehicles with TableInfo<$VehiclesTable, Vehicle> {
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
       'deleted_at', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => const Uuid().v4());
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("dirty" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -91,7 +113,10 @@ class $VehiclesTable extends Vehicles with TableInfo<$VehiclesTable, Vehicle> {
         status,
         createdAt,
         updatedAt,
-        deletedAt
+        deletedAt,
+        syncId,
+        dirty,
+        syncedAt
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -148,6 +173,18 @@ class $VehiclesTable extends Vehicles with TableInfo<$VehiclesTable, Vehicle> {
       context.handle(_deletedAtMeta,
           deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
     return context;
   }
 
@@ -177,6 +214,12 @@ class $VehiclesTable extends Vehicles with TableInfo<$VehiclesTable, Vehicle> {
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       deletedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
     );
   }
 
@@ -197,6 +240,9 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final String syncId;
+  final bool dirty;
+  final DateTime? syncedAt;
   const Vehicle(
       {required this.id,
       required this.regNo,
@@ -207,7 +253,10 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       required this.status,
       required this.createdAt,
       required this.updatedAt,
-      this.deletedAt});
+      this.deletedAt,
+      required this.syncId,
+      required this.dirty,
+      this.syncedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -228,6 +277,11 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['sync_id'] = Variable<String>(syncId);
+    map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
     }
     return map;
   }
@@ -252,6 +306,11 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      syncId: Value(syncId),
+      dirty: Value(dirty),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
     );
   }
 
@@ -269,6 +328,9 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      syncId: serializer.fromJson<String>(json['syncId']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
     );
   }
   @override
@@ -285,6 +347,9 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'syncId': serializer.toJson<String>(syncId),
+      'dirty': serializer.toJson<bool>(dirty),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
     };
   }
 
@@ -298,7 +363,10 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
           String? status,
           DateTime? createdAt,
           DateTime? updatedAt,
-          Value<DateTime?> deletedAt = const Value.absent()}) =>
+          Value<DateTime?> deletedAt = const Value.absent(),
+          String? syncId,
+          bool? dirty,
+          Value<DateTime?> syncedAt = const Value.absent()}) =>
       Vehicle(
         id: id ?? this.id,
         regNo: regNo ?? this.regNo,
@@ -313,6 +381,9 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        syncId: syncId ?? this.syncId,
+        dirty: dirty ?? this.dirty,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
       );
   Vehicle copyWithCompanion(VehiclesCompanion data) {
     return Vehicle(
@@ -330,6 +401,9 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
     );
   }
 
@@ -345,14 +419,29 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
           ..write('status: $status, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, regNo, type, insuranceExpiry,
-      fitnessExpiry, taxExpiry, status, createdAt, updatedAt, deletedAt);
+  int get hashCode => Object.hash(
+      id,
+      regNo,
+      type,
+      insuranceExpiry,
+      fitnessExpiry,
+      taxExpiry,
+      status,
+      createdAt,
+      updatedAt,
+      deletedAt,
+      syncId,
+      dirty,
+      syncedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -366,7 +455,10 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
           other.status == this.status &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.syncId == this.syncId &&
+          other.dirty == this.dirty &&
+          other.syncedAt == this.syncedAt);
 }
 
 class VehiclesCompanion extends UpdateCompanion<Vehicle> {
@@ -380,6 +472,9 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<String> syncId;
+  final Value<bool> dirty;
+  final Value<DateTime?> syncedAt;
   const VehiclesCompanion({
     this.id = const Value.absent(),
     this.regNo = const Value.absent(),
@@ -391,6 +486,9 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   });
   VehiclesCompanion.insert({
     this.id = const Value.absent(),
@@ -403,6 +501,9 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   }) : regNo = Value(regNo);
   static Insertable<Vehicle> custom({
     Expression<int>? id,
@@ -415,6 +516,9 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? syncId,
+    Expression<bool>? dirty,
+    Expression<DateTime>? syncedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -427,6 +531,9 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncId != null) 'sync_id': syncId,
+      if (dirty != null) 'dirty': dirty,
+      if (syncedAt != null) 'synced_at': syncedAt,
     });
   }
 
@@ -440,7 +547,10 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
       Value<String>? status,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
-      Value<DateTime?>? deletedAt}) {
+      Value<DateTime?>? deletedAt,
+      Value<String>? syncId,
+      Value<bool>? dirty,
+      Value<DateTime?>? syncedAt}) {
     return VehiclesCompanion(
       id: id ?? this.id,
       regNo: regNo ?? this.regNo,
@@ -452,6 +562,9 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      syncId: syncId ?? this.syncId,
+      dirty: dirty ?? this.dirty,
+      syncedAt: syncedAt ?? this.syncedAt,
     );
   }
 
@@ -488,6 +601,15 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
     return map;
   }
 
@@ -503,7 +625,10 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
           ..write('status: $status, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -580,6 +705,28 @@ class $DriversTable extends Drivers with TableInfo<$DriversTable, Driver> {
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
       'deleted_at', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => const Uuid().v4());
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("dirty" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -590,7 +737,10 @@ class $DriversTable extends Drivers with TableInfo<$DriversTable, Driver> {
         joinedDate,
         createdAt,
         updatedAt,
-        deletedAt
+        deletedAt,
+        syncId,
+        dirty,
+        syncedAt
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -647,6 +797,18 @@ class $DriversTable extends Drivers with TableInfo<$DriversTable, Driver> {
       context.handle(_deletedAtMeta,
           deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
     return context;
   }
 
@@ -674,6 +836,12 @@ class $DriversTable extends Drivers with TableInfo<$DriversTable, Driver> {
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       deletedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
     );
   }
 
@@ -693,6 +861,9 @@ class Driver extends DataClass implements Insertable<Driver> {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final String syncId;
+  final bool dirty;
+  final DateTime? syncedAt;
   const Driver(
       {required this.id,
       required this.name,
@@ -702,7 +873,10 @@ class Driver extends DataClass implements Insertable<Driver> {
       required this.joinedDate,
       required this.createdAt,
       required this.updatedAt,
-      this.deletedAt});
+      this.deletedAt,
+      required this.syncId,
+      required this.dirty,
+      this.syncedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -718,6 +892,11 @@ class Driver extends DataClass implements Insertable<Driver> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['sync_id'] = Variable<String>(syncId);
+    map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
     }
     return map;
   }
@@ -736,6 +915,11 @@ class Driver extends DataClass implements Insertable<Driver> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      syncId: Value(syncId),
+      dirty: Value(dirty),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
     );
   }
 
@@ -752,6 +936,9 @@ class Driver extends DataClass implements Insertable<Driver> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      syncId: serializer.fromJson<String>(json['syncId']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
     );
   }
   @override
@@ -767,6 +954,9 @@ class Driver extends DataClass implements Insertable<Driver> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'syncId': serializer.toJson<String>(syncId),
+      'dirty': serializer.toJson<bool>(dirty),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
     };
   }
 
@@ -779,7 +969,10 @@ class Driver extends DataClass implements Insertable<Driver> {
           DateTime? joinedDate,
           DateTime? createdAt,
           DateTime? updatedAt,
-          Value<DateTime?> deletedAt = const Value.absent()}) =>
+          Value<DateTime?> deletedAt = const Value.absent(),
+          String? syncId,
+          bool? dirty,
+          Value<DateTime?> syncedAt = const Value.absent()}) =>
       Driver(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -790,6 +983,9 @@ class Driver extends DataClass implements Insertable<Driver> {
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        syncId: syncId ?? this.syncId,
+        dirty: dirty ?? this.dirty,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
       );
   Driver copyWithCompanion(DriversCompanion data) {
     return Driver(
@@ -805,6 +1001,9 @@ class Driver extends DataClass implements Insertable<Driver> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
     );
   }
 
@@ -819,14 +1018,17 @@ class Driver extends DataClass implements Insertable<Driver> {
           ..write('joinedDate: $joinedDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode => Object.hash(id, name, phone, monthlySalaryPaisa, status,
-      joinedDate, createdAt, updatedAt, deletedAt);
+      joinedDate, createdAt, updatedAt, deletedAt, syncId, dirty, syncedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -839,7 +1041,10 @@ class Driver extends DataClass implements Insertable<Driver> {
           other.joinedDate == this.joinedDate &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.syncId == this.syncId &&
+          other.dirty == this.dirty &&
+          other.syncedAt == this.syncedAt);
 }
 
 class DriversCompanion extends UpdateCompanion<Driver> {
@@ -852,6 +1057,9 @@ class DriversCompanion extends UpdateCompanion<Driver> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<String> syncId;
+  final Value<bool> dirty;
+  final Value<DateTime?> syncedAt;
   const DriversCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -862,6 +1070,9 @@ class DriversCompanion extends UpdateCompanion<Driver> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   });
   DriversCompanion.insert({
     this.id = const Value.absent(),
@@ -873,6 +1084,9 @@ class DriversCompanion extends UpdateCompanion<Driver> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   })  : name = Value(name),
         monthlySalaryPaisa = Value(monthlySalaryPaisa),
         joinedDate = Value(joinedDate);
@@ -886,6 +1100,9 @@ class DriversCompanion extends UpdateCompanion<Driver> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? syncId,
+    Expression<bool>? dirty,
+    Expression<DateTime>? syncedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -898,6 +1115,9 @@ class DriversCompanion extends UpdateCompanion<Driver> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncId != null) 'sync_id': syncId,
+      if (dirty != null) 'dirty': dirty,
+      if (syncedAt != null) 'synced_at': syncedAt,
     });
   }
 
@@ -910,7 +1130,10 @@ class DriversCompanion extends UpdateCompanion<Driver> {
       Value<DateTime>? joinedDate,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
-      Value<DateTime?>? deletedAt}) {
+      Value<DateTime?>? deletedAt,
+      Value<String>? syncId,
+      Value<bool>? dirty,
+      Value<DateTime?>? syncedAt}) {
     return DriversCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
@@ -921,6 +1144,9 @@ class DriversCompanion extends UpdateCompanion<Driver> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      syncId: syncId ?? this.syncId,
+      dirty: dirty ?? this.dirty,
+      syncedAt: syncedAt ?? this.syncedAt,
     );
   }
 
@@ -954,6 +1180,15 @@ class DriversCompanion extends UpdateCompanion<Driver> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
     return map;
   }
 
@@ -968,7 +1203,10 @@ class DriversCompanion extends UpdateCompanion<Driver> {
           ..write('joinedDate: $joinedDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -1032,9 +1270,41 @@ class $CustomersTable extends Customers
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
       'deleted_at', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, name, phone, openingBalancePaisa, createdAt, updatedAt, deletedAt];
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => const Uuid().v4());
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("dirty" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        name,
+        phone,
+        openingBalancePaisa,
+        createdAt,
+        updatedAt,
+        deletedAt,
+        syncId,
+        dirty,
+        syncedAt
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1076,6 +1346,18 @@ class $CustomersTable extends Customers
       context.handle(_deletedAtMeta,
           deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
     return context;
   }
 
@@ -1099,6 +1381,12 @@ class $CustomersTable extends Customers
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       deletedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
     );
   }
 
@@ -1116,6 +1404,9 @@ class Customer extends DataClass implements Insertable<Customer> {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final String syncId;
+  final bool dirty;
+  final DateTime? syncedAt;
   const Customer(
       {required this.id,
       required this.name,
@@ -1123,7 +1414,10 @@ class Customer extends DataClass implements Insertable<Customer> {
       required this.openingBalancePaisa,
       required this.createdAt,
       required this.updatedAt,
-      this.deletedAt});
+      this.deletedAt,
+      required this.syncId,
+      required this.dirty,
+      this.syncedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -1137,6 +1431,11 @@ class Customer extends DataClass implements Insertable<Customer> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['sync_id'] = Variable<String>(syncId);
+    map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
     }
     return map;
   }
@@ -1153,6 +1452,11 @@ class Customer extends DataClass implements Insertable<Customer> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      syncId: Value(syncId),
+      dirty: Value(dirty),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
     );
   }
 
@@ -1168,6 +1472,9 @@ class Customer extends DataClass implements Insertable<Customer> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      syncId: serializer.fromJson<String>(json['syncId']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
     );
   }
   @override
@@ -1181,6 +1488,9 @@ class Customer extends DataClass implements Insertable<Customer> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'syncId': serializer.toJson<String>(syncId),
+      'dirty': serializer.toJson<bool>(dirty),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
     };
   }
 
@@ -1191,7 +1501,10 @@ class Customer extends DataClass implements Insertable<Customer> {
           int? openingBalancePaisa,
           DateTime? createdAt,
           DateTime? updatedAt,
-          Value<DateTime?> deletedAt = const Value.absent()}) =>
+          Value<DateTime?> deletedAt = const Value.absent(),
+          String? syncId,
+          bool? dirty,
+          Value<DateTime?> syncedAt = const Value.absent()}) =>
       Customer(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -1200,6 +1513,9 @@ class Customer extends DataClass implements Insertable<Customer> {
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        syncId: syncId ?? this.syncId,
+        dirty: dirty ?? this.dirty,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
       );
   Customer copyWithCompanion(CustomersCompanion data) {
     return Customer(
@@ -1212,6 +1528,9 @@ class Customer extends DataClass implements Insertable<Customer> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
     );
   }
 
@@ -1224,14 +1543,17 @@ class Customer extends DataClass implements Insertable<Customer> {
           ..write('openingBalancePaisa: $openingBalancePaisa, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-      id, name, phone, openingBalancePaisa, createdAt, updatedAt, deletedAt);
+  int get hashCode => Object.hash(id, name, phone, openingBalancePaisa,
+      createdAt, updatedAt, deletedAt, syncId, dirty, syncedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1242,7 +1564,10 @@ class Customer extends DataClass implements Insertable<Customer> {
           other.openingBalancePaisa == this.openingBalancePaisa &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.syncId == this.syncId &&
+          other.dirty == this.dirty &&
+          other.syncedAt == this.syncedAt);
 }
 
 class CustomersCompanion extends UpdateCompanion<Customer> {
@@ -1253,6 +1578,9 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<String> syncId;
+  final Value<bool> dirty;
+  final Value<DateTime?> syncedAt;
   const CustomersCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -1261,6 +1589,9 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   });
   CustomersCompanion.insert({
     this.id = const Value.absent(),
@@ -1270,6 +1601,9 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   }) : name = Value(name);
   static Insertable<Customer> custom({
     Expression<int>? id,
@@ -1279,6 +1613,9 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? syncId,
+    Expression<bool>? dirty,
+    Expression<DateTime>? syncedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1289,6 +1626,9 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncId != null) 'sync_id': syncId,
+      if (dirty != null) 'dirty': dirty,
+      if (syncedAt != null) 'synced_at': syncedAt,
     });
   }
 
@@ -1299,7 +1639,10 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
       Value<int>? openingBalancePaisa,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
-      Value<DateTime?>? deletedAt}) {
+      Value<DateTime?>? deletedAt,
+      Value<String>? syncId,
+      Value<bool>? dirty,
+      Value<DateTime?>? syncedAt}) {
     return CustomersCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
@@ -1308,6 +1651,9 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      syncId: syncId ?? this.syncId,
+      dirty: dirty ?? this.dirty,
+      syncedAt: syncedAt ?? this.syncedAt,
     );
   }
 
@@ -1335,6 +1681,15 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
     return map;
   }
 
@@ -1347,7 +1702,10 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
           ..write('openingBalancePaisa: $openingBalancePaisa, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -1495,6 +1853,28 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
       'deleted_at', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => const Uuid().v4());
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("dirty" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -1513,7 +1893,10 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
         status,
         createdAt,
         updatedAt,
-        deletedAt
+        deletedAt,
+        syncId,
+        dirty,
+        syncedAt
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1614,6 +1997,18 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
       context.handle(_deletedAtMeta,
           deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
     return context;
   }
 
@@ -1657,6 +2052,12 @@ class $TripsTable extends Trips with TableInfo<$TripsTable, Trip> {
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       deletedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
     );
   }
 
@@ -1684,6 +2085,9 @@ class Trip extends DataClass implements Insertable<Trip> {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final String syncId;
+  final bool dirty;
+  final DateTime? syncedAt;
   const Trip(
       {required this.id,
       required this.vehicleId,
@@ -1701,7 +2105,10 @@ class Trip extends DataClass implements Insertable<Trip> {
       required this.status,
       required this.createdAt,
       required this.updatedAt,
-      this.deletedAt});
+      this.deletedAt,
+      required this.syncId,
+      required this.dirty,
+      this.syncedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -1735,6 +2142,11 @@ class Trip extends DataClass implements Insertable<Trip> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['sync_id'] = Variable<String>(syncId);
+    map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
     }
     return map;
   }
@@ -1771,6 +2183,11 @@ class Trip extends DataClass implements Insertable<Trip> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      syncId: Value(syncId),
+      dirty: Value(dirty),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
     );
   }
 
@@ -1796,6 +2213,9 @@ class Trip extends DataClass implements Insertable<Trip> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      syncId: serializer.fromJson<String>(json['syncId']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
     );
   }
   @override
@@ -1819,6 +2239,9 @@ class Trip extends DataClass implements Insertable<Trip> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'syncId': serializer.toJson<String>(syncId),
+      'dirty': serializer.toJson<bool>(dirty),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
     };
   }
 
@@ -1839,7 +2262,10 @@ class Trip extends DataClass implements Insertable<Trip> {
           String? status,
           DateTime? createdAt,
           DateTime? updatedAt,
-          Value<DateTime?> deletedAt = const Value.absent()}) =>
+          Value<DateTime?> deletedAt = const Value.absent(),
+          String? syncId,
+          bool? dirty,
+          Value<DateTime?> syncedAt = const Value.absent()}) =>
       Trip(
         id: id ?? this.id,
         vehicleId: vehicleId ?? this.vehicleId,
@@ -1860,6 +2286,9 @@ class Trip extends DataClass implements Insertable<Trip> {
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        syncId: syncId ?? this.syncId,
+        dirty: dirty ?? this.dirty,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
       );
   Trip copyWithCompanion(TripsCompanion data) {
     return Trip(
@@ -1891,6 +2320,9 @@ class Trip extends DataClass implements Insertable<Trip> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
     );
   }
 
@@ -1913,7 +2345,10 @@ class Trip extends DataClass implements Insertable<Trip> {
           ..write('status: $status, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -1936,7 +2371,10 @@ class Trip extends DataClass implements Insertable<Trip> {
       status,
       createdAt,
       updatedAt,
-      deletedAt);
+      deletedAt,
+      syncId,
+      dirty,
+      syncedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1957,7 +2395,10 @@ class Trip extends DataClass implements Insertable<Trip> {
           other.status == this.status &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.syncId == this.syncId &&
+          other.dirty == this.dirty &&
+          other.syncedAt == this.syncedAt);
 }
 
 class TripsCompanion extends UpdateCompanion<Trip> {
@@ -1978,6 +2419,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<String> syncId;
+  final Value<bool> dirty;
+  final Value<DateTime?> syncedAt;
   const TripsCompanion({
     this.id = const Value.absent(),
     this.vehicleId = const Value.absent(),
@@ -1996,6 +2440,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   });
   TripsCompanion.insert({
     this.id = const Value.absent(),
@@ -2015,6 +2462,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   })  : vehicleId = Value(vehicleId),
         driverId = Value(driverId),
         tripDate = Value(tripDate),
@@ -2037,6 +2487,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? syncId,
+    Expression<bool>? dirty,
+    Expression<DateTime>? syncedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2057,6 +2510,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncId != null) 'sync_id': syncId,
+      if (dirty != null) 'dirty': dirty,
+      if (syncedAt != null) 'synced_at': syncedAt,
     });
   }
 
@@ -2077,7 +2533,10 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       Value<String>? status,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
-      Value<DateTime?>? deletedAt}) {
+      Value<DateTime?>? deletedAt,
+      Value<String>? syncId,
+      Value<bool>? dirty,
+      Value<DateTime?>? syncedAt}) {
     return TripsCompanion(
       id: id ?? this.id,
       vehicleId: vehicleId ?? this.vehicleId,
@@ -2096,6 +2555,9 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      syncId: syncId ?? this.syncId,
+      dirty: dirty ?? this.dirty,
+      syncedAt: syncedAt ?? this.syncedAt,
     );
   }
 
@@ -2153,6 +2615,15 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
     return map;
   }
 
@@ -2175,7 +2646,10 @@ class TripsCompanion extends UpdateCompanion<Trip> {
           ..write('status: $status, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -2254,6 +2728,28 @@ class $CustomerPaymentsTable extends CustomerPayments
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
       'deleted_at', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => const Uuid().v4());
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("dirty" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -2264,7 +2760,10 @@ class $CustomerPaymentsTable extends CustomerPayments
         note,
         createdAt,
         updatedAt,
-        deletedAt
+        deletedAt,
+        syncId,
+        dirty,
+        syncedAt
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2323,6 +2822,18 @@ class $CustomerPaymentsTable extends CustomerPayments
       context.handle(_deletedAtMeta,
           deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
     return context;
   }
 
@@ -2350,6 +2861,12 @@ class $CustomerPaymentsTable extends CustomerPayments
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       deletedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
     );
   }
 
@@ -2369,6 +2886,9 @@ class CustomerPayment extends DataClass implements Insertable<CustomerPayment> {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final String syncId;
+  final bool dirty;
+  final DateTime? syncedAt;
   const CustomerPayment(
       {required this.id,
       required this.tripId,
@@ -2378,7 +2898,10 @@ class CustomerPayment extends DataClass implements Insertable<CustomerPayment> {
       this.note,
       required this.createdAt,
       required this.updatedAt,
-      this.deletedAt});
+      this.deletedAt,
+      required this.syncId,
+      required this.dirty,
+      this.syncedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -2396,6 +2919,11 @@ class CustomerPayment extends DataClass implements Insertable<CustomerPayment> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['sync_id'] = Variable<String>(syncId);
+    map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
     }
     return map;
   }
@@ -2415,6 +2943,11 @@ class CustomerPayment extends DataClass implements Insertable<CustomerPayment> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      syncId: Value(syncId),
+      dirty: Value(dirty),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
     );
   }
 
@@ -2431,6 +2964,9 @@ class CustomerPayment extends DataClass implements Insertable<CustomerPayment> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      syncId: serializer.fromJson<String>(json['syncId']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
     );
   }
   @override
@@ -2446,6 +2982,9 @@ class CustomerPayment extends DataClass implements Insertable<CustomerPayment> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'syncId': serializer.toJson<String>(syncId),
+      'dirty': serializer.toJson<bool>(dirty),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
     };
   }
 
@@ -2458,7 +2997,10 @@ class CustomerPayment extends DataClass implements Insertable<CustomerPayment> {
           Value<String?> note = const Value.absent(),
           DateTime? createdAt,
           DateTime? updatedAt,
-          Value<DateTime?> deletedAt = const Value.absent()}) =>
+          Value<DateTime?> deletedAt = const Value.absent(),
+          String? syncId,
+          bool? dirty,
+          Value<DateTime?> syncedAt = const Value.absent()}) =>
       CustomerPayment(
         id: id ?? this.id,
         tripId: tripId ?? this.tripId,
@@ -2469,6 +3011,9 @@ class CustomerPayment extends DataClass implements Insertable<CustomerPayment> {
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        syncId: syncId ?? this.syncId,
+        dirty: dirty ?? this.dirty,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
       );
   CustomerPayment copyWithCompanion(CustomerPaymentsCompanion data) {
     return CustomerPayment(
@@ -2484,6 +3029,9 @@ class CustomerPayment extends DataClass implements Insertable<CustomerPayment> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
     );
   }
 
@@ -2498,14 +3046,28 @@ class CustomerPayment extends DataClass implements Insertable<CustomerPayment> {
           ..write('note: $note, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, tripId, customerId, amountPaisa,
-      paymentDate, note, createdAt, updatedAt, deletedAt);
+  int get hashCode => Object.hash(
+      id,
+      tripId,
+      customerId,
+      amountPaisa,
+      paymentDate,
+      note,
+      createdAt,
+      updatedAt,
+      deletedAt,
+      syncId,
+      dirty,
+      syncedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2518,7 +3080,10 @@ class CustomerPayment extends DataClass implements Insertable<CustomerPayment> {
           other.note == this.note &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.syncId == this.syncId &&
+          other.dirty == this.dirty &&
+          other.syncedAt == this.syncedAt);
 }
 
 class CustomerPaymentsCompanion extends UpdateCompanion<CustomerPayment> {
@@ -2531,6 +3096,9 @@ class CustomerPaymentsCompanion extends UpdateCompanion<CustomerPayment> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<String> syncId;
+  final Value<bool> dirty;
+  final Value<DateTime?> syncedAt;
   const CustomerPaymentsCompanion({
     this.id = const Value.absent(),
     this.tripId = const Value.absent(),
@@ -2541,6 +3109,9 @@ class CustomerPaymentsCompanion extends UpdateCompanion<CustomerPayment> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   });
   CustomerPaymentsCompanion.insert({
     this.id = const Value.absent(),
@@ -2552,6 +3123,9 @@ class CustomerPaymentsCompanion extends UpdateCompanion<CustomerPayment> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   })  : tripId = Value(tripId),
         amountPaisa = Value(amountPaisa),
         paymentDate = Value(paymentDate);
@@ -2565,6 +3139,9 @@ class CustomerPaymentsCompanion extends UpdateCompanion<CustomerPayment> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? syncId,
+    Expression<bool>? dirty,
+    Expression<DateTime>? syncedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2576,6 +3153,9 @@ class CustomerPaymentsCompanion extends UpdateCompanion<CustomerPayment> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncId != null) 'sync_id': syncId,
+      if (dirty != null) 'dirty': dirty,
+      if (syncedAt != null) 'synced_at': syncedAt,
     });
   }
 
@@ -2588,7 +3168,10 @@ class CustomerPaymentsCompanion extends UpdateCompanion<CustomerPayment> {
       Value<String?>? note,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
-      Value<DateTime?>? deletedAt}) {
+      Value<DateTime?>? deletedAt,
+      Value<String>? syncId,
+      Value<bool>? dirty,
+      Value<DateTime?>? syncedAt}) {
     return CustomerPaymentsCompanion(
       id: id ?? this.id,
       tripId: tripId ?? this.tripId,
@@ -2599,6 +3182,9 @@ class CustomerPaymentsCompanion extends UpdateCompanion<CustomerPayment> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      syncId: syncId ?? this.syncId,
+      dirty: dirty ?? this.dirty,
+      syncedAt: syncedAt ?? this.syncedAt,
     );
   }
 
@@ -2632,6 +3218,15 @@ class CustomerPaymentsCompanion extends UpdateCompanion<CustomerPayment> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
     return map;
   }
 
@@ -2646,7 +3241,10 @@ class CustomerPaymentsCompanion extends UpdateCompanion<CustomerPayment> {
           ..write('note: $note, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -2744,6 +3342,28 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
       'deleted_at', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => const Uuid().v4());
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("dirty" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -2757,7 +3377,10 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         photoObjectPath,
         createdAt,
         updatedAt,
-        deletedAt
+        deletedAt,
+        syncId,
+        dirty,
+        syncedAt
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2830,6 +3453,18 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
       context.handle(_deletedAtMeta,
           deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
     return context;
   }
 
@@ -2863,6 +3498,12 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       deletedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
     );
   }
 
@@ -2885,6 +3526,9 @@ class Expense extends DataClass implements Insertable<Expense> {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final String syncId;
+  final bool dirty;
+  final DateTime? syncedAt;
   const Expense(
       {required this.id,
       required this.vehicleId,
@@ -2897,7 +3541,10 @@ class Expense extends DataClass implements Insertable<Expense> {
       this.photoObjectPath,
       required this.createdAt,
       required this.updatedAt,
-      this.deletedAt});
+      this.deletedAt,
+      required this.syncId,
+      required this.dirty,
+      this.syncedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -2923,6 +3570,11 @@ class Expense extends DataClass implements Insertable<Expense> {
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
     }
+    map['sync_id'] = Variable<String>(syncId);
+    map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
+    }
     return map;
   }
 
@@ -2947,6 +3599,11 @@ class Expense extends DataClass implements Insertable<Expense> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      syncId: Value(syncId),
+      dirty: Value(dirty),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
     );
   }
 
@@ -2966,6 +3623,9 @@ class Expense extends DataClass implements Insertable<Expense> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      syncId: serializer.fromJson<String>(json['syncId']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
     );
   }
   @override
@@ -2984,6 +3644,9 @@ class Expense extends DataClass implements Insertable<Expense> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'syncId': serializer.toJson<String>(syncId),
+      'dirty': serializer.toJson<bool>(dirty),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
     };
   }
 
@@ -2999,7 +3662,10 @@ class Expense extends DataClass implements Insertable<Expense> {
           Value<String?> photoObjectPath = const Value.absent(),
           DateTime? createdAt,
           DateTime? updatedAt,
-          Value<DateTime?> deletedAt = const Value.absent()}) =>
+          Value<DateTime?> deletedAt = const Value.absent(),
+          String? syncId,
+          bool? dirty,
+          Value<DateTime?> syncedAt = const Value.absent()}) =>
       Expense(
         id: id ?? this.id,
         vehicleId: vehicleId ?? this.vehicleId,
@@ -3015,6 +3681,9 @@ class Expense extends DataClass implements Insertable<Expense> {
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        syncId: syncId ?? this.syncId,
+        dirty: dirty ?? this.dirty,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
       );
   Expense copyWithCompanion(ExpensesCompanion data) {
     return Expense(
@@ -3034,6 +3703,9 @@ class Expense extends DataClass implements Insertable<Expense> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
     );
   }
 
@@ -3051,7 +3723,10 @@ class Expense extends DataClass implements Insertable<Expense> {
           ..write('photoObjectPath: $photoObjectPath, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -3069,7 +3744,10 @@ class Expense extends DataClass implements Insertable<Expense> {
       photoObjectPath,
       createdAt,
       updatedAt,
-      deletedAt);
+      deletedAt,
+      syncId,
+      dirty,
+      syncedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3085,7 +3763,10 @@ class Expense extends DataClass implements Insertable<Expense> {
           other.photoObjectPath == this.photoObjectPath &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.syncId == this.syncId &&
+          other.dirty == this.dirty &&
+          other.syncedAt == this.syncedAt);
 }
 
 class ExpensesCompanion extends UpdateCompanion<Expense> {
@@ -3101,6 +3782,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<String> syncId;
+  final Value<bool> dirty;
+  final Value<DateTime?> syncedAt;
   const ExpensesCompanion({
     this.id = const Value.absent(),
     this.vehicleId = const Value.absent(),
@@ -3114,6 +3798,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   });
   ExpensesCompanion.insert({
     this.id = const Value.absent(),
@@ -3128,6 +3815,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   })  : vehicleId = Value(vehicleId),
         category = Value(category),
         amountPaisa = Value(amountPaisa),
@@ -3145,6 +3835,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? syncId,
+    Expression<bool>? dirty,
+    Expression<DateTime>? syncedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3159,6 +3852,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncId != null) 'sync_id': syncId,
+      if (dirty != null) 'dirty': dirty,
+      if (syncedAt != null) 'synced_at': syncedAt,
     });
   }
 
@@ -3174,7 +3870,10 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       Value<String?>? photoObjectPath,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
-      Value<DateTime?>? deletedAt}) {
+      Value<DateTime?>? deletedAt,
+      Value<String>? syncId,
+      Value<bool>? dirty,
+      Value<DateTime?>? syncedAt}) {
     return ExpensesCompanion(
       id: id ?? this.id,
       vehicleId: vehicleId ?? this.vehicleId,
@@ -3188,6 +3887,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      syncId: syncId ?? this.syncId,
+      dirty: dirty ?? this.dirty,
+      syncedAt: syncedAt ?? this.syncedAt,
     );
   }
 
@@ -3230,6 +3932,15 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
     return map;
   }
 
@@ -3247,7 +3958,10 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
           ..write('photoObjectPath: $photoObjectPath, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -3339,6 +4053,28 @@ class $FuelRecordsTable extends FuelRecords
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
       'deleted_at', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => const Uuid().v4());
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("dirty" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -3350,7 +4086,10 @@ class $FuelRecordsTable extends FuelRecords
         fuelDate,
         createdAt,
         updatedAt,
-        deletedAt
+        deletedAt,
+        syncId,
+        dirty,
+        syncedAt
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3415,6 +4154,18 @@ class $FuelRecordsTable extends FuelRecords
       context.handle(_deletedAtMeta,
           deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
     return context;
   }
 
@@ -3444,6 +4195,12 @@ class $FuelRecordsTable extends FuelRecords
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       deletedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
     );
   }
 
@@ -3464,6 +4221,9 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final String syncId;
+  final bool dirty;
+  final DateTime? syncedAt;
   const FuelRecord(
       {required this.id,
       required this.vehicleId,
@@ -3474,7 +4234,10 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       required this.fuelDate,
       required this.createdAt,
       required this.updatedAt,
-      this.deletedAt});
+      this.deletedAt,
+      required this.syncId,
+      required this.dirty,
+      this.syncedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -3491,6 +4254,11 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['sync_id'] = Variable<String>(syncId);
+    map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
     }
     return map;
   }
@@ -3511,6 +4279,11 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      syncId: Value(syncId),
+      dirty: Value(dirty),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
     );
   }
 
@@ -3528,6 +4301,9 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      syncId: serializer.fromJson<String>(json['syncId']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
     );
   }
   @override
@@ -3544,6 +4320,9 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'syncId': serializer.toJson<String>(syncId),
+      'dirty': serializer.toJson<bool>(dirty),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
     };
   }
 
@@ -3557,7 +4336,10 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
           DateTime? fuelDate,
           DateTime? createdAt,
           DateTime? updatedAt,
-          Value<DateTime?> deletedAt = const Value.absent()}) =>
+          Value<DateTime?> deletedAt = const Value.absent(),
+          String? syncId,
+          bool? dirty,
+          Value<DateTime?> syncedAt = const Value.absent()}) =>
       FuelRecord(
         id: id ?? this.id,
         vehicleId: vehicleId ?? this.vehicleId,
@@ -3569,6 +4351,9 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        syncId: syncId ?? this.syncId,
+        dirty: dirty ?? this.dirty,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
       );
   FuelRecord copyWithCompanion(FuelRecordsCompanion data) {
     return FuelRecord(
@@ -3585,6 +4370,9 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
     );
   }
 
@@ -3600,14 +4388,29 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
           ..write('fuelDate: $fuelDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, vehicleId, expenseId, litresCenti,
-      ratePerLitrePaisa, odometer, fuelDate, createdAt, updatedAt, deletedAt);
+  int get hashCode => Object.hash(
+      id,
+      vehicleId,
+      expenseId,
+      litresCenti,
+      ratePerLitrePaisa,
+      odometer,
+      fuelDate,
+      createdAt,
+      updatedAt,
+      deletedAt,
+      syncId,
+      dirty,
+      syncedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3621,7 +4424,10 @@ class FuelRecord extends DataClass implements Insertable<FuelRecord> {
           other.fuelDate == this.fuelDate &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.syncId == this.syncId &&
+          other.dirty == this.dirty &&
+          other.syncedAt == this.syncedAt);
 }
 
 class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
@@ -3635,6 +4441,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<String> syncId;
+  final Value<bool> dirty;
+  final Value<DateTime?> syncedAt;
   const FuelRecordsCompanion({
     this.id = const Value.absent(),
     this.vehicleId = const Value.absent(),
@@ -3646,6 +4455,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   });
   FuelRecordsCompanion.insert({
     this.id = const Value.absent(),
@@ -3658,6 +4470,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   })  : vehicleId = Value(vehicleId),
         expenseId = Value(expenseId),
         litresCenti = Value(litresCenti),
@@ -3674,6 +4489,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? syncId,
+    Expression<bool>? dirty,
+    Expression<DateTime>? syncedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3686,6 +4504,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncId != null) 'sync_id': syncId,
+      if (dirty != null) 'dirty': dirty,
+      if (syncedAt != null) 'synced_at': syncedAt,
     });
   }
 
@@ -3699,7 +4520,10 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
       Value<DateTime>? fuelDate,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
-      Value<DateTime?>? deletedAt}) {
+      Value<DateTime?>? deletedAt,
+      Value<String>? syncId,
+      Value<bool>? dirty,
+      Value<DateTime?>? syncedAt}) {
     return FuelRecordsCompanion(
       id: id ?? this.id,
       vehicleId: vehicleId ?? this.vehicleId,
@@ -3711,6 +4535,9 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      syncId: syncId ?? this.syncId,
+      dirty: dirty ?? this.dirty,
+      syncedAt: syncedAt ?? this.syncedAt,
     );
   }
 
@@ -3747,6 +4574,15 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
     return map;
   }
 
@@ -3762,7 +4598,10 @@ class FuelRecordsCompanion extends UpdateCompanion<FuelRecord> {
           ..write('fuelDate: $fuelDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -3848,6 +4687,28 @@ class $DriverTransactionsTable extends DriverTransactions
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
       'deleted_at', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => const Uuid().v4());
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("dirty" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -3858,7 +4719,10 @@ class $DriverTransactionsTable extends DriverTransactions
         note,
         createdAt,
         updatedAt,
-        deletedAt
+        deletedAt,
+        syncId,
+        dirty,
+        syncedAt
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3917,6 +4781,18 @@ class $DriverTransactionsTable extends DriverTransactions
       context.handle(_deletedAtMeta,
           deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
     return context;
   }
 
@@ -3944,6 +4820,12 @@ class $DriverTransactionsTable extends DriverTransactions
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       deletedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
     );
   }
 
@@ -3964,6 +4846,9 @@ class DriverTransaction extends DataClass
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final String syncId;
+  final bool dirty;
+  final DateTime? syncedAt;
   const DriverTransaction(
       {required this.id,
       required this.driverId,
@@ -3973,7 +4858,10 @@ class DriverTransaction extends DataClass
       this.note,
       required this.createdAt,
       required this.updatedAt,
-      this.deletedAt});
+      this.deletedAt,
+      required this.syncId,
+      required this.dirty,
+      this.syncedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -3989,6 +4877,11 @@ class DriverTransaction extends DataClass
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['sync_id'] = Variable<String>(syncId);
+    map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
     }
     return map;
   }
@@ -4006,6 +4899,11 @@ class DriverTransaction extends DataClass
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      syncId: Value(syncId),
+      dirty: Value(dirty),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
     );
   }
 
@@ -4022,6 +4920,9 @@ class DriverTransaction extends DataClass
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      syncId: serializer.fromJson<String>(json['syncId']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
     );
   }
   @override
@@ -4037,6 +4938,9 @@ class DriverTransaction extends DataClass
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'syncId': serializer.toJson<String>(syncId),
+      'dirty': serializer.toJson<bool>(dirty),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
     };
   }
 
@@ -4049,7 +4953,10 @@ class DriverTransaction extends DataClass
           Value<String?> note = const Value.absent(),
           DateTime? createdAt,
           DateTime? updatedAt,
-          Value<DateTime?> deletedAt = const Value.absent()}) =>
+          Value<DateTime?> deletedAt = const Value.absent(),
+          String? syncId,
+          bool? dirty,
+          Value<DateTime?> syncedAt = const Value.absent()}) =>
       DriverTransaction(
         id: id ?? this.id,
         driverId: driverId ?? this.driverId,
@@ -4060,6 +4967,9 @@ class DriverTransaction extends DataClass
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        syncId: syncId ?? this.syncId,
+        dirty: dirty ?? this.dirty,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
       );
   DriverTransaction copyWithCompanion(DriverTransactionsCompanion data) {
     return DriverTransaction(
@@ -4075,6 +4985,9 @@ class DriverTransaction extends DataClass
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
     );
   }
 
@@ -4089,14 +5002,28 @@ class DriverTransaction extends DataClass
           ..write('note: $note, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, driverId, type, amountPaisa,
-      transactionDate, note, createdAt, updatedAt, deletedAt);
+  int get hashCode => Object.hash(
+      id,
+      driverId,
+      type,
+      amountPaisa,
+      transactionDate,
+      note,
+      createdAt,
+      updatedAt,
+      deletedAt,
+      syncId,
+      dirty,
+      syncedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4109,7 +5036,10 @@ class DriverTransaction extends DataClass
           other.note == this.note &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.syncId == this.syncId &&
+          other.dirty == this.dirty &&
+          other.syncedAt == this.syncedAt);
 }
 
 class DriverTransactionsCompanion extends UpdateCompanion<DriverTransaction> {
@@ -4122,6 +5052,9 @@ class DriverTransactionsCompanion extends UpdateCompanion<DriverTransaction> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<String> syncId;
+  final Value<bool> dirty;
+  final Value<DateTime?> syncedAt;
   const DriverTransactionsCompanion({
     this.id = const Value.absent(),
     this.driverId = const Value.absent(),
@@ -4132,6 +5065,9 @@ class DriverTransactionsCompanion extends UpdateCompanion<DriverTransaction> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   });
   DriverTransactionsCompanion.insert({
     this.id = const Value.absent(),
@@ -4143,6 +5079,9 @@ class DriverTransactionsCompanion extends UpdateCompanion<DriverTransaction> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   })  : driverId = Value(driverId),
         type = Value(type),
         amountPaisa = Value(amountPaisa),
@@ -4157,6 +5096,9 @@ class DriverTransactionsCompanion extends UpdateCompanion<DriverTransaction> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? syncId,
+    Expression<bool>? dirty,
+    Expression<DateTime>? syncedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4168,6 +5110,9 @@ class DriverTransactionsCompanion extends UpdateCompanion<DriverTransaction> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncId != null) 'sync_id': syncId,
+      if (dirty != null) 'dirty': dirty,
+      if (syncedAt != null) 'synced_at': syncedAt,
     });
   }
 
@@ -4180,7 +5125,10 @@ class DriverTransactionsCompanion extends UpdateCompanion<DriverTransaction> {
       Value<String?>? note,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
-      Value<DateTime?>? deletedAt}) {
+      Value<DateTime?>? deletedAt,
+      Value<String>? syncId,
+      Value<bool>? dirty,
+      Value<DateTime?>? syncedAt}) {
     return DriverTransactionsCompanion(
       id: id ?? this.id,
       driverId: driverId ?? this.driverId,
@@ -4191,6 +5139,9 @@ class DriverTransactionsCompanion extends UpdateCompanion<DriverTransaction> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      syncId: syncId ?? this.syncId,
+      dirty: dirty ?? this.dirty,
+      syncedAt: syncedAt ?? this.syncedAt,
     );
   }
 
@@ -4224,6 +5175,15 @@ class DriverTransactionsCompanion extends UpdateCompanion<DriverTransaction> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
     return map;
   }
 
@@ -4238,7 +5198,10 @@ class DriverTransactionsCompanion extends UpdateCompanion<DriverTransaction> {
           ..write('note: $note, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -4313,6 +5276,28 @@ class $VehicleLoansTable extends VehicleLoans
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
       'deleted_at', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => const Uuid().v4());
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("dirty" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -4322,7 +5307,10 @@ class $VehicleLoansTable extends VehicleLoans
         startDate,
         createdAt,
         updatedAt,
-        deletedAt
+        deletedAt,
+        syncId,
+        dirty,
+        syncedAt
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4377,6 +5365,18 @@ class $VehicleLoansTable extends VehicleLoans
       context.handle(_deletedAtMeta,
           deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
     return context;
   }
 
@@ -4402,6 +5402,12 @@ class $VehicleLoansTable extends VehicleLoans
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       deletedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
     );
   }
 
@@ -4420,6 +5426,9 @@ class VehicleLoan extends DataClass implements Insertable<VehicleLoan> {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final String syncId;
+  final bool dirty;
+  final DateTime? syncedAt;
   const VehicleLoan(
       {required this.id,
       required this.vehicleId,
@@ -4428,7 +5437,10 @@ class VehicleLoan extends DataClass implements Insertable<VehicleLoan> {
       required this.startDate,
       required this.createdAt,
       required this.updatedAt,
-      this.deletedAt});
+      this.deletedAt,
+      required this.syncId,
+      required this.dirty,
+      this.syncedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -4441,6 +5453,11 @@ class VehicleLoan extends DataClass implements Insertable<VehicleLoan> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['sync_id'] = Variable<String>(syncId);
+    map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
     }
     return map;
   }
@@ -4457,6 +5474,11 @@ class VehicleLoan extends DataClass implements Insertable<VehicleLoan> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      syncId: Value(syncId),
+      dirty: Value(dirty),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
     );
   }
 
@@ -4473,6 +5495,9 @@ class VehicleLoan extends DataClass implements Insertable<VehicleLoan> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      syncId: serializer.fromJson<String>(json['syncId']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
     );
   }
   @override
@@ -4487,6 +5512,9 @@ class VehicleLoan extends DataClass implements Insertable<VehicleLoan> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'syncId': serializer.toJson<String>(syncId),
+      'dirty': serializer.toJson<bool>(dirty),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
     };
   }
 
@@ -4498,7 +5526,10 @@ class VehicleLoan extends DataClass implements Insertable<VehicleLoan> {
           DateTime? startDate,
           DateTime? createdAt,
           DateTime? updatedAt,
-          Value<DateTime?> deletedAt = const Value.absent()}) =>
+          Value<DateTime?> deletedAt = const Value.absent(),
+          String? syncId,
+          bool? dirty,
+          Value<DateTime?> syncedAt = const Value.absent()}) =>
       VehicleLoan(
         id: id ?? this.id,
         vehicleId: vehicleId ?? this.vehicleId,
@@ -4509,6 +5540,9 @@ class VehicleLoan extends DataClass implements Insertable<VehicleLoan> {
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        syncId: syncId ?? this.syncId,
+        dirty: dirty ?? this.dirty,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
       );
   VehicleLoan copyWithCompanion(VehicleLoansCompanion data) {
     return VehicleLoan(
@@ -4524,6 +5558,9 @@ class VehicleLoan extends DataClass implements Insertable<VehicleLoan> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
     );
   }
 
@@ -4537,14 +5574,27 @@ class VehicleLoan extends DataClass implements Insertable<VehicleLoan> {
           ..write('startDate: $startDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, vehicleId, principalPaisa,
-      annualInterestRateBps, startDate, createdAt, updatedAt, deletedAt);
+  int get hashCode => Object.hash(
+      id,
+      vehicleId,
+      principalPaisa,
+      annualInterestRateBps,
+      startDate,
+      createdAt,
+      updatedAt,
+      deletedAt,
+      syncId,
+      dirty,
+      syncedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4556,7 +5606,10 @@ class VehicleLoan extends DataClass implements Insertable<VehicleLoan> {
           other.startDate == this.startDate &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.syncId == this.syncId &&
+          other.dirty == this.dirty &&
+          other.syncedAt == this.syncedAt);
 }
 
 class VehicleLoansCompanion extends UpdateCompanion<VehicleLoan> {
@@ -4568,6 +5621,9 @@ class VehicleLoansCompanion extends UpdateCompanion<VehicleLoan> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<String> syncId;
+  final Value<bool> dirty;
+  final Value<DateTime?> syncedAt;
   const VehicleLoansCompanion({
     this.id = const Value.absent(),
     this.vehicleId = const Value.absent(),
@@ -4577,6 +5633,9 @@ class VehicleLoansCompanion extends UpdateCompanion<VehicleLoan> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   });
   VehicleLoansCompanion.insert({
     this.id = const Value.absent(),
@@ -4587,6 +5646,9 @@ class VehicleLoansCompanion extends UpdateCompanion<VehicleLoan> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   })  : vehicleId = Value(vehicleId),
         principalPaisa = Value(principalPaisa),
         annualInterestRateBps = Value(annualInterestRateBps),
@@ -4600,6 +5662,9 @@ class VehicleLoansCompanion extends UpdateCompanion<VehicleLoan> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? syncId,
+    Expression<bool>? dirty,
+    Expression<DateTime>? syncedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4611,6 +5676,9 @@ class VehicleLoansCompanion extends UpdateCompanion<VehicleLoan> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncId != null) 'sync_id': syncId,
+      if (dirty != null) 'dirty': dirty,
+      if (syncedAt != null) 'synced_at': syncedAt,
     });
   }
 
@@ -4622,7 +5690,10 @@ class VehicleLoansCompanion extends UpdateCompanion<VehicleLoan> {
       Value<DateTime>? startDate,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
-      Value<DateTime?>? deletedAt}) {
+      Value<DateTime?>? deletedAt,
+      Value<String>? syncId,
+      Value<bool>? dirty,
+      Value<DateTime?>? syncedAt}) {
     return VehicleLoansCompanion(
       id: id ?? this.id,
       vehicleId: vehicleId ?? this.vehicleId,
@@ -4633,6 +5704,9 @@ class VehicleLoansCompanion extends UpdateCompanion<VehicleLoan> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      syncId: syncId ?? this.syncId,
+      dirty: dirty ?? this.dirty,
+      syncedAt: syncedAt ?? this.syncedAt,
     );
   }
 
@@ -4664,6 +5738,15 @@ class VehicleLoansCompanion extends UpdateCompanion<VehicleLoan> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
     return map;
   }
 
@@ -4677,7 +5760,10 @@ class VehicleLoansCompanion extends UpdateCompanion<VehicleLoan> {
           ..write('startDate: $startDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -4764,6 +5850,28 @@ class $LoanInstallmentsTable extends LoanInstallments
   late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
       'deleted_at', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => const Uuid().v4());
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("dirty" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -4775,7 +5883,10 @@ class $LoanInstallmentsTable extends LoanInstallments
         note,
         createdAt,
         updatedAt,
-        deletedAt
+        deletedAt,
+        syncId,
+        dirty,
+        syncedAt
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4844,6 +5955,18 @@ class $LoanInstallmentsTable extends LoanInstallments
       context.handle(_deletedAtMeta,
           deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
     return context;
   }
 
@@ -4873,6 +5996,12 @@ class $LoanInstallmentsTable extends LoanInstallments
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       deletedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
     );
   }
 
@@ -4893,6 +6022,9 @@ class LoanInstallment extends DataClass implements Insertable<LoanInstallment> {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final String syncId;
+  final bool dirty;
+  final DateTime? syncedAt;
   const LoanInstallment(
       {required this.id,
       required this.loanId,
@@ -4903,7 +6035,10 @@ class LoanInstallment extends DataClass implements Insertable<LoanInstallment> {
       this.note,
       required this.createdAt,
       required this.updatedAt,
-      this.deletedAt});
+      this.deletedAt,
+      required this.syncId,
+      required this.dirty,
+      this.syncedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -4920,6 +6055,11 @@ class LoanInstallment extends DataClass implements Insertable<LoanInstallment> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['sync_id'] = Variable<String>(syncId);
+    map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
     }
     return map;
   }
@@ -4938,6 +6078,11 @@ class LoanInstallment extends DataClass implements Insertable<LoanInstallment> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      syncId: Value(syncId),
+      dirty: Value(dirty),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
     );
   }
 
@@ -4957,6 +6102,9 @@ class LoanInstallment extends DataClass implements Insertable<LoanInstallment> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      syncId: serializer.fromJson<String>(json['syncId']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
     );
   }
   @override
@@ -4973,6 +6121,9 @@ class LoanInstallment extends DataClass implements Insertable<LoanInstallment> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'syncId': serializer.toJson<String>(syncId),
+      'dirty': serializer.toJson<bool>(dirty),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
     };
   }
 
@@ -4986,7 +6137,10 @@ class LoanInstallment extends DataClass implements Insertable<LoanInstallment> {
           Value<String?> note = const Value.absent(),
           DateTime? createdAt,
           DateTime? updatedAt,
-          Value<DateTime?> deletedAt = const Value.absent()}) =>
+          Value<DateTime?> deletedAt = const Value.absent(),
+          String? syncId,
+          bool? dirty,
+          Value<DateTime?> syncedAt = const Value.absent()}) =>
       LoanInstallment(
         id: id ?? this.id,
         loanId: loanId ?? this.loanId,
@@ -4999,6 +6153,9 @@ class LoanInstallment extends DataClass implements Insertable<LoanInstallment> {
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        syncId: syncId ?? this.syncId,
+        dirty: dirty ?? this.dirty,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
       );
   LoanInstallment copyWithCompanion(LoanInstallmentsCompanion data) {
     return LoanInstallment(
@@ -5020,6 +6177,9 @@ class LoanInstallment extends DataClass implements Insertable<LoanInstallment> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
     );
   }
 
@@ -5035,7 +6195,10 @@ class LoanInstallment extends DataClass implements Insertable<LoanInstallment> {
           ..write('note: $note, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -5051,7 +6214,10 @@ class LoanInstallment extends DataClass implements Insertable<LoanInstallment> {
       note,
       createdAt,
       updatedAt,
-      deletedAt);
+      deletedAt,
+      syncId,
+      dirty,
+      syncedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5065,7 +6231,10 @@ class LoanInstallment extends DataClass implements Insertable<LoanInstallment> {
           other.note == this.note &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.syncId == this.syncId &&
+          other.dirty == this.dirty &&
+          other.syncedAt == this.syncedAt);
 }
 
 class LoanInstallmentsCompanion extends UpdateCompanion<LoanInstallment> {
@@ -5079,6 +6248,9 @@ class LoanInstallmentsCompanion extends UpdateCompanion<LoanInstallment> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
+  final Value<String> syncId;
+  final Value<bool> dirty;
+  final Value<DateTime?> syncedAt;
   const LoanInstallmentsCompanion({
     this.id = const Value.absent(),
     this.loanId = const Value.absent(),
@@ -5090,6 +6262,9 @@ class LoanInstallmentsCompanion extends UpdateCompanion<LoanInstallment> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   });
   LoanInstallmentsCompanion.insert({
     this.id = const Value.absent(),
@@ -5102,6 +6277,9 @@ class LoanInstallmentsCompanion extends UpdateCompanion<LoanInstallment> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   })  : loanId = Value(loanId),
         installmentDate = Value(installmentDate),
         totalPaidPaisa = Value(totalPaidPaisa),
@@ -5118,6 +6296,9 @@ class LoanInstallmentsCompanion extends UpdateCompanion<LoanInstallment> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
+    Expression<String>? syncId,
+    Expression<bool>? dirty,
+    Expression<DateTime>? syncedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -5132,6 +6313,9 @@ class LoanInstallmentsCompanion extends UpdateCompanion<LoanInstallment> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncId != null) 'sync_id': syncId,
+      if (dirty != null) 'dirty': dirty,
+      if (syncedAt != null) 'synced_at': syncedAt,
     });
   }
 
@@ -5145,7 +6329,10 @@ class LoanInstallmentsCompanion extends UpdateCompanion<LoanInstallment> {
       Value<String?>? note,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
-      Value<DateTime?>? deletedAt}) {
+      Value<DateTime?>? deletedAt,
+      Value<String>? syncId,
+      Value<bool>? dirty,
+      Value<DateTime?>? syncedAt}) {
     return LoanInstallmentsCompanion(
       id: id ?? this.id,
       loanId: loanId ?? this.loanId,
@@ -5158,6 +6345,9 @@ class LoanInstallmentsCompanion extends UpdateCompanion<LoanInstallment> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      syncId: syncId ?? this.syncId,
+      dirty: dirty ?? this.dirty,
+      syncedAt: syncedAt ?? this.syncedAt,
     );
   }
 
@@ -5195,6 +6385,15 @@ class LoanInstallmentsCompanion extends UpdateCompanion<LoanInstallment> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
     return map;
   }
 
@@ -5210,7 +6409,10 @@ class LoanInstallmentsCompanion extends UpdateCompanion<LoanInstallment> {
           ..write('note: $note, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncId: $syncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -5279,6 +6481,34 @@ class $AuditLogTable extends AuditLog
   late final GeneratedColumn<String> userNote = GeneratedColumn<String>(
       'user_note', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _syncIdMeta = const VerificationMeta('syncId');
+  @override
+  late final GeneratedColumn<String> syncId = GeneratedColumn<String>(
+      'sync_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => const Uuid().v4());
+  static const VerificationMeta _rowSyncIdMeta =
+      const VerificationMeta('rowSyncId');
+  @override
+  late final GeneratedColumn<String> rowSyncId = GeneratedColumn<String>(
+      'row_sync_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("dirty" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -5289,7 +6519,11 @@ class $AuditLogTable extends AuditLog
         newValue,
         action,
         timestamp,
-        userNote
+        userNote,
+        syncId,
+        rowSyncId,
+        dirty,
+        syncedAt
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5346,6 +6580,24 @@ class $AuditLogTable extends AuditLog
       context.handle(_userNoteMeta,
           userNote.isAcceptableOrUnknown(data['user_note']!, _userNoteMeta));
     }
+    if (data.containsKey('sync_id')) {
+      context.handle(_syncIdMeta,
+          syncId.isAcceptableOrUnknown(data['sync_id']!, _syncIdMeta));
+    }
+    if (data.containsKey('row_sync_id')) {
+      context.handle(
+          _rowSyncIdMeta,
+          rowSyncId.isAcceptableOrUnknown(
+              data['row_sync_id']!, _rowSyncIdMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
     return context;
   }
 
@@ -5373,6 +6625,14 @@ class $AuditLogTable extends AuditLog
           .read(DriftSqlType.dateTime, data['${effectivePrefix}timestamp'])!,
       userNote: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}user_note']),
+      syncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sync_id'])!,
+      rowSyncId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}row_sync_id']),
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
     );
   }
 
@@ -5392,6 +6652,10 @@ class AuditLogData extends DataClass implements Insertable<AuditLogData> {
   final String action;
   final DateTime timestamp;
   final String? userNote;
+  final String syncId;
+  final String? rowSyncId;
+  final bool dirty;
+  final DateTime? syncedAt;
   const AuditLogData(
       {required this.id,
       required this.targetTable,
@@ -5401,7 +6665,11 @@ class AuditLogData extends DataClass implements Insertable<AuditLogData> {
       this.newValue,
       required this.action,
       required this.timestamp,
-      this.userNote});
+      this.userNote,
+      required this.syncId,
+      this.rowSyncId,
+      required this.dirty,
+      this.syncedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -5419,6 +6687,14 @@ class AuditLogData extends DataClass implements Insertable<AuditLogData> {
     map['timestamp'] = Variable<DateTime>(timestamp);
     if (!nullToAbsent || userNote != null) {
       map['user_note'] = Variable<String>(userNote);
+    }
+    map['sync_id'] = Variable<String>(syncId);
+    if (!nullToAbsent || rowSyncId != null) {
+      map['row_sync_id'] = Variable<String>(rowSyncId);
+    }
+    map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
     }
     return map;
   }
@@ -5440,6 +6716,14 @@ class AuditLogData extends DataClass implements Insertable<AuditLogData> {
       userNote: userNote == null && nullToAbsent
           ? const Value.absent()
           : Value(userNote),
+      syncId: Value(syncId),
+      rowSyncId: rowSyncId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rowSyncId),
+      dirty: Value(dirty),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
     );
   }
 
@@ -5456,6 +6740,10 @@ class AuditLogData extends DataClass implements Insertable<AuditLogData> {
       action: serializer.fromJson<String>(json['action']),
       timestamp: serializer.fromJson<DateTime>(json['timestamp']),
       userNote: serializer.fromJson<String?>(json['userNote']),
+      syncId: serializer.fromJson<String>(json['syncId']),
+      rowSyncId: serializer.fromJson<String?>(json['rowSyncId']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
     );
   }
   @override
@@ -5471,6 +6759,10 @@ class AuditLogData extends DataClass implements Insertable<AuditLogData> {
       'action': serializer.toJson<String>(action),
       'timestamp': serializer.toJson<DateTime>(timestamp),
       'userNote': serializer.toJson<String?>(userNote),
+      'syncId': serializer.toJson<String>(syncId),
+      'rowSyncId': serializer.toJson<String?>(rowSyncId),
+      'dirty': serializer.toJson<bool>(dirty),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
     };
   }
 
@@ -5483,7 +6775,11 @@ class AuditLogData extends DataClass implements Insertable<AuditLogData> {
           Value<String?> newValue = const Value.absent(),
           String? action,
           DateTime? timestamp,
-          Value<String?> userNote = const Value.absent()}) =>
+          Value<String?> userNote = const Value.absent(),
+          String? syncId,
+          Value<String?> rowSyncId = const Value.absent(),
+          bool? dirty,
+          Value<DateTime?> syncedAt = const Value.absent()}) =>
       AuditLogData(
         id: id ?? this.id,
         targetTable: targetTable ?? this.targetTable,
@@ -5494,6 +6790,10 @@ class AuditLogData extends DataClass implements Insertable<AuditLogData> {
         action: action ?? this.action,
         timestamp: timestamp ?? this.timestamp,
         userNote: userNote.present ? userNote.value : this.userNote,
+        syncId: syncId ?? this.syncId,
+        rowSyncId: rowSyncId.present ? rowSyncId.value : this.rowSyncId,
+        dirty: dirty ?? this.dirty,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
       );
   AuditLogData copyWithCompanion(AuditLogCompanion data) {
     return AuditLogData(
@@ -5507,6 +6807,10 @@ class AuditLogData extends DataClass implements Insertable<AuditLogData> {
       action: data.action.present ? data.action.value : this.action,
       timestamp: data.timestamp.present ? data.timestamp.value : this.timestamp,
       userNote: data.userNote.present ? data.userNote.value : this.userNote,
+      syncId: data.syncId.present ? data.syncId.value : this.syncId,
+      rowSyncId: data.rowSyncId.present ? data.rowSyncId.value : this.rowSyncId,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
     );
   }
 
@@ -5521,14 +6825,30 @@ class AuditLogData extends DataClass implements Insertable<AuditLogData> {
           ..write('newValue: $newValue, ')
           ..write('action: $action, ')
           ..write('timestamp: $timestamp, ')
-          ..write('userNote: $userNote')
+          ..write('userNote: $userNote, ')
+          ..write('syncId: $syncId, ')
+          ..write('rowSyncId: $rowSyncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, targetTable, rowId, fieldName, oldValue,
-      newValue, action, timestamp, userNote);
+  int get hashCode => Object.hash(
+      id,
+      targetTable,
+      rowId,
+      fieldName,
+      oldValue,
+      newValue,
+      action,
+      timestamp,
+      userNote,
+      syncId,
+      rowSyncId,
+      dirty,
+      syncedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5541,7 +6861,11 @@ class AuditLogData extends DataClass implements Insertable<AuditLogData> {
           other.newValue == this.newValue &&
           other.action == this.action &&
           other.timestamp == this.timestamp &&
-          other.userNote == this.userNote);
+          other.userNote == this.userNote &&
+          other.syncId == this.syncId &&
+          other.rowSyncId == this.rowSyncId &&
+          other.dirty == this.dirty &&
+          other.syncedAt == this.syncedAt);
 }
 
 class AuditLogCompanion extends UpdateCompanion<AuditLogData> {
@@ -5554,6 +6878,10 @@ class AuditLogCompanion extends UpdateCompanion<AuditLogData> {
   final Value<String> action;
   final Value<DateTime> timestamp;
   final Value<String?> userNote;
+  final Value<String> syncId;
+  final Value<String?> rowSyncId;
+  final Value<bool> dirty;
+  final Value<DateTime?> syncedAt;
   const AuditLogCompanion({
     this.id = const Value.absent(),
     this.targetTable = const Value.absent(),
@@ -5564,6 +6892,10 @@ class AuditLogCompanion extends UpdateCompanion<AuditLogData> {
     this.action = const Value.absent(),
     this.timestamp = const Value.absent(),
     this.userNote = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.rowSyncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   });
   AuditLogCompanion.insert({
     this.id = const Value.absent(),
@@ -5575,6 +6907,10 @@ class AuditLogCompanion extends UpdateCompanion<AuditLogData> {
     required String action,
     this.timestamp = const Value.absent(),
     this.userNote = const Value.absent(),
+    this.syncId = const Value.absent(),
+    this.rowSyncId = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
   })  : targetTable = Value(targetTable),
         rowId = Value(rowId),
         fieldName = Value(fieldName),
@@ -5589,6 +6925,10 @@ class AuditLogCompanion extends UpdateCompanion<AuditLogData> {
     Expression<String>? action,
     Expression<DateTime>? timestamp,
     Expression<String>? userNote,
+    Expression<String>? syncId,
+    Expression<String>? rowSyncId,
+    Expression<bool>? dirty,
+    Expression<DateTime>? syncedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -5600,6 +6940,10 @@ class AuditLogCompanion extends UpdateCompanion<AuditLogData> {
       if (action != null) 'action': action,
       if (timestamp != null) 'timestamp': timestamp,
       if (userNote != null) 'user_note': userNote,
+      if (syncId != null) 'sync_id': syncId,
+      if (rowSyncId != null) 'row_sync_id': rowSyncId,
+      if (dirty != null) 'dirty': dirty,
+      if (syncedAt != null) 'synced_at': syncedAt,
     });
   }
 
@@ -5612,7 +6956,11 @@ class AuditLogCompanion extends UpdateCompanion<AuditLogData> {
       Value<String?>? newValue,
       Value<String>? action,
       Value<DateTime>? timestamp,
-      Value<String?>? userNote}) {
+      Value<String?>? userNote,
+      Value<String>? syncId,
+      Value<String?>? rowSyncId,
+      Value<bool>? dirty,
+      Value<DateTime?>? syncedAt}) {
     return AuditLogCompanion(
       id: id ?? this.id,
       targetTable: targetTable ?? this.targetTable,
@@ -5623,6 +6971,10 @@ class AuditLogCompanion extends UpdateCompanion<AuditLogData> {
       action: action ?? this.action,
       timestamp: timestamp ?? this.timestamp,
       userNote: userNote ?? this.userNote,
+      syncId: syncId ?? this.syncId,
+      rowSyncId: rowSyncId ?? this.rowSyncId,
+      dirty: dirty ?? this.dirty,
+      syncedAt: syncedAt ?? this.syncedAt,
     );
   }
 
@@ -5656,6 +7008,18 @@ class AuditLogCompanion extends UpdateCompanion<AuditLogData> {
     if (userNote.present) {
       map['user_note'] = Variable<String>(userNote.value);
     }
+    if (syncId.present) {
+      map['sync_id'] = Variable<String>(syncId.value);
+    }
+    if (rowSyncId.present) {
+      map['row_sync_id'] = Variable<String>(rowSyncId.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
     return map;
   }
 
@@ -5670,7 +7034,11 @@ class AuditLogCompanion extends UpdateCompanion<AuditLogData> {
           ..write('newValue: $newValue, ')
           ..write('action: $action, ')
           ..write('timestamp: $timestamp, ')
-          ..write('userNote: $userNote')
+          ..write('userNote: $userNote, ')
+          ..write('syncId: $syncId, ')
+          ..write('rowSyncId: $rowSyncId, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
           ..write(')'))
         .toString();
   }
@@ -5692,8 +7060,32 @@ class $AppSettingsTable extends AppSettings
   late final GeneratedColumn<String> value = GeneratedColumn<String>(
       'value', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
   @override
-  List<GeneratedColumn> get $columns => [key, value];
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+      'dirty', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("dirty" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [key, value, updatedAt, dirty, syncedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -5716,6 +7108,18 @@ class $AppSettingsTable extends AppSettings
     } else if (isInserting) {
       context.missing(_valueMeta);
     }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+          _dirtyMeta, dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta));
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
     return context;
   }
 
@@ -5729,6 +7133,12 @@ class $AppSettingsTable extends AppSettings
           .read(DriftSqlType.string, data['${effectivePrefix}key'])!,
       value: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}value'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      dirty: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
     );
   }
 
@@ -5741,7 +7151,274 @@ class $AppSettingsTable extends AppSettings
 class AppSetting extends DataClass implements Insertable<AppSetting> {
   final String key;
   final String value;
-  const AppSetting({required this.key, required this.value});
+  final DateTime updatedAt;
+  final bool dirty;
+  final DateTime? syncedAt;
+  const AppSetting(
+      {required this.key,
+      required this.value,
+      required this.updatedAt,
+      required this.dirty,
+      this.syncedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['value'] = Variable<String>(value);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
+    }
+    return map;
+  }
+
+  AppSettingsCompanion toCompanion(bool nullToAbsent) {
+    return AppSettingsCompanion(
+      key: Value(key),
+      value: Value(value),
+      updatedAt: Value(updatedAt),
+      dirty: Value(dirty),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
+    );
+  }
+
+  factory AppSetting.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AppSetting(
+      key: serializer.fromJson<String>(json['key']),
+      value: serializer.fromJson<String>(json['value']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'value': serializer.toJson<String>(value),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'dirty': serializer.toJson<bool>(dirty),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
+    };
+  }
+
+  AppSetting copyWith(
+          {String? key,
+          String? value,
+          DateTime? updatedAt,
+          bool? dirty,
+          Value<DateTime?> syncedAt = const Value.absent()}) =>
+      AppSetting(
+        key: key ?? this.key,
+        value: value ?? this.value,
+        updatedAt: updatedAt ?? this.updatedAt,
+        dirty: dirty ?? this.dirty,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
+      );
+  AppSetting copyWithCompanion(AppSettingsCompanion data) {
+    return AppSetting(
+      key: data.key.present ? data.key.value : this.key,
+      value: data.value.present ? data.value.value : this.value,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppSetting(')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, value, updatedAt, dirty, syncedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AppSetting &&
+          other.key == this.key &&
+          other.value == this.value &&
+          other.updatedAt == this.updatedAt &&
+          other.dirty == this.dirty &&
+          other.syncedAt == this.syncedAt);
+}
+
+class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
+  final Value<String> key;
+  final Value<String> value;
+  final Value<DateTime> updatedAt;
+  final Value<bool> dirty;
+  final Value<DateTime?> syncedAt;
+  final Value<int> rowid;
+  const AppSettingsCompanion({
+    this.key = const Value.absent(),
+    this.value = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AppSettingsCompanion.insert({
+    required String key,
+    required String value,
+    this.updatedAt = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : key = Value(key),
+        value = Value(value);
+  static Insertable<AppSetting> custom({
+    Expression<String>? key,
+    Expression<String>? value,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? dirty,
+    Expression<DateTime>? syncedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (value != null) 'value': value,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (dirty != null) 'dirty': dirty,
+      if (syncedAt != null) 'synced_at': syncedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AppSettingsCompanion copyWith(
+      {Value<String>? key,
+      Value<String>? value,
+      Value<DateTime>? updatedAt,
+      Value<bool>? dirty,
+      Value<DateTime?>? syncedAt,
+      Value<int>? rowid}) {
+    return AppSettingsCompanion(
+      key: key ?? this.key,
+      value: value ?? this.value,
+      updatedAt: updatedAt ?? this.updatedAt,
+      dirty: dirty ?? this.dirty,
+      syncedAt: syncedAt ?? this.syncedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppSettingsCompanion(')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('dirty: $dirty, ')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncMetaTable extends SyncMeta
+    with TableInfo<$SyncMetaTable, SyncMetaData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncMetaTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+      'key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+      'value', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [key, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_meta';
+  @override
+  VerificationContext validateIntegrity(Insertable<SyncMetaData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+          _keyMeta, key.isAcceptableOrUnknown(data['key']!, _keyMeta));
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+          _valueMeta, value.isAcceptableOrUnknown(data['value']!, _valueMeta));
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  SyncMetaData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncMetaData(
+      key: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}key'])!,
+      value: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}value'])!,
+    );
+  }
+
+  @override
+  $SyncMetaTable createAlias(String alias) {
+    return $SyncMetaTable(attachedDatabase, alias);
+  }
+}
+
+class SyncMetaData extends DataClass implements Insertable<SyncMetaData> {
+  final String key;
+  final String value;
+  const SyncMetaData({required this.key, required this.value});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -5750,17 +7427,17 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     return map;
   }
 
-  AppSettingsCompanion toCompanion(bool nullToAbsent) {
-    return AppSettingsCompanion(
+  SyncMetaCompanion toCompanion(bool nullToAbsent) {
+    return SyncMetaCompanion(
       key: Value(key),
       value: Value(value),
     );
   }
 
-  factory AppSetting.fromJson(Map<String, dynamic> json,
+  factory SyncMetaData.fromJson(Map<String, dynamic> json,
       {ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return AppSetting(
+    return SyncMetaData(
       key: serializer.fromJson<String>(json['key']),
       value: serializer.fromJson<String>(json['value']),
     );
@@ -5774,12 +7451,12 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     };
   }
 
-  AppSetting copyWith({String? key, String? value}) => AppSetting(
+  SyncMetaData copyWith({String? key, String? value}) => SyncMetaData(
         key: key ?? this.key,
         value: value ?? this.value,
       );
-  AppSetting copyWithCompanion(AppSettingsCompanion data) {
-    return AppSetting(
+  SyncMetaData copyWithCompanion(SyncMetaCompanion data) {
+    return SyncMetaData(
       key: data.key.present ? data.key.value : this.key,
       value: data.value.present ? data.value.value : this.value,
     );
@@ -5787,7 +7464,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
 
   @override
   String toString() {
-    return (StringBuffer('AppSetting(')
+    return (StringBuffer('SyncMetaData(')
           ..write('key: $key, ')
           ..write('value: $value')
           ..write(')'))
@@ -5799,27 +7476,27 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is AppSetting &&
+      (other is SyncMetaData &&
           other.key == this.key &&
           other.value == this.value);
 }
 
-class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
+class SyncMetaCompanion extends UpdateCompanion<SyncMetaData> {
   final Value<String> key;
   final Value<String> value;
   final Value<int> rowid;
-  const AppSettingsCompanion({
+  const SyncMetaCompanion({
     this.key = const Value.absent(),
     this.value = const Value.absent(),
     this.rowid = const Value.absent(),
   });
-  AppSettingsCompanion.insert({
+  SyncMetaCompanion.insert({
     required String key,
     required String value,
     this.rowid = const Value.absent(),
   })  : key = Value(key),
         value = Value(value);
-  static Insertable<AppSetting> custom({
+  static Insertable<SyncMetaData> custom({
     Expression<String>? key,
     Expression<String>? value,
     Expression<int>? rowid,
@@ -5831,9 +7508,9 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     });
   }
 
-  AppSettingsCompanion copyWith(
+  SyncMetaCompanion copyWith(
       {Value<String>? key, Value<String>? value, Value<int>? rowid}) {
-    return AppSettingsCompanion(
+    return SyncMetaCompanion(
       key: key ?? this.key,
       value: value ?? this.value,
       rowid: rowid ?? this.rowid,
@@ -5857,7 +7534,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
 
   @override
   String toString() {
-    return (StringBuffer('AppSettingsCompanion(')
+    return (StringBuffer('SyncMetaCompanion(')
           ..write('key: $key, ')
           ..write('value: $value, ')
           ..write('rowid: $rowid')
@@ -5884,6 +7561,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $LoanInstallmentsTable(this);
   late final $AuditLogTable auditLog = $AuditLogTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
+  late final $SyncMetaTable syncMeta = $SyncMetaTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5900,7 +7578,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         vehicleLoans,
         loanInstallments,
         auditLog,
-        appSettings
+        appSettings,
+        syncMeta
       ];
 }
 
@@ -5915,6 +7594,9 @@ typedef $$VehiclesTableCreateCompanionBuilder = VehiclesCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 typedef $$VehiclesTableUpdateCompanionBuilder = VehiclesCompanion Function({
   Value<int> id,
@@ -5927,6 +7609,9 @@ typedef $$VehiclesTableUpdateCompanionBuilder = VehiclesCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 
 final class $$VehiclesTableReferences
@@ -6032,6 +7717,15 @@ class $$VehiclesTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
 
   Expression<bool> tripsRefs(
       Expression<bool> Function($$TripsTableFilterComposer f) f) {
@@ -6158,6 +7852,15 @@ class $$VehiclesTableOrderingComposer
 
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
 }
 
 class $$VehiclesTableAnnotationComposer
@@ -6198,6 +7901,15 @@ class $$VehiclesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
 
   Expression<T> tripsRefs<T extends Object>(
       Expression<T> Function($$TripsTableAnnotationComposer a) f) {
@@ -6321,6 +8033,9 @@ class $$VehiclesTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               VehiclesCompanion(
             id: id,
@@ -6333,6 +8048,9 @@ class $$VehiclesTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -6345,6 +8063,9 @@ class $$VehiclesTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               VehiclesCompanion.insert(
             id: id,
@@ -6357,6 +8078,9 @@ class $$VehiclesTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) =>
@@ -6458,6 +8182,9 @@ typedef $$DriversTableCreateCompanionBuilder = DriversCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 typedef $$DriversTableUpdateCompanionBuilder = DriversCompanion Function({
   Value<int> id,
@@ -6469,6 +8196,9 @@ typedef $$DriversTableUpdateCompanionBuilder = DriversCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 
 final class $$DriversTableReferences
@@ -6543,6 +8273,15 @@ class $$DriversTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
 
   Expression<bool> tripsRefs(
       Expression<bool> Function($$TripsTableFilterComposer f) f) {
@@ -6623,6 +8362,15 @@ class $$DriversTableOrderingComposer
 
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
 }
 
 class $$DriversTableAnnotationComposer
@@ -6660,6 +8408,15 @@ class $$DriversTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
 
   Expression<T> tripsRefs<T extends Object>(
       Expression<T> Function($$TripsTableAnnotationComposer a) f) {
@@ -6737,6 +8494,9 @@ class $$DriversTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               DriversCompanion(
             id: id,
@@ -6748,6 +8508,9 @@ class $$DriversTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -6759,6 +8522,9 @@ class $$DriversTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               DriversCompanion.insert(
             id: id,
@@ -6770,6 +8536,9 @@ class $$DriversTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) =>
@@ -6836,6 +8605,9 @@ typedef $$CustomersTableCreateCompanionBuilder = CustomersCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 typedef $$CustomersTableUpdateCompanionBuilder = CustomersCompanion Function({
   Value<int> id,
@@ -6845,6 +8617,9 @@ typedef $$CustomersTableUpdateCompanionBuilder = CustomersCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 
 final class $$CustomersTableReferences
@@ -6914,6 +8689,15 @@ class $$CustomersTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
 
   Expression<bool> tripsRefs(
       Expression<bool> Function($$TripsTableFilterComposer f) f) {
@@ -6988,6 +8772,15 @@ class $$CustomersTableOrderingComposer
 
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
 }
 
 class $$CustomersTableAnnotationComposer
@@ -7019,6 +8812,15 @@ class $$CustomersTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
 
   Expression<T> tripsRefs<T extends Object>(
       Expression<T> Function($$TripsTableAnnotationComposer a) f) {
@@ -7093,6 +8895,9 @@ class $$CustomersTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               CustomersCompanion(
             id: id,
@@ -7102,6 +8907,9 @@ class $$CustomersTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -7111,6 +8919,9 @@ class $$CustomersTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               CustomersCompanion.insert(
             id: id,
@@ -7120,6 +8931,9 @@ class $$CustomersTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
@@ -7198,6 +9012,9 @@ typedef $$TripsTableCreateCompanionBuilder = TripsCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 typedef $$TripsTableUpdateCompanionBuilder = TripsCompanion Function({
   Value<int> id,
@@ -7217,6 +9034,9 @@ typedef $$TripsTableUpdateCompanionBuilder = TripsCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 
 final class $$TripsTableReferences
@@ -7343,6 +9163,15 @@ class $$TripsTableFilterComposer extends Composer<_$AppDatabase, $TripsTable> {
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
 
   $$VehiclesTableFilterComposer get vehicleId {
     final $$VehiclesTableFilterComposer composer = $composerBuilder(
@@ -7502,6 +9331,15 @@ class $$TripsTableOrderingComposer
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
+
   $$VehiclesTableOrderingComposer get vehicleId {
     final $$VehiclesTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -7613,6 +9451,15 @@ class $$TripsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
 
   $$VehiclesTableAnnotationComposer get vehicleId {
     final $$VehiclesTableAnnotationComposer composer = $composerBuilder(
@@ -7762,6 +9609,9 @@ class $$TripsTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               TripsCompanion(
             id: id,
@@ -7781,6 +9631,9 @@ class $$TripsTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -7800,6 +9653,9 @@ class $$TripsTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               TripsCompanion.insert(
             id: id,
@@ -7819,6 +9675,9 @@ class $$TripsTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) =>
@@ -7940,6 +9799,9 @@ typedef $$CustomerPaymentsTableCreateCompanionBuilder
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 typedef $$CustomerPaymentsTableUpdateCompanionBuilder
     = CustomerPaymentsCompanion Function({
@@ -7952,6 +9814,9 @@ typedef $$CustomerPaymentsTableUpdateCompanionBuilder
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 
 final class $$CustomerPaymentsTableReferences extends BaseReferences<
@@ -8015,6 +9880,15 @@ class $$CustomerPaymentsTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
 
   $$TripsTableFilterComposer get tripId {
     final $$TripsTableFilterComposer composer = $composerBuilder(
@@ -8087,6 +9961,15 @@ class $$CustomerPaymentsTableOrderingComposer
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
+
   $$TripsTableOrderingComposer get tripId {
     final $$TripsTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -8157,6 +10040,15 @@ class $$CustomerPaymentsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
 
   $$TripsTableAnnotationComposer get tripId {
     final $$TripsTableAnnotationComposer composer = $composerBuilder(
@@ -8232,6 +10124,9 @@ class $$CustomerPaymentsTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               CustomerPaymentsCompanion(
             id: id,
@@ -8243,6 +10138,9 @@ class $$CustomerPaymentsTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -8254,6 +10152,9 @@ class $$CustomerPaymentsTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               CustomerPaymentsCompanion.insert(
             id: id,
@@ -8265,6 +10166,9 @@ class $$CustomerPaymentsTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
@@ -8346,6 +10250,9 @@ typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
   Value<int> id,
@@ -8360,6 +10267,9 @@ typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 
 final class $$ExpensesTableReferences
@@ -8446,6 +10356,15 @@ class $$ExpensesTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
 
   $$VehiclesTableFilterComposer get vehicleId {
     final $$VehiclesTableFilterComposer composer = $composerBuilder(
@@ -8549,6 +10468,15 @@ class $$ExpensesTableOrderingComposer
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
+
   $$VehiclesTableOrderingComposer get vehicleId {
     final $$VehiclesTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -8628,6 +10556,15 @@ class $$ExpensesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
 
   $$VehiclesTableAnnotationComposer get vehicleId {
     final $$VehiclesTableAnnotationComposer composer = $composerBuilder(
@@ -8727,6 +10664,9 @@ class $$ExpensesTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               ExpensesCompanion(
             id: id,
@@ -8741,6 +10681,9 @@ class $$ExpensesTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -8755,6 +10698,9 @@ class $$ExpensesTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               ExpensesCompanion.insert(
             id: id,
@@ -8769,6 +10715,9 @@ class $$ExpensesTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) =>
@@ -8860,6 +10809,9 @@ typedef $$FuelRecordsTableCreateCompanionBuilder = FuelRecordsCompanion
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 typedef $$FuelRecordsTableUpdateCompanionBuilder = FuelRecordsCompanion
     Function({
@@ -8873,6 +10825,9 @@ typedef $$FuelRecordsTableUpdateCompanionBuilder = FuelRecordsCompanion
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 
 final class $$FuelRecordsTableReferences
@@ -8939,6 +10894,15 @@ class $$FuelRecordsTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
 
   $$VehiclesTableFilterComposer get vehicleId {
     final $$VehiclesTableFilterComposer composer = $composerBuilder(
@@ -9015,6 +10979,15 @@ class $$FuelRecordsTableOrderingComposer
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
+
   $$VehiclesTableOrderingComposer get vehicleId {
     final $$VehiclesTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -9088,6 +11061,15 @@ class $$FuelRecordsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
 
   $$VehiclesTableAnnotationComposer get vehicleId {
     final $$VehiclesTableAnnotationComposer composer = $composerBuilder(
@@ -9163,6 +11145,9 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               FuelRecordsCompanion(
             id: id,
@@ -9175,6 +11160,9 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -9187,6 +11175,9 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               FuelRecordsCompanion.insert(
             id: id,
@@ -9199,6 +11190,9 @@ class $$FuelRecordsTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
@@ -9277,6 +11271,9 @@ typedef $$DriverTransactionsTableCreateCompanionBuilder
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 typedef $$DriverTransactionsTableUpdateCompanionBuilder
     = DriverTransactionsCompanion Function({
@@ -9289,6 +11286,9 @@ typedef $$DriverTransactionsTableUpdateCompanionBuilder
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 
 final class $$DriverTransactionsTableReferences extends BaseReferences<
@@ -9343,6 +11343,15 @@ class $$DriverTransactionsTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
 
   $$DriversTableFilterComposer get driverId {
     final $$DriversTableFilterComposer composer = $composerBuilder(
@@ -9399,6 +11408,15 @@ class $$DriverTransactionsTableOrderingComposer
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
+
   $$DriversTableOrderingComposer get driverId {
     final $$DriversTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -9452,6 +11470,15 @@ class $$DriverTransactionsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
 
   $$DriversTableAnnotationComposer get driverId {
     final $$DriversTableAnnotationComposer composer = $composerBuilder(
@@ -9508,6 +11535,9 @@ class $$DriverTransactionsTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               DriverTransactionsCompanion(
             id: id,
@@ -9519,6 +11549,9 @@ class $$DriverTransactionsTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -9530,6 +11563,9 @@ class $$DriverTransactionsTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               DriverTransactionsCompanion.insert(
             id: id,
@@ -9541,6 +11577,9 @@ class $$DriverTransactionsTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
@@ -9609,6 +11648,9 @@ typedef $$VehicleLoansTableCreateCompanionBuilder = VehicleLoansCompanion
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 typedef $$VehicleLoansTableUpdateCompanionBuilder = VehicleLoansCompanion
     Function({
@@ -9620,6 +11662,9 @@ typedef $$VehicleLoansTableUpdateCompanionBuilder = VehicleLoansCompanion
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 
 final class $$VehicleLoansTableReferences
@@ -9688,6 +11733,15 @@ class $$VehicleLoansTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
 
   $$VehiclesTableFilterComposer get vehicleId {
     final $$VehiclesTableFilterComposer composer = $composerBuilder(
@@ -9763,6 +11817,15 @@ class $$VehicleLoansTableOrderingComposer
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
+
   $$VehiclesTableOrderingComposer get vehicleId {
     final $$VehiclesTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -9813,6 +11876,15 @@ class $$VehicleLoansTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
 
   $$VehiclesTableAnnotationComposer get vehicleId {
     final $$VehiclesTableAnnotationComposer composer = $composerBuilder(
@@ -9887,6 +11959,9 @@ class $$VehicleLoansTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               VehicleLoansCompanion(
             id: id,
@@ -9897,6 +11972,9 @@ class $$VehicleLoansTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -9907,6 +11985,9 @@ class $$VehicleLoansTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               VehicleLoansCompanion.insert(
             id: id,
@@ -9917,6 +11998,9 @@ class $$VehicleLoansTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
@@ -10002,6 +12086,9 @@ typedef $$LoanInstallmentsTableCreateCompanionBuilder
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 typedef $$LoanInstallmentsTableUpdateCompanionBuilder
     = LoanInstallmentsCompanion Function({
@@ -10015,6 +12102,9 @@ typedef $$LoanInstallmentsTableUpdateCompanionBuilder
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> deletedAt,
+  Value<String> syncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 
 final class $$LoanInstallmentsTableReferences extends BaseReferences<
@@ -10075,6 +12165,15 @@ class $$LoanInstallmentsTableFilterComposer
 
   ColumnFilters<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
 
   $$VehicleLoansTableFilterComposer get loanId {
     final $$VehicleLoansTableFilterComposer composer = $composerBuilder(
@@ -10137,6 +12236,15 @@ class $$LoanInstallmentsTableOrderingComposer
   ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
+
   $$VehicleLoansTableOrderingComposer get loanId {
     final $$VehicleLoansTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -10194,6 +12302,15 @@ class $$LoanInstallmentsTableAnnotationComposer
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
+
   $$VehicleLoansTableAnnotationComposer get loanId {
     final $$VehicleLoansTableAnnotationComposer composer = $composerBuilder(
         composer: this,
@@ -10249,6 +12366,9 @@ class $$LoanInstallmentsTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               LoanInstallmentsCompanion(
             id: id,
@@ -10261,6 +12381,9 @@ class $$LoanInstallmentsTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -10273,6 +12396,9 @@ class $$LoanInstallmentsTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<DateTime?> deletedAt = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               LoanInstallmentsCompanion.insert(
             id: id,
@@ -10285,6 +12411,9 @@ class $$LoanInstallmentsTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             deletedAt: deletedAt,
+            syncId: syncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (
@@ -10352,6 +12481,10 @@ typedef $$AuditLogTableCreateCompanionBuilder = AuditLogCompanion Function({
   required String action,
   Value<DateTime> timestamp,
   Value<String?> userNote,
+  Value<String> syncId,
+  Value<String?> rowSyncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 typedef $$AuditLogTableUpdateCompanionBuilder = AuditLogCompanion Function({
   Value<int> id,
@@ -10363,6 +12496,10 @@ typedef $$AuditLogTableUpdateCompanionBuilder = AuditLogCompanion Function({
   Value<String> action,
   Value<DateTime> timestamp,
   Value<String?> userNote,
+  Value<String> syncId,
+  Value<String?> rowSyncId,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
 });
 
 class $$AuditLogTableFilterComposer
@@ -10400,6 +12537,18 @@ class $$AuditLogTableFilterComposer
 
   ColumnFilters<String> get userNote => $composableBuilder(
       column: $table.userNote, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get rowSyncId => $composableBuilder(
+      column: $table.rowSyncId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
 }
 
 class $$AuditLogTableOrderingComposer
@@ -10437,6 +12586,18 @@ class $$AuditLogTableOrderingComposer
 
   ColumnOrderings<String> get userNote => $composableBuilder(
       column: $table.userNote, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get syncId => $composableBuilder(
+      column: $table.syncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get rowSyncId => $composableBuilder(
+      column: $table.rowSyncId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
 }
 
 class $$AuditLogTableAnnotationComposer
@@ -10474,6 +12635,18 @@ class $$AuditLogTableAnnotationComposer
 
   GeneratedColumn<String> get userNote =>
       $composableBuilder(column: $table.userNote, builder: (column) => column);
+
+  GeneratedColumn<String> get syncId =>
+      $composableBuilder(column: $table.syncId, builder: (column) => column);
+
+  GeneratedColumn<String> get rowSyncId =>
+      $composableBuilder(column: $table.rowSyncId, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
 }
 
 class $$AuditLogTableTableManager extends RootTableManager<
@@ -10508,6 +12681,10 @@ class $$AuditLogTableTableManager extends RootTableManager<
             Value<String> action = const Value.absent(),
             Value<DateTime> timestamp = const Value.absent(),
             Value<String?> userNote = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<String?> rowSyncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               AuditLogCompanion(
             id: id,
@@ -10519,6 +12696,10 @@ class $$AuditLogTableTableManager extends RootTableManager<
             action: action,
             timestamp: timestamp,
             userNote: userNote,
+            syncId: syncId,
+            rowSyncId: rowSyncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -10530,6 +12711,10 @@ class $$AuditLogTableTableManager extends RootTableManager<
             required String action,
             Value<DateTime> timestamp = const Value.absent(),
             Value<String?> userNote = const Value.absent(),
+            Value<String> syncId = const Value.absent(),
+            Value<String?> rowSyncId = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
           }) =>
               AuditLogCompanion.insert(
             id: id,
@@ -10541,6 +12726,10 @@ class $$AuditLogTableTableManager extends RootTableManager<
             action: action,
             timestamp: timestamp,
             userNote: userNote,
+            syncId: syncId,
+            rowSyncId: rowSyncId,
+            dirty: dirty,
+            syncedAt: syncedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -10565,12 +12754,18 @@ typedef $$AppSettingsTableCreateCompanionBuilder = AppSettingsCompanion
     Function({
   required String key,
   required String value,
+  Value<DateTime> updatedAt,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
   Value<int> rowid,
 });
 typedef $$AppSettingsTableUpdateCompanionBuilder = AppSettingsCompanion
     Function({
   Value<String> key,
   Value<String> value,
+  Value<DateTime> updatedAt,
+  Value<bool> dirty,
+  Value<DateTime?> syncedAt,
   Value<int> rowid,
 });
 
@@ -10588,6 +12783,15 @@ class $$AppSettingsTableFilterComposer
 
   ColumnFilters<String> get value => $composableBuilder(
       column: $table.value, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
 }
 
 class $$AppSettingsTableOrderingComposer
@@ -10604,6 +12808,15 @@ class $$AppSettingsTableOrderingComposer
 
   ColumnOrderings<String> get value => $composableBuilder(
       column: $table.value, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+      column: $table.dirty, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
 }
 
 class $$AppSettingsTableAnnotationComposer
@@ -10620,6 +12833,15 @@ class $$AppSettingsTableAnnotationComposer
 
   GeneratedColumn<String> get value =>
       $composableBuilder(column: $table.value, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
 }
 
 class $$AppSettingsTableTableManager extends RootTableManager<
@@ -10647,21 +12869,33 @@ class $$AppSettingsTableTableManager extends RootTableManager<
           updateCompanionCallback: ({
             Value<String> key = const Value.absent(),
             Value<String> value = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               AppSettingsCompanion(
             key: key,
             value: value,
+            updatedAt: updatedAt,
+            dirty: dirty,
+            syncedAt: syncedAt,
             rowid: rowid,
           ),
           createCompanionCallback: ({
             required String key,
             required String value,
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<bool> dirty = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               AppSettingsCompanion.insert(
             key: key,
             value: value,
+            updatedAt: updatedAt,
+            dirty: dirty,
+            syncedAt: syncedAt,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
@@ -10682,6 +12916,126 @@ typedef $$AppSettingsTableProcessedTableManager = ProcessedTableManager<
     $$AppSettingsTableUpdateCompanionBuilder,
     (AppSetting, BaseReferences<_$AppDatabase, $AppSettingsTable, AppSetting>),
     AppSetting,
+    PrefetchHooks Function()>;
+typedef $$SyncMetaTableCreateCompanionBuilder = SyncMetaCompanion Function({
+  required String key,
+  required String value,
+  Value<int> rowid,
+});
+typedef $$SyncMetaTableUpdateCompanionBuilder = SyncMetaCompanion Function({
+  Value<String> key,
+  Value<String> value,
+  Value<int> rowid,
+});
+
+class $$SyncMetaTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncMetaTable> {
+  $$SyncMetaTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+      column: $table.key, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get value => $composableBuilder(
+      column: $table.value, builder: (column) => ColumnFilters(column));
+}
+
+class $$SyncMetaTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncMetaTable> {
+  $$SyncMetaTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+      column: $table.key, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get value => $composableBuilder(
+      column: $table.value, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SyncMetaTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncMetaTable> {
+  $$SyncMetaTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $$SyncMetaTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SyncMetaTable,
+    SyncMetaData,
+    $$SyncMetaTableFilterComposer,
+    $$SyncMetaTableOrderingComposer,
+    $$SyncMetaTableAnnotationComposer,
+    $$SyncMetaTableCreateCompanionBuilder,
+    $$SyncMetaTableUpdateCompanionBuilder,
+    (SyncMetaData, BaseReferences<_$AppDatabase, $SyncMetaTable, SyncMetaData>),
+    SyncMetaData,
+    PrefetchHooks Function()> {
+  $$SyncMetaTableTableManager(_$AppDatabase db, $SyncMetaTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncMetaTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncMetaTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncMetaTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> key = const Value.absent(),
+            Value<String> value = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncMetaCompanion(
+            key: key,
+            value: value,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String key,
+            required String value,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncMetaCompanion.insert(
+            key: key,
+            value: value,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SyncMetaTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SyncMetaTable,
+    SyncMetaData,
+    $$SyncMetaTableFilterComposer,
+    $$SyncMetaTableOrderingComposer,
+    $$SyncMetaTableAnnotationComposer,
+    $$SyncMetaTableCreateCompanionBuilder,
+    $$SyncMetaTableUpdateCompanionBuilder,
+    (SyncMetaData, BaseReferences<_$AppDatabase, $SyncMetaTable, SyncMetaData>),
+    SyncMetaData,
     PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
@@ -10711,4 +13065,6 @@ class $AppDatabaseManager {
       $$AuditLogTableTableManager(_db, _db.auditLog);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
+  $$SyncMetaTableTableManager get syncMeta =>
+      $$SyncMetaTableTableManager(_db, _db.syncMeta);
 }

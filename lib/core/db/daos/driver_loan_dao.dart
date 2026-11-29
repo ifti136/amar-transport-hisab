@@ -27,6 +27,7 @@ class DriverTransactionDao
       'note': companion.note.valueOrNull,
       'created_at': companion.createdAt.valueOrNull?.toIso8601String(),
       'updated_at': companion.updatedAt.valueOrNull?.toIso8601String(),
+      'sync_id': companion.syncId.valueOrNull,
       'deleted_at': companion.deletedAt.valueOrNull?.toIso8601String(),
     };
   }
@@ -42,6 +43,7 @@ class DriverTransactionDao
       'note': row.note,
       'created_at': row.createdAt.toIso8601String(),
       'updated_at': row.updatedAt.toIso8601String(),
+      'sync_id': row.syncId,
       'deleted_at': row.deletedAt?.toIso8601String(),
     };
   }
@@ -235,6 +237,7 @@ class VehicleLoanDao extends BaseDao<VehicleLoans, VehicleLoansCompanion> {
       'start_date': companion.startDate.valueOrNull?.toIso8601String(),
       'created_at': companion.createdAt.valueOrNull?.toIso8601String(),
       'updated_at': companion.updatedAt.valueOrNull?.toIso8601String(),
+      'sync_id': companion.syncId.valueOrNull,
       'deleted_at': companion.deletedAt.valueOrNull?.toIso8601String(),
     };
   }
@@ -249,6 +252,7 @@ class VehicleLoanDao extends BaseDao<VehicleLoans, VehicleLoansCompanion> {
       'start_date': row.startDate.toIso8601String(),
       'created_at': row.createdAt.toIso8601String(),
       'updated_at': row.updatedAt.toIso8601String(),
+      'sync_id': row.syncId,
       'deleted_at': row.deletedAt?.toIso8601String(),
     };
   }
@@ -341,6 +345,7 @@ class LoanInstallmentDao
       'note': companion.note.valueOrNull,
       'created_at': companion.createdAt.valueOrNull?.toIso8601String(),
       'updated_at': companion.updatedAt.valueOrNull?.toIso8601String(),
+      'sync_id': companion.syncId.valueOrNull,
       'deleted_at': companion.deletedAt.valueOrNull?.toIso8601String(),
     };
   }
@@ -357,6 +362,7 @@ class LoanInstallmentDao
       'note': row.note,
       'created_at': row.createdAt.toIso8601String(),
       'updated_at': row.updatedAt.toIso8601String(),
+      'sync_id': row.syncId,
       'deleted_at': row.deletedAt?.toIso8601String(),
     };
   }

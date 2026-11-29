@@ -19,7 +19,7 @@ void main() {
   });
 
   group('Database Schema', () {
-    test('creates all 12 tables', () async {
+    test('creates all 13 tables', () async {
       // Verify all tables exist by querying sqlite_master
       final tables = await db.customSelect('''
         SELECT name FROM sqlite_master 
@@ -45,8 +45,9 @@ void main() {
             'loan_installments',
             'audit_log',
             'app_settings',
+            'sync_meta',
           ]));
-      expect(tableNames.length, 12);
+      expect(tableNames.length, 13);
     });
 
     test('vehicles table has correct columns', () async {
@@ -67,7 +68,10 @@ void main() {
             'status',
             'created_at',
             'updated_at',
-            'deleted_at'
+            'deleted_at',
+            'sync_id',
+            'dirty',
+            'synced_at'
           ]));
     });
 
@@ -134,7 +138,10 @@ void main() {
             'status',
             'created_at',
             'updated_at',
-            'deleted_at'
+            'deleted_at',
+            'sync_id',
+            'dirty',
+            'synced_at'
           ]));
     });
 
@@ -539,6 +546,16 @@ void main() {
       expect(tripData, isNotNull);
       expect(tripData!.outstanding, 150000);
       expect(tripData.trip.status, 'pending');
+
+      final auditRows = await (db.select(db.auditLog)
+            ..where(
+                (a) => a.targetTable.equals('trips') & a.rowId.equals(tripId)))
+          .get();
+      expect(auditRows, isNotEmpty);
+      expect(
+        auditRows.every((a) => a.rowSyncId == tripData.trip.syncId),
+        isTrue,
+      );
 
       final expenseId = await expenseDao.insertWithAudit(
         ExpensesCompanion(

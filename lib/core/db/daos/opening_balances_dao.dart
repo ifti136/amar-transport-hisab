@@ -37,6 +37,8 @@ class OpeningBalancesDao {
           AppSettingsCompanion.insert(
             key: _openingCashKey,
             value: newValue,
+            updatedAt: Value(DateTime.now()),
+            dirty: const Value(true),
           ),
         );
 
