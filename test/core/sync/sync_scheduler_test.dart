@@ -1,0 +1,119 @@
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:transport_hisab/core/db/database.dart';
+import 'package:transport_hisab/core/sync/sync_remote.dart';
+import 'package:transport_hisab/core/sync/sync_scheduler.dart';
+import 'package:transport_hisab/core/sync/sync_status.dart';
+
+import '../../support/fake_sync_remote.dart';
+
+void main() {
+  late AppDatabase db;
+  late FakeSyncRemote remote;
+  late SyncScheduler scheduler;
+  late List<SyncPushState> states;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    remote = FakeSyncRemote();
+    states = [];
+    scheduler = SyncScheduler(
+      db: db,
+      remoteFactory: () => remote,
+      onState: states.add,
+      debounce: const Duration(milliseconds: 10),
+    );
+  });
+
+  tearDown(() async {
+    scheduler.dispose();
+    await db.close();
+  });
+
+  test('pushes after a debounced local write', () async {
+    scheduler.start();
+    await _waitFor(() => states.isNotEmpty);
+    expect(states.last.status, SyncPushStatus.synced);
+
+    await db.into(db.vehicles).insert(
+          VehiclesCompanion.insert(regNo: 'DHA-44-4444'),
+        );
+
+    await _waitFor(() => remote.rowsFor(SyncEntity.vehicles).length == 1);
+    await _waitFor(() => scheduler.state.pendingCount == 0);
+    expect(scheduler.state.status, SyncPushStatus.synced);
+    expect(scheduler.state.lastSyncedAt, isNotNull);
+  });
+
+  test('pushes immediately on app resume', () async {
+    scheduler.start();
+    await _waitFor(() => states.isNotEmpty);
+
+    await db.into(db.drivers).insert(
+          DriversCompanion.insert(
+            name: 'Rahim',
+            monthlySalaryPaisa: 1500000,
+            joinedDate: DateTime(2026, 1, 1),
+          ),
+        );
+
+    await scheduler.onResume();
+    expect(remote.rowsFor(SyncEntity.drivers), hasLength(1));
+    expect(scheduler.state.pendingCount, 0);
+  });
+
+  test('stays idle and offline while no remote is available', () async {
+    SyncRemote? current;
+    scheduler.dispose();
+    scheduler = SyncScheduler(
+      db: db,
+      remoteFactory: () => current,
+      onState: states.add,
+      debounce: const Duration(milliseconds: 10),
+    );
+    scheduler.start();
+    await _waitFor(() => states.isNotEmpty);
+    expect(scheduler.state.status, SyncPushStatus.idle);
+
+    await db.into(db.vehicles).insert(
+          VehiclesCompanion.insert(regNo: 'DHA-55-5555'),
+        );
+    await _waitFor(() => scheduler.state.pendingCount == 1);
+    expect(scheduler.state.status, SyncPushStatus.idle);
+    expect(remote.upsertCalls, isEmpty);
+
+    current = remote;
+    await scheduler.onResume();
+    expect(remote.rowsFor(SyncEntity.vehicles), hasLength(1));
+    expect(scheduler.state.status, SyncPushStatus.synced);
+  });
+
+  test('reports offline on a socket failure without losing dirty rows',
+      () async {
+    remote.failWith = const SocketException('no network');
+    scheduler.start();
+    await _waitFor(() => states.isNotEmpty);
+
+    await db.into(db.vehicles).insert(
+          VehiclesCompanion.insert(regNo: 'DHA-66-6666'),
+        );
+    await _waitFor(
+      () => scheduler.state.status == SyncPushStatus.offline,
+    );
+
+    expect(scheduler.state.pendingCount, 1);
+    expect(scheduler.state.error, isA<SocketException>());
+    final vehicle = await db.select(db.vehicles).getSingle();
+    expect(vehicle.dirty, isTrue);
+  });
+}
+
+Future<void> _waitFor(bool Function() predicate) async {
+  for (var i = 0; i < 100; i++) {
+    if (predicate()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  fail('Timed out waiting for condition');
+}

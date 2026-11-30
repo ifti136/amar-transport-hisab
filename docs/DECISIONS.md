@@ -1,5 +1,13 @@
 # Decisions
 
+## Sync push and first-connect ordering (2026-11-30, 1.5.0+27)
+
+**Decision:** `SyncPushService` pushes dirty rows in a fixed parent-before-child order and marks a row clean only after the remote upsert succeeds. A mark-clean update also requires the row's `updated_at` to be unchanged (audit rows use `sync_id`, because audit rows are immutable), so an edit made while a push is in flight stays dirty. Only `business_name` and `opening_cash_paisa` are pushed from `app_settings`.
+
+`SyncScheduler` (debounced Drift updates plus app resume) is built and tested in 1.5.0+27, but the app shell does not watch it yet. Activation moves to 1.5.1+28, after the first-connect choice between an empty cloud, a populated cloud, and local-only books.
+
+**Why:** A push on sign-in or app start would upload all migrated local rows before the first-connect decision could run. If the cloud already held another device's books, the remote would become a mix of both before the owner saw the warning, and the later "cloud replaces local" step would leave the pushed local rows behind. Keeping the engine ready but inactive preserves the owner's rule that the cloud replaces local only after an explicit choice.
+
 ## Sync identity and remote schema (2026-11-30, 1.5.0+25/+26)
 
 **Decision:** Local integer primary keys and foreign keys stay unchanged. Each business row and audit row gets a client-generated `sync_id` UUID; the remote primary key is that UUID. Remote tables carry `owner_id uuid default auth.uid()` and owner-only RLS. `updated_at` is the last-write-wins and pull-cursor timestamp; `deleted_at` is a tombstone. `app_settings` uses a composite `(owner_id, key)` identity because its local primary key is the setting key, not a UUID. Audit rows push `row_sync_id` and `occurred_at`; the local integer `row_id` is device-specific and never leaves the device. The `SyncRemote` interface takes rows in remote column names; `SupabaseSyncRemote` adds the signed-in owner id and converts `DateTime` values to UTC ISO-8601.

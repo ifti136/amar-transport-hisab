@@ -1,3 +1,25 @@
+## [1.5.0+27] — 2026-11-30
+
+Push engine for dirty local rows.
+
+- Added `SyncPushService`, which sends dirty rows in FK order (vehicles →
+  drivers/customers → trips → payments/expenses → fuel → driver transactions →
+  loans → installments → business settings → audit).
+- Local integer foreign keys are translated to the parent row's `sync_id`;
+  local ids, local photo cache paths, and sync bookkeeping never leave the
+  device. Audit rows send `row_sync_id`, `occurred_at` and no local `row_id`.
+- Only `business_name` and `opening_cash_paisa` settings sync. Theme,
+  language, app lock and notification settings stay device-local.
+- Mark-clean is guarded by `updated_at` (audit by `sync_id`) so an edit made
+  during a push stays dirty for the next run. `SyncPendingCounter` powers the
+  pending count without a network connection.
+- Added a debounced Drift-update/app-resume `SyncScheduler` with offline/error
+  states. It is built and tested here but deliberately not activated in the app
+  shell until 1.5.1+28 adds the first-connect warning/replacement decision, so
+  existing local books cannot be pushed into a populated cloud first.
+- Added push-order/mapping/mark-clean/pending-count tests and scheduler tests.
+  201 tests pass.
+
 ## [1.5.0+26] — 2026-11-30
 
 Supabase sync tables and transport boundary.

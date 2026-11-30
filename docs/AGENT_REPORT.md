@@ -73,7 +73,7 @@ Severity: **C** critical (wrong money), **S** serious, **M** minor.
 - **A34 — van cash reconciliation** is covered by `test/features/dashboard/dashboard_provider_test.dart` (independent arithmetic and identity check).
 - **A35** is documented in `docs/ACCOUNTING.md` §2.8/§2.10 and `docs/DECISIONS.md` as option (a).
 - **Cloud setup and backups** are covered by `test/features/cloud/cloud_config_test.dart`, `cloud_controller_test.dart`, `cloud_probe_test.dart`, `cloud_setup_screen_test.dart`, `cloud_backups_screen_test.dart` and `remote_backup_service_test.dart` (360×640 at 1.3× in bn/en). A real Supabase project is still required for an end-to-end auth/Storage test.
-- **Sync schema and transport** are covered by `test/core/sync/sync_remote_test.dart` (every entity has a table, RLS policy, grants and sync index in `supabase/schema.sql`) and `test/features/cloud/supabase_sync_remote_test.dart` (signed-out and invalid-limit guards). A live project is still required to exercise PostgREST/RLS requests.
+- **Sync schema and transport** are covered by `test/core/sync/sync_remote_test.dart` (every entity has a table, RLS policy, grants and sync index in `supabase/schema.sql`) and `test/features/cloud/supabase_sync_remote_test.dart` (signed-out and invalid-limit guards). **Push** (1.5.0+27) is covered by `test/core/sync/sync_push_service_test.dart` (FK order, local-id→`sync_id` translation, settings filtering, audit mapping, concurrent-edit guard, pending count) and `test/core/sync/sync_scheduler_test.dart` (debounce, resume, offline, no-remote). The scheduler is built but not activated until 1.5.1+28 so the first-connect replacement decision runs before any push. A live project is still required to exercise PostgREST/RLS requests.
 
 ### 2.2 Data and integrity (target phase 1.2 unless noted)
 
@@ -101,7 +101,7 @@ Severity: **C** critical (wrong money), **S** serious, **M** minor.
 | S1 | Bring-your-own project setup screen, secure storage, runtime client | done (1.4.0+23) |
 | S2 | Auth + RLS + `supabase/schema.sql` setup wizard | auth + Storage RLS done (1.4.0+23); data-table RLS done (1.5.0+26) |
 | S3 | Backup/restore to Storage | done (1.4.1+24) |
-| S4 | Offline-first sync | schema/transport done (1.5.0+25/26); push/pull engine open |
+| S4 | Offline-first sync | schema/transport/push done (1.5.0+25/26/27); pull and first-connect open |
 
 ---
 
@@ -185,6 +185,7 @@ Implement in `lib/domain/accounting/` (pure Dart). All amounts are paisa `int`. 
 6. **Sync identity (v7, 1.5.0+25):** business/audit `sync_id`, `dirty`, `synced_at`; `audit_log.row_sync_id`; `app_settings.updated_at`/`dirty`/`synced_at`; `sync_meta`. Dirty triggers queue edits, and mark-clean/pull-apply must change `synced_at`.
 7. **Indexes:** create all in `onCreate` and `onUpgrade`.
 8. **Server schema (1.5.0+26):** `supabase/schema.sql` creates the matching tables, owner-only RLS, sync indexes and Storage buckets. Remote `owner_id` defaults to `auth.uid()`.
+9. **Push engine (1.5.0+27):** `SyncPushService` sends dirty rows in `SyncEntity.pushOrder` and translates local integer FKs to the parent's `sync_id`. Mark-clean is guarded by `updated_at` (audit rows by `sync_id`), and only `business_name`/`opening_cash_paisa` settings sync. `SyncScheduler` debounces Drift updates and runs on app resume. It is deliberately not watched by the app shell until 1.5.1+28, because automatic push before the first-connect choice could upload local books into a cloud that already holds another device's data.
 
 ### 4.4 Table/column mapping (Drift → Postgres)
 
@@ -252,7 +253,7 @@ File: `lib/features/vehicles/widgets/vehicle_summary_card.dart`, shared by `vehi
 2. **Storage of credentials:** `flutter_secure_storage`. Create `SupabaseClient(url, key)` at runtime (do not use the global `Supabase.initialize` with compile-time constants). Re-create it when credentials change.
 3. **Auth:** email + password via Supabase Auth in the user's project; RLS policies in `schema.sql` enforce `auth.uid() = owner_id`. Handle email confirmation setting on the user's project (explain in the wizard).
 4. **Phase 1.4 — Backup:** export a full JSON (validated, versioned) → upload to bucket `backups` at `<uid>/backup-<ISO>.json`; list, download, restore (with real pre-restore snapshot, D4). Be honest about encryption (D3).
-5. **Phase 1.5 — Sync:** schema v7 (1.5.0+25) adds local `sync_id` UUIDs, `dirty`, `synced_at`, `row_sync_id` and `sync_meta`. `sync_id` is the remote `id`; local integer PKs/FKs stay. `supabase/schema.sql` (1.5.0+26) creates the 12 synced tables with `owner_id`, tombstones, indexes and owner-only RLS. `SyncRemote`/`SupabaseSyncRemote` are the transport boundary. Push dirty rows by table in FK order (vehicles, drivers, customers, trips, payments, expenses, fuel, driver_transactions, loans, installments, audit); pull rows with `updated_at >= cursor`; last-write-wins by `updated_at`; soft deletes sync as tombstones; receipts upload to bucket `receipts` in 1.5.1. Conflict policy and "sync now" status are 1.5.1.
+5. **Phase 1.5 — Sync:** schema v7 (1.5.0+25) adds local `sync_id` UUIDs, `dirty`, `synced_at`, `row_sync_id` and `sync_meta`. `sync_id` is the remote `id`; local integer PKs/FKs stay. `supabase/schema.sql` (1.5.0+26) creates the 12 synced tables with `owner_id`, tombstones, indexes and owner-only RLS. `SyncRemote`/`SupabaseSyncRemote` are the transport boundary. 1.5.0+27 adds `SyncPushService`: dirty rows go in FK order (vehicles, drivers, customers, trips, payments, expenses, fuel, driver_transactions, loans, installments, business settings, audit), local FKs are translated to `sync_id`, and mark-clean is guarded by `updated_at`. `SyncScheduler` is built and tested but activation waits for 1.5.1+28's first-connect decision. +28 pulls rows with `updated_at >= cursor`, applies LWW/tombstones, and handles the empty-cloud vs populated-cloud choice; receipts upload to bucket `receipts` in 1.5.1; the status banner and manual refresh are 1.5.1.
 6. **Free tier warnings:** a free Supabase project pauses after about 7 days of low activity (can be restored from the dashboard); show a helpful message on connection failure. Legacy `anon`/`service_role` keys are being replaced by publishable/secret keys — prefer the publishable key, accept legacy anon key too.
 7. **Tests:** fake client for push/pull ordering, conflict resolution, tombstones, and RLS isolation (manual test: two users cannot read each other's rows).
 
@@ -291,7 +292,7 @@ Version rule: `AGENTS.md` section 4. Major 1 = "Correct books, then cloud".
 | 1.4.1 | Backup upload/list/restore, real pre-restore snapshot, honest encryption wording | S3, D3, D4 — done |
 | **1.5.0+25** | Sync identity: schema v7 (`sync_id`, `dirty`, `synced_at`, `row_sync_id`, `sync_meta`) + backup normalization | S4 |
 | 1.5.0+26 | Supabase data tables, `owner_id`, RLS, indexes; `SyncRemote` abstraction + adapter | S4 |
-| 1.5.0+27 | Push dirty rows in FK order, audit/FK translation, scheduler, pending count | S4 |
+| 1.5.0+27 | Push dirty rows in FK order, audit/FK translation, scheduler, pending count — done; scheduler activation waits for +28 | S4 |
 | 1.5.1+28 | Pull cursor, LWW, tombstones, first-connect warning/replacement | S4 |
 | 1.5.1+29 | Receipt upload/download and `photo_object_path` | S4 |
 | 1.5.1+30 | Sync status banner, pull-to-refresh, l10n and 360×640 tests | S4 |
