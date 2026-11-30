@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import 'cloud_config.dart';
 import 'cloud_controller.dart';
+import 'sync_providers.dart';
 
 class CloudSetupScreen extends ConsumerStatefulWidget {
   const CloudSetupScreen({super.key});
@@ -56,6 +57,7 @@ class _CloudSetupScreenState extends ConsumerState<CloudSetupScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(cloudControllerProvider);
+    ref.watch(syncCoordinatorProvider);
     ref.listen<CloudState>(cloudControllerProvider, (_, next) {
       _loadFields(next);
     });
@@ -256,6 +258,17 @@ class _CloudSetupScreenState extends ConsumerState<CloudSetupScreen> {
             onPressed: () => context.push('/settings/cloud/backups'),
             icon: const Icon(Icons.cloud_sync_outlined),
             label: Text(l10n.cloudBackupsOpen),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: state.busy
+                ? null
+                : () => ref.read(syncCoordinatorProvider.notifier).start(),
+            icon: const Icon(Icons.sync),
+            label: Text(l10n.syncNowButton),
           ),
         ),
         const SizedBox(height: 8),

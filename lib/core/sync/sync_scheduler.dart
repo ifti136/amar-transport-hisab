@@ -17,6 +17,7 @@ class SyncScheduler {
   final AppDatabase db;
   final SyncRemote? Function() remoteFactory;
   final void Function(SyncPushState state) onState;
+  final Future<void> Function(SyncRemote remote)? pull;
   final Duration debounce;
   final int batchSize;
   final int maxBatchesPerEntity;
@@ -32,6 +33,7 @@ class SyncScheduler {
     required this.db,
     required this.remoteFactory,
     required this.onState,
+    this.pull,
     this.debounce = const Duration(milliseconds: 750),
     this.batchSize = SyncPushService.defaultBatchSize,
     this.maxBatchesPerEntity = SyncPushService.defaultMaxBatchesPerEntity,
@@ -41,7 +43,12 @@ class SyncScheduler {
 
   void start() {
     if (_disposed) return;
-    _updates ??= db.tableUpdates().listen((_) => _schedule());
+    _updates ??= db.tableUpdates().listen((_) {
+      // Pull and mark-clean writes happen while a run is active. Ignoring them
+      // prevents a pull from re-scheduling itself forever; a concurrent user
+      // edit is caught by the remaining-pending check after the push.
+      if (!_running) _schedule();
+    });
     _schedule();
   }
 
@@ -56,9 +63,9 @@ class SyncScheduler {
     }
 
     _timer?.cancel();
-    final pending = await _countPending();
     final remote = remoteFactory();
     if (remote == null) {
+      final pending = await _countPending();
       _emit(_state.copyWith(
         status: SyncPushStatus.idle,
         pendingCount: pending,
@@ -66,11 +73,14 @@ class SyncScheduler {
       ));
       return;
     }
-    if (pending == 0) {
-      _emit(_state.copyWith(
+
+    final initialPending =
+        pull == null ? await SyncPendingCounter.count(db) : null;
+    if (initialPending == 0) {
+      _emit(SyncPushState(
         status: SyncPushStatus.synced,
         pendingCount: 0,
-        clearError: true,
+        lastSyncedAt: DateTime.now(),
       ));
       return;
     }
@@ -78,11 +88,27 @@ class SyncScheduler {
     _running = true;
     _emit(_state.copyWith(
       status: SyncPushStatus.syncing,
-      pendingCount: pending,
+      pendingCount: initialPending ?? _state.pendingCount,
       clearError: true,
     ));
 
     try {
+      if (pull != null) await pull!(remote);
+
+      final pending = await SyncPendingCounter.count(db);
+      if (pending == 0) {
+        _emit(SyncPushState(
+          status: SyncPushStatus.synced,
+          pendingCount: 0,
+          lastSyncedAt: DateTime.now(),
+        ));
+        return;
+      }
+
+      _emit(_state.copyWith(
+        status: SyncPushStatus.syncing,
+        pendingCount: pending,
+      ));
       await SyncPushService(
         db: db,
         remote: remote,
@@ -90,20 +116,37 @@ class SyncScheduler {
         maxBatchesPerEntity: maxBatchesPerEntity,
       ).pushAll();
 
-      final remaining = await _countPending();
+      final remaining = await SyncPendingCounter.count(db);
+      if (remaining > 0) _reschedule = true;
       _emit(SyncPushState(
         status: remaining == 0 ? SyncPushStatus.synced : SyncPushStatus.idle,
         pendingCount: remaining,
         lastSyncedAt: DateTime.now(),
       ));
     } on SocketException catch (error) {
-      _emit(_failure(SyncPushStatus.offline, pending, error));
+      _emit(_failure(
+        SyncPushStatus.offline,
+        await _pendingForFailure(),
+        error,
+      ));
     } on TimeoutException catch (error) {
-      _emit(_failure(SyncPushStatus.offline, pending, error));
+      _emit(_failure(
+        SyncPushStatus.offline,
+        await _pendingForFailure(),
+        error,
+      ));
     } on HttpException catch (error) {
-      _emit(_failure(SyncPushStatus.offline, pending, error));
+      _emit(_failure(
+        SyncPushStatus.offline,
+        await _pendingForFailure(),
+        error,
+      ));
     } catch (error) {
-      _emit(_failure(SyncPushStatus.error, pending, error));
+      _emit(_failure(
+        SyncPushStatus.error,
+        await _pendingForFailure(),
+        error,
+      ));
     } finally {
       _running = false;
       if (_reschedule) {
@@ -129,6 +172,14 @@ class SyncScheduler {
     }
     _timer?.cancel();
     _timer = Timer(debounce, () => unawaited(syncNow()));
+  }
+
+  Future<int> _pendingForFailure() async {
+    try {
+      return await SyncPendingCounter.count(db);
+    } catch (_) {
+      return _state.pendingCount;
+    }
   }
 
   Future<int> _countPending() async {

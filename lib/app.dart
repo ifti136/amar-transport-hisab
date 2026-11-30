@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +26,8 @@ import 'features/settings/about_screen.dart';
 import 'features/settings/expense_categories_screen.dart';
 import 'features/cloud/cloud_backups_screen.dart';
 import 'features/cloud/cloud_setup_screen.dart';
+import 'features/cloud/sync_first_connect_gate.dart';
+import 'features/cloud/sync_providers.dart';
 import 'features/drivers/driver_provider.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -241,7 +245,11 @@ class AmarTransportHisabApp extends ConsumerWidget {
             textScaleFactor:
                 MediaQuery.of(context).textScaleFactor.clamp(1.0, 1.3),
           ),
-          child: AppLockOverlay(child: child ?? const SizedBox.shrink()),
+          child: AppLockOverlay(
+            child: SyncFirstConnectGate(
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
         );
       },
     );
@@ -281,6 +289,7 @@ class _AppLockOverlayState extends ConsumerState<AppLockOverlay>
     if (state == AppLifecycleState.resumed) {
       ref.invalidate(salaryAccrualTriggerProvider);
       _runSalaryAccrual();
+      unawaited(ref.read(syncCoordinatorProvider.notifier).onResume());
       final isLockEnabled = ref.read(appLockEnabledProvider);
       if (isLockEnabled) {
         _checkAndPromptAuth();

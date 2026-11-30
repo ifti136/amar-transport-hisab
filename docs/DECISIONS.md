@@ -1,10 +1,42 @@
 # Decisions
 
+## Sync pull cursor and first-connect replacement (2026-11-30, 1.5.1+28)
+
+**Decision:** `SyncPullService` pulls parents before children and stores one
+inclusive `updated_at` cursor per entity in `sync_meta` (UTC). Remote UUIDs are
+resolved to local integer FKs; a local dirty row with a newer or equal
+timestamp wins, otherwise a newer/equal clean row accepts the remote copy.
+Remote `deleted_at` rows become local tombstones; audit rows are insert-only.
+The owner token is `<project-url>|<user-id>`, and changing it clears all sync
+bookkeeping. A local-only first push writes a pending marker before uploading;
+if the upload fails partway, the next attempt finishes the local push instead
+of seeing the partial cloud rows as another device's books. Pull cursors keep
+the remote sub-second timestamp, and a run that cannot advance past one
+timestamp or exceeds the page cap aborts rather than silently dropping rows.
+
+First connect has four outcomes: empty/empty is ready; local-only pushes local;
+cloud-only replaces local; both populated shows a non-dismissible warning.
+Confirmation fetches every remote table first, then deletes local business and
+audit rows children-first and inserts the cloud copy in one transaction.
+Device-local settings are kept. Cancelling leaves sync paused; **Sync now** in
+Cloud setup re-runs first connect. The automatic scheduler is activated only
+after a ready first-connect and pulls before it pushes. Table updates made while
+a run is active are ignored; after a successful push, remaining dirty rows
+request one more run. This stops pull boundary re-fetches from rescheduling the
+scheduler forever.
+
+**Why:** the owner's rule is that cloud replaces local only after an explicit
+choice, while an empty cloud must not lose the local books. Fetch-then-replace
+means a network failure cannot leave a half-empty local database. Inclusive
+cursors may re-fetch the boundary second, but LWW makes that idempotent. A
+project/user token prevents a cursor from one cloud being reused against
+another and skipping rows.
+
 ## Sync push and first-connect ordering (2026-11-30, 1.5.0+27)
 
 **Decision:** `SyncPushService` pushes dirty rows in a fixed parent-before-child order and marks a row clean only after the remote upsert succeeds. A mark-clean update also requires the row's `updated_at` to be unchanged (audit rows use `sync_id`, because audit rows are immutable), so an edit made while a push is in flight stays dirty. Only `business_name` and `opening_cash_paisa` are pushed from `app_settings`.
 
-`SyncScheduler` (debounced Drift updates plus app resume) is built and tested in 1.5.0+27, but the app shell does not watch it yet. Activation moves to 1.5.1+28, after the first-connect choice between an empty cloud, a populated cloud, and local-only books.
+`SyncScheduler` (debounced Drift updates plus app resume) was built and tested in 1.5.0+27. 1.5.1+28 activates it only after the first-connect choice between an empty cloud, a populated cloud, and local-only books.
 
 **Why:** A push on sign-in or app start would upload all migrated local rows before the first-connect decision could run. If the cloud already held another device's books, the remote would become a mix of both before the owner saw the warning, and the later "cloud replaces local" step would leave the pushed local rows behind. Keeping the engine ready but inactive preserves the owner's rule that the cloud replaces local only after an explicit choice.
 

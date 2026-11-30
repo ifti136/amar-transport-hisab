@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:transport_hisab/core/db/database.dart';
@@ -45,6 +46,34 @@ void main() {
     await _waitFor(() => scheduler.state.pendingCount == 0);
     expect(scheduler.state.status, SyncPushStatus.synced);
     expect(scheduler.state.lastSyncedAt, isNotNull);
+  });
+
+  test('a pull write does not reschedule the scheduler forever', () async {
+    var pulls = 0;
+    scheduler.dispose();
+    scheduler = SyncScheduler(
+      db: db,
+      remoteFactory: () => remote,
+      pull: (remote) async {
+        pulls++;
+        await db.into(db.appSettings).insert(
+              AppSettingsCompanion.insert(
+                key: 'business_name',
+                value: 'Pulled',
+                dirty: const Value(false),
+              ),
+            );
+      },
+      onState: states.add,
+      debounce: const Duration(milliseconds: 10),
+    );
+
+    scheduler.start();
+    await _waitFor(() => pulls == 1);
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+
+    expect(pulls, 1);
+    expect(scheduler.state.status, SyncPushStatus.synced);
   });
 
   test('pushes immediately on app resume', () async {

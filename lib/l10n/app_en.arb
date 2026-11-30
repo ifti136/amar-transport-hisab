@@ -2178,5 +2178,11 @@
     }
   },
   "shareBackupFailed": "Could not share the backup file.",
-  "cloudBackupsRestoreFailed": "Could not restore this backup."
+  "cloudBackupsRestoreFailed": "Could not restore this backup.",
+  "syncWarningTitle": "Cloud data found",
+  "syncWarningBody": "This account already has data in the cloud, and this phone also has data. Replacing will erase all books on this phone and use the cloud copy instead. This cannot be undone.",
+  "syncNotNow": "Not now",
+  "syncReplaceWithCloud": "Replace with cloud",
+  "syncNowButton": "Sync now",
+  "syncFailed": "Sync failed. Check your connection and try again."
 }

@@ -1,3 +1,36 @@
+## [1.5.1+28] — 2026-11-30
+
+Pull, LWW, tombstones and the first-connect gate.
+
+- Added `SyncPullService`: parents are pulled before children (vehicles →
+  drivers/customers → trips → payments/expenses → fuel → driver transactions →
+  loans → installments → business settings → audit), remote UUIDs resolve to
+  the local integer FKs, and audit rows link back to their target row.
+- Per-entity cursors in `sync_meta` use inclusive `updated_at >= cursor`;
+  timestamps are stored as UTC and may re-fetch the boundary second. A changed
+  project URL or user id clears the cursor and first-connect flag.
+- LWW applies newer remote rows, keeps an unsynced local row when timestamps
+  are equal, and otherwise accepts the remote copy. Remote `deleted_at`
+  becomes a soft-delete tombstone; audit rows are immutable.
+- First connect: empty/empty is ready; local-only pushes local; cloud-only
+  replaces local; both populated requires an explicit warning. Confirming
+  replaces business rows and audit history with the cloud copy in one
+  transaction, while device-local settings (theme, language, app lock) stay.
+- `SyncCoordinator` runs first connect, starts the pull-before-push scheduler,
+  and retries on resume; the app-shell gate shows the warning and a **Sync
+  now** action in Cloud setup after the owner dismisses it.
+- The scheduler ignores table writes made by its own run and reschedules only
+  after a successful push still has dirty rows, so re-fetched cursor-boundary
+  rows cannot loop forever.
+- A local-only first push is marked before upload; if it fails partway, the
+  retry finishes the local push instead of treating the partial cloud upload as
+  another device's books. Pull cursors keep sub-second precision, and a paging
+  run that hits the page bound or cannot advance past one timestamp aborts
+  instead of silently truncating.
+- Tests cover pull round-trip/FK mapping, LWW, equal-timestamp dirty rows,
+  tombstones, cursors, first-connect decisions, replacement and coordinator
+  phases. 214 tests pass.
+
 ## [1.5.0+27] — 2026-11-30
 
 Push engine for dirty local rows.

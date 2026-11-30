@@ -32,10 +32,9 @@ enum SyncEntity {
   /// Column used by [SyncRemote.hasRows] to avoid selecting a full row.
   String get identityColumn => hasUuidId ? 'id' : 'key';
 
-  /// Parents before children, so remote foreign keys always exist when a
-  /// child row is upserted. Settings precede audit rows; audit has no FK, but
-  /// keeping it last means its `row_sync_id` points at an already-pushed row.
-  static const pushOrder = [
+  /// Business tables that identify a real set of books. Settings and audit
+  /// alone do not count when deciding whether the cloud already has data.
+  static const businessEntities = [
     vehicles,
     drivers,
     customers,
@@ -46,9 +45,21 @@ enum SyncEntity {
     driverTransactions,
     vehicleLoans,
     loanInstallments,
+  ];
+
+  /// Parents before children, so remote foreign keys always exist when a
+  /// child row is upserted. Settings precede audit rows; audit has no FK, but
+  /// keeping it last means its `row_sync_id` points at an already-pushed row.
+  static const pushOrder = [
+    ...businessEntities,
     appSettings,
     auditLog,
   ];
+
+  /// Pull parents before children so a child can resolve its local FK as soon
+  /// as its parent has been inserted. Audit rows come last so their target row
+  /// can be linked by `row_sync_id`.
+  static const pullOrder = pushOrder;
 }
 
 /// Error raised by the sync transport before a request can be made.

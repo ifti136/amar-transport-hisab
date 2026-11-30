@@ -1,0 +1,217 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/db/database.dart';
+import '../../core/sync/sync_first_connect.dart';
+import '../../core/sync/sync_meta_store.dart';
+import '../../core/sync/sync_pull_service.dart';
+import '../../core/sync/sync_push_service.dart';
+import '../../core/sync/sync_remote.dart';
+import '../../core/sync/sync_scheduler.dart';
+import '../../core/sync/sync_status.dart';
+
+enum SyncCoordinatorPhase {
+  idle,
+  checking,
+  needsConfirmation,
+  ready,
+  error,
+}
+
+class SyncCoordinatorState {
+  final SyncCoordinatorPhase phase;
+  final SyncPushState push;
+  final bool busy;
+  final Object? error;
+
+  const SyncCoordinatorState({
+    this.phase = SyncCoordinatorPhase.idle,
+    this.push = const SyncPushState(),
+    this.busy = false,
+    this.error,
+  });
+
+  bool get isReady => phase == SyncCoordinatorPhase.ready;
+  bool get needsCloudReplace => phase == SyncCoordinatorPhase.needsConfirmation;
+
+  SyncCoordinatorState copyWith({
+    SyncCoordinatorPhase? phase,
+    SyncPushState? push,
+    bool? busy,
+    Object? error,
+    bool clearError = false,
+  }) {
+    return SyncCoordinatorState(
+      phase: phase ?? this.phase,
+      push: push ?? this.push,
+      busy: busy ?? this.busy,
+      error: clearError ? null : (error ?? this.error),
+    );
+  }
+}
+
+/// Owns first-connect and the automatic pull/push loop.
+///
+/// It is a [StateNotifier] so the app shell can watch it and the first-connect
+/// gate can show one confirmation dialog when both sides already have books.
+class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
+  final AppDatabase db;
+  final SyncRemote? Function() remoteFactory;
+  final String? Function() ownerToken;
+
+  SyncScheduler? _scheduler;
+  SyncFirstConnectService? _firstConnect;
+  String? _activeOwner;
+  bool _starting = false;
+  bool _disposed = false;
+
+  SyncCoordinator({
+    required this.db,
+    required this.remoteFactory,
+    required this.ownerToken,
+  }) : super(const SyncCoordinatorState());
+
+  /// Checks first-connect once, then starts the automatic refresh loop.
+  Future<void> start() async {
+    if (_disposed || _starting) return;
+
+    final owner = ownerToken();
+    final remote = remoteFactory();
+    if (owner == null || remote == null) {
+      _stopScheduler();
+      _set(const SyncCoordinatorState());
+      return;
+    }
+
+    if (state.isReady && _activeOwner == owner) {
+      await _scheduler?.onResume();
+      return;
+    }
+
+    _starting = true;
+    _stopScheduler();
+    _set(state.copyWith(
+      phase: SyncCoordinatorPhase.checking,
+      busy: true,
+      clearError: true,
+    ));
+
+    try {
+      final meta = SyncMetaStore(db);
+      final pull = SyncPullService(db: db, remote: remote, meta: meta);
+      final push = SyncPushService(db: db, remote: remote);
+      final first = SyncFirstConnectService(
+        db: db,
+        remote: remote,
+        meta: meta,
+        pull: pull,
+        push: push,
+        ownerToken: owner,
+      );
+
+      final decision = await first.ensureReady();
+      _firstConnect = first;
+      _activeOwner = owner;
+
+      if (decision == FirstConnectStatus.needsConfirmation) {
+        _set(state.copyWith(
+          phase: SyncCoordinatorPhase.needsConfirmation,
+          busy: false,
+          clearError: true,
+        ));
+        return;
+      }
+
+      _activateScheduler();
+      _set(state.copyWith(
+        phase: SyncCoordinatorPhase.ready,
+        busy: false,
+        clearError: true,
+      ));
+    } catch (error) {
+      _set(state.copyWith(
+        phase: SyncCoordinatorPhase.error,
+        busy: false,
+        error: error,
+      ));
+    } finally {
+      _starting = false;
+    }
+  }
+
+  /// Owner confirmed: replace this device's books with the cloud copy.
+  Future<void> confirmCloudReplace() async {
+    final first = _firstConnect;
+    if (_disposed || first == null) return;
+
+    _set(state.copyWith(
+      phase: SyncCoordinatorPhase.checking,
+      busy: true,
+      clearError: true,
+    ));
+
+    try {
+      await first.confirmCloudReplace();
+      _activateScheduler();
+      _set(state.copyWith(
+        phase: SyncCoordinatorPhase.ready,
+        busy: false,
+        clearError: true,
+      ));
+    } catch (error) {
+      _set(state.copyWith(
+        phase: SyncCoordinatorPhase.error,
+        busy: false,
+        error: error,
+      ));
+    }
+  }
+
+  Future<void> onResume() async {
+    if (_disposed) return;
+    if (state.isReady) {
+      await _scheduler?.onResume();
+      return;
+    }
+    await start();
+  }
+
+  /// Called on sign-out or when the cloud configuration is removed.
+  void stop() {
+    _stopScheduler();
+    _firstConnect = null;
+    _activeOwner = null;
+    _set(const SyncCoordinatorState());
+  }
+
+  void _activateScheduler() {
+    _scheduler ??= SyncScheduler(
+      db: db,
+      remoteFactory: remoteFactory,
+      pull: (remote) => SyncPullService(
+        db: db,
+        remote: remote,
+        meta: SyncMetaStore(db),
+      ).pullAll(),
+      onState: (push) {
+        if (!_disposed) state = state.copyWith(push: push);
+      },
+    );
+    _scheduler!.start();
+  }
+
+  void _stopScheduler() {
+    _scheduler?.dispose();
+    _scheduler = null;
+  }
+
+  void _set(SyncCoordinatorState next) {
+    if (!_disposed) state = next;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _stopScheduler();
+    super.dispose();
+  }
+}

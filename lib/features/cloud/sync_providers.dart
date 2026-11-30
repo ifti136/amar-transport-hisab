@@ -3,34 +3,27 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
-import '../../core/sync/sync_scheduler.dart';
-import '../../core/sync/sync_status.dart';
 import 'cloud_controller.dart';
 import 'supabase_sync_remote.dart';
+import 'sync_coordinator.dart';
 
-class SyncStatusNotifier extends StateNotifier<SyncPushState> {
-  SyncStatusNotifier() : super(const SyncPushState());
-
-  void update(SyncPushState state) {
-    if (mounted) this.state = state;
-  }
-}
-
-final syncStatusProvider =
-    StateNotifierProvider<SyncStatusNotifier, SyncPushState>((ref) {
-  return SyncStatusNotifier();
-});
-
-/// Starts the write/resume scheduler for the signed-in owner.
-///
-/// 1.5.0+27 builds and tests this scheduler but deliberately does not watch it
-/// from the app shell yet. Automatic push must wait for the 1.5.1+28
-/// first-connect decision; otherwise existing local books could be uploaded
-/// into a cloud that already has another device's data before the warning and
-/// replacement flow runs.
-final syncSchedulerProvider = Provider<SyncScheduler>((ref) {
+/// Starts first-connect and the automatic pull/push loop for the signed-in
+/// owner. The app shell watches this provider so the coordinator stays alive.
+final syncCoordinatorProvider =
+    StateNotifierProvider<SyncCoordinator, SyncCoordinatorState>((ref) {
   final db = ref.watch(databaseProvider);
-  final scheduler = SyncScheduler(
+
+  String? ownerToken() {
+    final cloud = ref.read(cloudControllerProvider);
+    final client = ref.read(cloudControllerProvider.notifier).client;
+    final projectUrl = cloud.config?.projectUrl;
+    final userId = cloud.userId;
+    if (!cloud.isSignedIn || client == null) return null;
+    if (projectUrl == null || userId == null) return null;
+    return '$projectUrl|$userId';
+  }
+
+  final coordinator = SyncCoordinator(
     db: db,
     remoteFactory: () {
       final cloud = ref.read(cloudControllerProvider);
@@ -38,18 +31,22 @@ final syncSchedulerProvider = Provider<SyncScheduler>((ref) {
       if (!cloud.isSignedIn || client == null) return null;
       return SupabaseSyncRemote(client);
     },
-    onState: (state) {
-      ref.read(syncStatusProvider.notifier).update(state);
-    },
+    ownerToken: ownerToken,
   );
 
   ref.listen(cloudControllerProvider, (previous, next) {
-    if (next.isSignedIn && previous?.userId != next.userId) {
-      unawaited(scheduler.syncNow());
+    final changedOwner = previous?.userId != next.userId ||
+        previous?.config?.projectUrl != next.config?.projectUrl;
+    if (next.isSignedIn && changedOwner) {
+      unawaited(coordinator.start());
+    } else if (!next.isSignedIn && previous?.isSignedIn == true) {
+      coordinator.stop();
     }
   });
 
-  scheduler.start();
-  ref.onDispose(scheduler.dispose);
-  return scheduler;
+  if (ref.read(cloudControllerProvider).isSignedIn) {
+    unawaited(coordinator.start());
+  }
+
+  return coordinator;
 });
