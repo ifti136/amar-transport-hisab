@@ -1,5 +1,11 @@
 # Decisions
 
+## Sync identity and remote schema (2026-11-30, 1.5.0+25/+26)
+
+**Decision:** Local integer primary keys and foreign keys stay unchanged. Each business row and audit row gets a client-generated `sync_id` UUID; the remote primary key is that UUID. Remote tables carry `owner_id uuid default auth.uid()` and owner-only RLS. `updated_at` is the last-write-wins and pull-cursor timestamp; `deleted_at` is a tombstone. `app_settings` uses a composite `(owner_id, key)` identity because its local primary key is the setting key, not a UUID. Audit rows push `row_sync_id` and `occurred_at`; the local integer `row_id` is device-specific and never leaves the device. The `SyncRemote` interface takes rows in remote column names; `SupabaseSyncRemote` adds the signed-in owner id and converts `DateTime` values to UTC ISO-8601.
+
+**Why:** Keeping local integer IDs avoids a risky rewrite of every DAO, FK and test. UUID `sync_id` gives cross-device identity and survives restore. Owner-only RLS plus explicit `owner_id` on upsert prevents a stale or malicious row from writing into another owner's books. The composite settings key matches the existing local table and lets business settings sync without inventing a synthetic UUID per key.
+
 ## Per-van cash and outstanding labels (2026-11, revised Part 1B)
 
 **Decision:** The per-van figure is named **Van net cash** (formerly "Net cash (all time)") and the outstanding figure stays **Trip outstanding (all time)**. Both are computed by `computeVanMetrics()` in `lib/domain/accounting/van_metrics.dart` and documented in `docs/ACCOUNTING.md` §2.x.

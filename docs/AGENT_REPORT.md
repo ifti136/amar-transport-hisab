@@ -73,6 +73,7 @@ Severity: **C** critical (wrong money), **S** serious, **M** minor.
 - **A34 — van cash reconciliation** is covered by `test/features/dashboard/dashboard_provider_test.dart` (independent arithmetic and identity check).
 - **A35** is documented in `docs/ACCOUNTING.md` §2.8/§2.10 and `docs/DECISIONS.md` as option (a).
 - **Cloud setup and backups** are covered by `test/features/cloud/cloud_config_test.dart`, `cloud_controller_test.dart`, `cloud_probe_test.dart`, `cloud_setup_screen_test.dart`, `cloud_backups_screen_test.dart` and `remote_backup_service_test.dart` (360×640 at 1.3× in bn/en). A real Supabase project is still required for an end-to-end auth/Storage test.
+- **Sync schema and transport** are covered by `test/core/sync/sync_remote_test.dart` (every entity has a table, RLS policy, grants and sync index in `supabase/schema.sql`) and `test/features/cloud/supabase_sync_remote_test.dart` (signed-out and invalid-limit guards). A live project is still required to exercise PostgREST/RLS requests.
 
 ### 2.2 Data and integrity (target phase 1.2 unless noted)
 
@@ -98,9 +99,9 @@ Severity: **C** critical (wrong money), **S** serious, **M** minor.
 | ID | Item | Status |
 |---|---|---|
 | S1 | Bring-your-own project setup screen, secure storage, runtime client | done (1.4.0+23) |
-| S2 | Auth + RLS + `supabase/schema.sql` setup wizard | auth + Storage RLS done (1.4.0+23); data-table RLS lands with sync |
+| S2 | Auth + RLS + `supabase/schema.sql` setup wizard | auth + Storage RLS done (1.4.0+23); data-table RLS done (1.5.0+26) |
 | S3 | Backup/restore to Storage | done (1.4.1+24) |
-| S4 | Offline-first sync | open |
+| S4 | Offline-first sync | schema/transport done (1.5.0+25/26); push/pull engine open |
 
 ---
 
@@ -172,39 +173,37 @@ Implement in `lib/domain/accounting/` (pure Dart). All amounts are paisa `int`. 
 | F17 | `customer_payments.trip_id` NOT NULL but `customer_id` nullable | Payment cannot be recorded without a trip; custom-name trips have no customer | Keep NOT NULL trip_id; require customer_id when trip has one (derive on write) |
 | F18 | `PRAGMA foreign_keys = ON` only in `beforeOpen` | OK, but no ON DELETE rules | Keep soft deletes; no cascades in DB |
 
-### 4.3 Drift v3 — make local equal to Supabase
+### 4.3 Drift schema before sync (v3–v7)
 
-> **Actual v3/v4/v5 (1.2.0+18 → 1.2.2+20):** v3 added nullable odometers, `distance_km`, `refunded_paisa`/`refund_date`, trip/fuel checks and indexes. v4 rebuilt every financial table with value/enum CHECKs, added the case-insensitive partial unique index on active `vehicles.reg_no`, and every DAO write now advances `updated_at`. v5 stores fuel as integer `litres_centi` (old REAL values ×100) so litre sums are exact. Expense categories remain free text by design because the owner can add custom categories. Text UUID primary keys (F1) were deferred: they touch every DAO, FK and test and belong in their own dedicated schema version before sync. Local IDs remain integer for now.
+> **Actual v3–v7 (1.2.0+18 → 1.5.0+26):** v3 added nullable odometers, `distance_km`, `refunded_paisa`/`refund_date`, trip/fuel checks and indexes. v4 rebuilt every financial table with value/enum CHECKs, added the case-insensitive partial unique index on active `vehicles.reg_no`, and every DAO write now advances `updated_at`. v5 stores fuel as integer `litres_centi`, and v6 adds `photo_object_path`. v7 adds cross-device identity without changing local integer PKs/FKs: `sync_id` UUIDs, `dirty`, `synced_at`, `audit_log.row_sync_id`, `app_settings.updated_at` and `sync_meta`.
 
-Bump `schemaVersion` to 3 and write the migration (with a test from a v2 DB file):
-
-1. **IDs:** every table's primary key becomes `text` uuid (`Uuid().v4()` on insert). Migration: for each table create a mapping `old_int_id → new_uuid`, rewrite all foreign keys, `audit_log.row_id`. Do it inside one transaction, with a pre-migration backup file.
+1. **IDs:** local integer PKs/FKs stay. Every business row and audit row gets a unique `sync_id` UUID; the remote `id` is that UUID. The sync layer maps local integer FKs to the referenced row's `sync_id` before pushing, and back when pulling.
 2. **Types:** keep DateTime as Drift `dateTime` (unix seconds locally); the sync layer converts to ISO-8601 UTC (`timestamptz`). Money stays `int`.
-3. **Columns:** add `trips.refunded_paisa` (default 0) and `trips.refund_date` (nullable) for 3.2a; add `trips.distance_km` (copy old `end_odo` into it, then set `end_odo` and `start_odo` to NULL where `start_odo = 0`); make `trips.start_odo`, `trips.end_odo`, `fuel_records.odometer` nullable. No other column is renamed.
+3. **Columns:** v3 added `trips.refunded_paisa`/`refund_date` and `trips.distance_km`; `start_odo`, `end_odo` and `fuel_records.odometer` are nullable. v6 added `expenses.photo_object_path`. v7 added sync columns listed below.
 4. **Columns to keep identical in name** (snake_case in SQL, camelCase in Drift): see mapping table below.
-5. **Constraints:** add Drift `check()` equivalents of every CHECK in `supabase/schema.sql`; unique reg_no check done in the DAO (SQLite partial unique index via `customStatement`).
-6. **Sync columns (phase 1.5 only, not in v3):** `dirty` (bool), `synced_at` (nullable). Add in schema v4.
+5. **Constraints:** Drift `check()` mirrors local validation; the case-insensitive partial unique index on active `vehicles.reg_no` is in SQLite and Postgres.
+6. **Sync identity (v7, 1.5.0+25):** business/audit `sync_id`, `dirty`, `synced_at`; `audit_log.row_sync_id`; `app_settings.updated_at`/`dirty`/`synced_at`; `sync_meta`. Dirty triggers queue edits, and mark-clean/pull-apply must change `synced_at`.
 7. **Indexes:** create all in `onCreate` and `onUpgrade`.
-8. Update `supabase/schema.sql` in the same change if anything differs.
+8. **Server schema (1.5.0+26):** `supabase/schema.sql` creates the matching tables, owner-only RLS, sync indexes and Storage buckets. Remote `owner_id` defaults to `auth.uid()`.
 
 ### 4.4 Table/column mapping (Drift → Postgres)
 
 | Table | Columns (Drift camelCase → SQL snake_case) |
 |---|---|
-| vehicles | id, regNo→reg_no, type, insuranceExpiry→insurance_expiry, fitnessExpiry→fitness_expiry, taxExpiry→tax_expiry, status, createdAt, updatedAt, deletedAt (+`_at` snake) |
-| drivers | id, name, phone, monthlySalaryPaisa→monthly_salary_paisa, status, joinedDate→joined_date, created/updated/deleted |
-| customers | id, name, phone, openingBalancePaisa→opening_balance_paisa, created/updated/deleted |
-| trips | id, vehicleId, driverId, customerId, customCustomerName, tripDate, agreedFarePaisa, advancePaisa, startOdo, endOdo, **distanceKm (new)**, **refundedPaisa (new)**, **refundDate (new)**, status, created/updated/deleted |
-| customer_payments | id, tripId, customerId, amountPaisa, paymentDate, note, created/updated/deleted |
-| expenses | id, vehicleId, tripId, category, amountPaisa, expenseDate, note, photoPath, **photoObjectPath**, created/updated/deleted |
-| fuel_records | id, vehicleId, expenseId, litres (local int ×100 → numeric(10,2)), ratePerLitrePaisa, odometer, fuelDate, created/updated/deleted |
-| driver_transactions | id, driverId, type, amountPaisa, transactionDate, note, created/updated/deleted |
-| vehicle_loans | id, vehicleId, principalPaisa, annualInterestRateBps, startDate, created/updated/deleted |
-| loan_installments | id, loanId, installmentDate, totalPaidPaisa, principalPortionPaisa, interestPortionPaisa, note, created/updated/deleted |
-| app_settings | key, value (+ updated_at); only business keys sync |
-| audit_log | id, tableName, rowId (uuid), fieldName, oldValue, newValue, action, timestamp, userNote |
+| vehicles | id (`sync_id` remote id), regNo→reg_no, type, insuranceExpiry→insurance_expiry, fitnessExpiry→fitness_expiry, taxExpiry→tax_expiry, status, created/updated/deleted, sync_id/dirty/synced_at (local only) |
+| drivers | id (`sync_id` remote id), name, phone, monthlySalaryPaisa→monthly_salary_paisa, status, joinedDate→joined_date, created/updated/deleted |
+| customers | id (`sync_id` remote id), name, phone, openingBalancePaisa→opening_balance_paisa, created/updated/deleted |
+| trips | id (`sync_id` remote id), vehicleId→vehicle sync_id, driverId→driver sync_id, customerId→customer sync_id, customCustomerName, tripDate, agreedFarePaisa, advancePaisa, refundedPaisa, refundDate, startOdo, endOdo, distanceKm, status, created/updated/deleted |
+| customer_payments | id (`sync_id` remote id), tripId→trip sync_id, customerId→customer sync_id, amountPaisa, paymentDate, note, created/updated/deleted |
+| expenses | id (`sync_id` remote id), vehicleId→vehicle sync_id, tripId→trip sync_id, category, amountPaisa, expenseDate, note, photoObjectPath→photo_object_path (local photoPath is not synced), created/updated/deleted |
+| fuel_records | id (`sync_id` remote id), vehicleId→vehicle sync_id, expenseId→expense sync_id, litresCenti→litres_centi, ratePerLitrePaisa, odometer, fuelDate, created/updated/deleted |
+| driver_transactions | id (`sync_id` remote id), driverId→driver sync_id, type, amountPaisa, transactionDate, note, created/updated/deleted |
+| vehicle_loans | id (`sync_id` remote id), vehicleId→vehicle sync_id, principalPaisa, annualInterestRateBps, startDate, created/updated/deleted |
+| loan_installments | id (`sync_id` remote id), loanId→loan sync_id, installmentDate, totalPaidPaisa, principalPortionPaisa, interestPortionPaisa, note, created/updated/deleted |
+| app_settings | key, value, updatedAt→updated_at; only business keys sync; remote key is `(owner_id, key)` |
+| audit_log | id (`sync_id` remote id), tableName→target_table, rowId (local only), rowSyncId→row_sync_id, fieldName, oldValue, newValue, action, timestamp→occurred_at, userNote, updated_at |
 
-Remote-only: `owner_id uuid default auth.uid()` on every table.
+Remote-only: `owner_id uuid default auth.uid()` on every table; `deleted_at` tombstones; `updated_at` is the LWW/cursor timestamp.
 
 Postgres file: `supabase/schema.sql` (idempotent; run in the user's own Supabase SQL editor).
 
@@ -253,7 +252,7 @@ File: `lib/features/vehicles/widgets/vehicle_summary_card.dart`, shared by `vehi
 2. **Storage of credentials:** `flutter_secure_storage`. Create `SupabaseClient(url, key)` at runtime (do not use the global `Supabase.initialize` with compile-time constants). Re-create it when credentials change.
 3. **Auth:** email + password via Supabase Auth in the user's project; RLS policies in `schema.sql` enforce `auth.uid() = owner_id`. Handle email confirmation setting on the user's project (explain in the wizard).
 4. **Phase 1.4 — Backup:** export a full JSON (validated, versioned) → upload to bucket `backups` at `<uid>/backup-<ISO>.json`; list, download, restore (with real pre-restore snapshot, D4). Be honest about encryption (D3).
-5. **Phase 1.5 — Sync:** needs schema v4 (`dirty`, `synced_at`), uuid IDs (v3). Push dirty rows by table in FK order (vehicles, drivers, customers, trips, payments, expenses, fuel, driver_transactions, loans, installments); pull rows with `updated_at > last_pull`; last-write-wins by `updated_at`; soft deletes sync as tombstones; receipts upload to bucket `receipts`. Conflict policy and "sync now" status shown in the UI.
+5. **Phase 1.5 — Sync:** schema v7 (1.5.0+25) adds local `sync_id` UUIDs, `dirty`, `synced_at`, `row_sync_id` and `sync_meta`. `sync_id` is the remote `id`; local integer PKs/FKs stay. `supabase/schema.sql` (1.5.0+26) creates the 12 synced tables with `owner_id`, tombstones, indexes and owner-only RLS. `SyncRemote`/`SupabaseSyncRemote` are the transport boundary. Push dirty rows by table in FK order (vehicles, drivers, customers, trips, payments, expenses, fuel, driver_transactions, loans, installments, audit); pull rows with `updated_at >= cursor`; last-write-wins by `updated_at`; soft deletes sync as tombstones; receipts upload to bucket `receipts` in 1.5.1. Conflict policy and "sync now" status are 1.5.1.
 6. **Free tier warnings:** a free Supabase project pauses after about 7 days of low activity (can be restored from the dashboard); show a helpful message on connection failure. Legacy `anon`/`service_role` keys are being replaced by publishable/secret keys — prefer the publishable key, accept legacy anon key too.
 7. **Tests:** fake client for push/pull ordering, conflict resolution, tombstones, and RLS isolation (manual test: two users cannot read each other's rows).
 
@@ -290,8 +289,12 @@ Version rule: `AGENTS.md` section 4. Major 1 = "Correct books, then cloud".
 | 1.3.1 | Align other places that show expiry badges; Bangla/scale tests | U1 |
 | **1.4.0** | Supabase setup screen, Keystore-backed credentials/session, runtime client, email auth, schema.wizard, Storage RLS; data-table RLS follows with sync | S1, S2 |
 | 1.4.1 | Backup upload/list/restore, real pre-restore snapshot, honest encryption wording | S3, D3, D4 — done |
-| **1.5.0** | Phase 1.5 start: schema v4 (dirty/synced_at) + sync engine push | S4 |
-| 1.5.1 | Pull, conflicts, tombstones, receipts upload, sync status UI | S4 |
+| **1.5.0+25** | Sync identity: schema v7 (`sync_id`, `dirty`, `synced_at`, `row_sync_id`, `sync_meta`) + backup normalization | S4 |
+| 1.5.0+26 | Supabase data tables, `owner_id`, RLS, indexes; `SyncRemote` abstraction + adapter | S4 |
+| 1.5.0+27 | Push dirty rows in FK order, audit/FK translation, scheduler, pending count | S4 |
+| 1.5.1+28 | Pull cursor, LWW, tombstones, first-connect warning/replacement | S4 |
+| 1.5.1+29 | Receipt upload/download and `photo_object_path` | S4 |
+| 1.5.1+30 | Sync status banner, pull-to-refresh, l10n and 360×640 tests | S4 |
 | **2.0.0** | Next major update (to be defined by the owner) | — |
 
 Releasing: tag `v1.1.0`, `v1.2.0`, … when a phase is complete (AGENTS.md section 4, rule 6); tag every published release too.

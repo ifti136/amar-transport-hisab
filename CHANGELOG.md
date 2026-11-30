@@ -1,3 +1,33 @@
+## [1.5.0+26] — 2026-11-30
+
+Supabase sync tables and transport boundary.
+
+- `supabase/schema.sql` now creates all 12 synced tables with `owner_id`,
+  UUID primary keys matching local `sync_id`, `updated_at`/`deleted_at`
+  tombstones, foreign keys, sync indexes, and owner-only RLS policies.
+- Added `SyncEntity` and `SyncRemote` as the transport contract. The Supabase
+  adapter validates the pull limit, requires a signed-in user, scopes reads to
+  the owner, adds `owner_id` on every upsert, and converts `DateTime` values to
+  UTC ISO-8601.
+- `app_settings` uses a composite `(owner_id, key)` identity; every other table
+  upserts by UUID `id`. Audit rows use `occurred_at` and `row_sync_id` because
+  local integer row ids are device-specific.
+- Added a fake-free contract test that reads `schema.sql` and checks every
+  entity has a table, RLS policy, grants and sync index, plus adapter tests for
+  signed-out and invalid-limit paths. 193 tests pass.
+
+## [1.5.0+25] — 2026-11-29
+
+Sync identity schema and backup compatibility.
+
+- Schema v7 adds `sync_id` UUIDs, `dirty`/`synced_at` markers and `row_sync_id`
+  to business and audit tables; `app_settings` gains timestamps; `sync_meta`
+  stores the local pull cursor.
+- Existing rows are backfilled with UUIDs in an additive migration; local
+  integer IDs and foreign keys stay unchanged.
+- Dirty triggers and audit linkage keep edited rows queued for sync. Backup and
+  restore normalize old files, generate missing UUIDs, and clear `sync_meta`.
+
 ## [1.4.1+24] — 2026-11-27
 
 Cloud backup upload, list, download and restore.
