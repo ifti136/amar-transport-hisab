@@ -53,6 +53,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
   int? _tripId;
   DateTime _expenseDate = DateTime.now();
   String? _photoPath;
+  String? _photoObjectPath;
+  bool _photoChanged = false;
   bool _isSaving = false;
 
   @override
@@ -88,6 +90,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
       _expenseDate = widget.expense!.expenseDate;
       _noteController.text = widget.expense!.note ?? '';
       _photoPath = widget.expense!.photoPath;
+      _photoObjectPath = widget.expense!.photoObjectPath;
     } else if (widget.fuel == null) {
       if (widget.preselectedTripId != null) {
         _mode = ExpenseEntryMode.trip;
@@ -483,8 +486,17 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
               if (_mode != ExpenseEntryMode.fuel) ...[
                 _PhotoPicker(
                   currentPhotoPath: _photoPath,
-                  onPhotoSelected: (path) => setState(() => _photoPath = path),
-                  onPhotoRemoved: () => setState(() => _photoPath = null),
+                  currentPhotoObjectPath: _photoObjectPath,
+                  onPhotoSelected: (path) => setState(() {
+                    _photoPath = path;
+                    _photoObjectPath = null;
+                    _photoChanged = true;
+                  }),
+                  onPhotoRemoved: () => setState(() {
+                    _photoPath = null;
+                    _photoObjectPath = null;
+                    _photoChanged = true;
+                  }),
                 ),
                 const SizedBox(height: 16),
               ],
@@ -733,6 +745,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
               ? null
               : _noteController.text.trim()),
           photoPath: Value(_photoPath),
+          photoObjectPath:
+              _photoChanged ? const Value(null) : Value(_photoObjectPath),
           updatedAt: Value(DateTime.now()),
         );
 
@@ -767,6 +781,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
           _amountController.clear();
           _noteController.clear();
           _photoPath = null;
+          _photoObjectPath = null;
+          _photoChanged = false;
           setState(() => _isSaving = false);
         } else {
           Navigator.pop(context);
@@ -843,11 +859,13 @@ class _PickerField<T> extends StatelessWidget {
 
 class _PhotoPicker extends ConsumerWidget {
   final String? currentPhotoPath;
+  final String? currentPhotoObjectPath;
   final ValueChanged<String> onPhotoSelected;
   final VoidCallback onPhotoRemoved;
 
   const _PhotoPicker({
     required this.currentPhotoPath,
+    required this.currentPhotoObjectPath,
     required this.onPhotoSelected,
     required this.onPhotoRemoved,
   });
@@ -879,10 +897,36 @@ class _PhotoPicker extends ConsumerWidget {
                 right: 4,
                 child: IconButton.filled(
                   icon: const Icon(Icons.close, size: 18),
+                  tooltip: l10n.receiptRemove,
                   onPressed: onPhotoRemoved,
                 ),
               ),
             ],
+          ),
+        ] else if (currentPhotoObjectPath != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.cloud_done_outlined),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.receiptCloudHint,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: l10n.receiptRemove,
+                  onPressed: onPhotoRemoved,
+                ),
+              ],
+            ),
           ),
         ] else ...[
           OutlinedButton.icon(

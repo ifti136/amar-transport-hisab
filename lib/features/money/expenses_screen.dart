@@ -669,7 +669,8 @@ class _ExpenseCard extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  if (expense.photoPath != null)
+                  if (expense.photoPath != null ||
+                      expense.photoObjectPath != null)
                     const Icon(Icons.photo, size: 20),
                 ],
               ),

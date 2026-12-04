@@ -1,5 +1,31 @@
 # Decisions
 
+## Receipt objects and local photo paths (2026-12-03, 1.5.1+29)
+
+**Decision:** Receipt photos are uploaded to the private `receipts` bucket after
+a successful table sync, never inside the push loop. The object path is
+`<owner>/expenses/<expense.sync_id>/<file-version><ext>`, where the version is
+the local file's modification time. Uploads are idempotent (`upsert: true`);
+old objects are retained when a photo is replaced or removed. Uploads are
+capped at 10 per pass and a failed, missing, oversized or outside-folder file
+never aborts the table sync.
+
+A write-back sets `photo_object_path`, `updated_at` and `dirty = 1` only if the
+row still has the same `updated_at` and `photo_path`, no object path, and is not
+deleted. The resulting dirty row pushes the object path in the next sync run.
+`photo_path` stays device-local and is never pushed. A pull keeps the local
+`photo_path` only when the remote object path is unchanged; otherwise it clears
+it so another device cannot show a stale image. Display prefers a managed local
+file and otherwise downloads on demand into a separate `receipts_cache/`, not
+`photo_path`, so caching never makes the row dirty or interferes with orphan
+cleanup.
+
+**Why:** photos are large and optional, so they must not delay or break expense
+sync. Versioned paths make retries idempotent without destroying audit history.
+Conditional write-back avoids a race overwriting a newer edit. Keeping local
+paths device-specific respects restored databases and cross-device replacement.
+On-demand downloads avoid unbounded background traffic in the list.
+
 ## Sync pull cursor and first-connect replacement (2026-11-30, 1.5.1+28)
 
 **Decision:** `SyncPullService` pulls parents before children and stores one

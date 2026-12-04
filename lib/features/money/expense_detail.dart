@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
@@ -9,6 +8,7 @@ import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 import 'package:transport_hisab/features/money/money_provider.dart';
 import 'package:transport_hisab/features/money/expense_form.dart';
+import 'package:transport_hisab/features/money/receipt_photo.dart';
 
 class ExpenseDetail extends ConsumerWidget {
   final Expense expense;
@@ -86,20 +86,13 @@ class ExpenseDetail extends ConsumerWidget {
                       value: formatDate(expense.expenseDate, context: context)),
                   if (expense.note != null && expense.note!.isNotEmpty)
                     _DetailRow(label: l10n.noteLabel, value: expense.note!),
-                  if (expense.photoPath != null) ...[
+                  if (expense.photoPath != null ||
+                      expense.photoObjectPath != null) ...[
                     const SizedBox(height: 16),
                     Text(l10n.receiptPhotoLabel,
                         style: theme.textTheme.titleMedium),
                     const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.file(
-                        File(expense.photoPath!),
-                        height: 200,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
+                    ReceiptPhoto(expense: expense),
                   ],
                 ],
               ),

@@ -57,6 +57,7 @@ class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
   final AppDatabase db;
   final SyncRemote? Function() remoteFactory;
   final String? Function() ownerToken;
+  final Future<int> Function()? uploadReceipts;
 
   SyncScheduler? _scheduler;
   SyncFirstConnectService? _firstConnect;
@@ -68,6 +69,7 @@ class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
     required this.db,
     required this.remoteFactory,
     required this.ownerToken,
+    this.uploadReceipts,
   }) : super(const SyncCoordinatorState());
 
   /// Checks first-connect once, then starts the automatic refresh loop.
@@ -184,6 +186,7 @@ class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
   }
 
   void _activateScheduler() {
+    final upload = uploadReceipts;
     _scheduler ??= SyncScheduler(
       db: db,
       remoteFactory: remoteFactory,
@@ -192,6 +195,7 @@ class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
         remote: remote,
         meta: SyncMetaStore(db),
       ).pullAll(),
+      afterRun: upload == null ? null : (_) => upload(),
       onState: (push) {
         if (!_disposed) state = state.copyWith(push: push);
       },

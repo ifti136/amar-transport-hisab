@@ -254,6 +254,30 @@
   "@receiptPhotoLabel": {
     "description": "Receipt photo field label"
   },
+  "receiptLoading": "Loading receipt…",
+  "@receiptLoading": {
+    "description": "Shown while a receipt image is loading"
+  },
+  "receiptUnavailable": "Receipt image is unavailable.",
+  "@receiptUnavailable": {
+    "description": "Shown when a receipt cannot be displayed"
+  },
+  "receiptSignInToView": "Sign in to view this receipt.",
+  "@receiptSignInToView": {
+    "description": "Shown when a cloud receipt needs a signed-in account"
+  },
+  "receiptRetry": "Retry",
+  "@receiptRetry": {
+    "description": "Retry loading a receipt"
+  },
+  "receiptCloudHint": "Receipt is stored in your private cloud.",
+  "@receiptCloudHint": {
+    "description": "Shown when a receipt exists only in cloud storage"
+  },
+  "receiptRemove": "Remove receipt",
+  "@receiptRemove": {
+    "description": "Remove a receipt from this expense"
+  },
   "category_diesel": "Diesel",
   "@category_diesel": {
     "description": "Expense category: Diesel"

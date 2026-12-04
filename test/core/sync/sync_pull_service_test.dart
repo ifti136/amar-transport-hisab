@@ -128,6 +128,55 @@ void main() {
     expect(vehicle.dirty, isTrue);
   });
 
+  test('keeps a local photo path only while the object path is unchanged',
+      () async {
+    final seeded = await seedSyncRows(sourceDb);
+    await SyncPushService(db: sourceDb, remote: remote).pushAll();
+
+    final meta = SyncMetaStore(targetDb);
+    final pull = SyncPullService(db: targetDb, remote: remote, meta: meta);
+    await pull.pullAll();
+
+    const localPhoto = '/data/user/0/app/files/receipts/local.jpg';
+    var expense = await targetDb.select(targetDb.expenses).getSingle();
+    await (targetDb.update(targetDb.expenses)
+          ..where((t) => t.id.equals(expense.id)))
+        .write(ExpensesCompanion(photoPath: const Value(localPhoto)));
+
+    final sameObject = Map<String, dynamic>.from(
+      remote.rowsFor(SyncEntity.expenses).single,
+    )..['updated_at'] =
+        DateTime.now().toUtc().add(const Duration(days: 1)).toIso8601String();
+    remote.upserts[SyncEntity.expenses] = [sameObject];
+    await pull.pullAll();
+
+    expense = await targetDb.select(targetDb.expenses).getSingle();
+    expect(expense.photoPath, localPhoto);
+    expect(expense.photoObjectPath, 'receipts/u/receipt.jpg');
+
+    final base = DateTime.now().toUtc().add(const Duration(days: 1));
+    final changedObject = Map<String, dynamic>.from(sameObject)
+      ..['photo_object_path'] = 'receipts/u/receipt-2.jpg'
+      ..['updated_at'] = base.add(const Duration(days: 1)).toIso8601String();
+    remote.upserts[SyncEntity.expenses] = [changedObject];
+    await pull.pullAll();
+
+    expense = await targetDb.select(targetDb.expenses).getSingle();
+    expect(expense.photoPath, isNull);
+    expect(expense.photoObjectPath, 'receipts/u/receipt-2.jpg');
+
+    final removedObject = Map<String, dynamic>.from(changedObject)
+      ..['photo_object_path'] = null
+      ..['updated_at'] = base.add(const Duration(days: 2)).toIso8601String();
+    remote.upserts[SyncEntity.expenses] = [removedObject];
+    await pull.pullAll();
+
+    expense = await targetDb.select(targetDb.expenses).getSingle();
+    expect(expense.photoPath, isNull);
+    expect(expense.photoObjectPath, isNull);
+    expect(seeded.expense.syncId, expense.syncId);
+  });
+
   test('applies a remote tombstone and counts it', () async {
     await seedSyncRows(sourceDb);
     await SyncPushService(db: sourceDb, remote: remote).pushAll();

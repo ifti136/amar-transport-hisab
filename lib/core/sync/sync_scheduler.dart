@@ -18,6 +18,7 @@ class SyncScheduler {
   final SyncRemote? Function() remoteFactory;
   final void Function(SyncPushState state) onState;
   final Future<void> Function(SyncRemote remote)? pull;
+  final Future<int> Function(SyncRemote remote)? afterRun;
   final Duration debounce;
   final int batchSize;
   final int maxBatchesPerEntity;
@@ -25,6 +26,8 @@ class SyncScheduler {
   StreamSubscription<Set<TableUpdate>>? _updates;
   Timer? _timer;
   bool _running = false;
+  bool _afterRunning = false;
+  bool _afterRunFollowUp = false;
   bool _reschedule = false;
   bool _disposed = false;
   SyncPushState _state = const SyncPushState();
@@ -34,6 +37,7 @@ class SyncScheduler {
     required this.remoteFactory,
     required this.onState,
     this.pull,
+    this.afterRun,
     this.debounce = const Duration(milliseconds: 750),
     this.batchSize = SyncPushService.defaultBatchSize,
     this.maxBatchesPerEntity = SyncPushService.defaultMaxBatchesPerEntity,
@@ -82,10 +86,16 @@ class SyncScheduler {
         pendingCount: 0,
         lastSyncedAt: DateTime.now(),
       ));
+      await _runAfterRun(remote);
+      if (_reschedule) {
+        _reschedule = false;
+        _schedule();
+      }
       return;
     }
 
     _running = true;
+    var succeeded = false;
     _emit(_state.copyWith(
       status: SyncPushStatus.syncing,
       pendingCount: initialPending ?? _state.pendingCount,
@@ -102,6 +112,7 @@ class SyncScheduler {
           pendingCount: 0,
           lastSyncedAt: DateTime.now(),
         ));
+        succeeded = true;
         return;
       }
 
@@ -123,6 +134,7 @@ class SyncScheduler {
         pendingCount: remaining,
         lastSyncedAt: DateTime.now(),
       ));
+      succeeded = true;
     } on SocketException catch (error) {
       _emit(_failure(
         SyncPushStatus.offline,
@@ -149,9 +161,37 @@ class SyncScheduler {
       ));
     } finally {
       _running = false;
+      if (succeeded) await _runAfterRun(remote);
       if (_reschedule) {
         _reschedule = false;
         _schedule();
+      }
+    }
+  }
+
+  Future<void> _runAfterRun(SyncRemote remote) async {
+    final callback = afterRun;
+    if (callback == null || _disposed) return;
+    if (_afterRunning) {
+      // A row saved during a slow upload still needs a follow-up run, but the
+      // callback itself must never overlap another invocation. Do not request
+      // the run here: the caller would schedule a timer that keeps starting
+      // full pull/push cycles on every debounce while the upload is blocked.
+      // Consume this when the in-flight callback finishes instead.
+      _afterRunFollowUp = true;
+      return;
+    }
+    _afterRunning = true;
+    try {
+      final uploaded = await callback(remote);
+      if (uploaded > 0) _reschedule = true;
+    } catch (_) {
+      // Receipt cleanup is best-effort; the next scheduled run retries it.
+    } finally {
+      _afterRunning = false;
+      if (_afterRunFollowUp) {
+        _afterRunFollowUp = false;
+        _reschedule = true;
       }
     }
   }

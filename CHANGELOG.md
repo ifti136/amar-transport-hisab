@@ -1,3 +1,33 @@
+## [1.5.1+29] — 2026-12-03
+
+Receipt photo upload, download and cross-device display.
+
+- Added a signed-in-only receipt transport for the private `receipts` bucket.
+  Object paths are versioned (`<owner>/expenses/<syncId>/<version>.<ext>`) so a
+  retry reuses one object while a replacement keeps the old object for audit.
+  Paths are validated for owner, UUID, extension and traversal before a request.
+- Added `ReceiptSyncService`: backfills active expenses that have a managed
+  local `photo_path` and no `photo_object_path`, at most 10 per pass. Missing,
+  empty, oversized and outside-folder files are skipped; upload failures never
+  abort the table sync. A conditional write-back (`updated_at`, `photo_path`,
+  `photo_object_path IS NULL`, not deleted) marks the row dirty so the object
+  path is pushed on the next run.
+- Added `ReceiptDisplayService`: prefers a managed local file, otherwise
+  validates the owner and downloads on demand into an atomic `receipts_cache/`
+  copy. Typed failures separate signed-out, invalid-path, download and cache
+  errors. The cache is cleared on sign-out or owner/project change.
+- Added `ReceiptPhoto` for expense detail with loading, sign-in, unavailable and
+  retry states. The list shows a receipt icon for local or cloud receipts but
+  never downloads thumbnails.
+- The expense form preserves the object path when the photo is untouched,
+  clears it on remove/replace, and exposes a remote-only cloud hint with a
+  remove action. Local `photo_path` stays device-local; pulls clear it when the
+  remote object path changes or is removed.
+- Tests cover path validation, signed-out guards, upload selection/cap/size/
+  race/soft-delete/failure isolation, display fallback/cache/errors, scheduler
+  follow-up, pull preservation, providers and the 360×640/1.3 form/detail
+  states.
+
 ## [1.5.1+28] — 2026-11-30
 
 Pull, LWW, tombstones and the first-connect gate.

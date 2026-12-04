@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
 import 'cloud_controller.dart';
+import 'receipt_providers.dart';
 import 'supabase_sync_remote.dart';
 import 'sync_coordinator.dart';
 
@@ -32,15 +33,23 @@ final syncCoordinatorProvider =
       return SupabaseSyncRemote(client);
     },
     ownerToken: ownerToken,
+    uploadReceipts: () async {
+      final service = ref.read(receiptSyncServiceProvider);
+      if (service == null) return 0;
+      return service.uploadPending();
+    },
   );
 
   ref.listen(cloudControllerProvider, (previous, next) {
     final changedOwner = previous?.userId != next.userId ||
         previous?.config?.projectUrl != next.config?.projectUrl;
+    final display = ref.read(receiptDisplayServiceProvider);
     if (next.isSignedIn && changedOwner) {
+      unawaited(display.clearCache());
       unawaited(coordinator.start());
     } else if (!next.isSignedIn && previous?.isSignedIn == true) {
       coordinator.stop();
+      unawaited(display.clearCache());
     }
   });
 

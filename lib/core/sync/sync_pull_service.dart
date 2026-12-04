@@ -513,6 +513,9 @@ class SyncPullService {
       return false;
     }
 
+    final objectPath = _stringOrNull(row['photo_object_path']);
+    final keepLocalPhotoPath =
+        existing != null && existing.photoObjectPath == objectPath;
     final companion = ExpensesCompanion(
       vehicleId: Value(
         await cache.required('vehicles', _requiredString(row, 'vehicle_id')),
@@ -524,7 +527,8 @@ class SyncPullService {
       amountPaisa: Value(_int(row['amount_paisa'])),
       expenseDate: Value(_date(row['expense_date'], fallback: updatedAt)),
       note: Value(_stringOrNull(row['note'])),
-      photoObjectPath: Value(_stringOrNull(row['photo_object_path'])),
+      photoPath: Value(keepLocalPhotoPath ? existing.photoPath : null),
+      photoObjectPath: Value(objectPath),
       createdAt: Value(_dateOrNull(row['created_at']) ?? updatedAt),
       updatedAt: Value(updatedAt),
       deletedAt: Value(_dateOrNull(row['deleted_at'])),

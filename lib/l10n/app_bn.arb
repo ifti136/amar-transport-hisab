@@ -254,6 +254,12 @@
   "@receiptPhotoLabel": {
     "description": "Receipt photo field label"
   },
+  "receiptLoading": "রসিদ লোড হচ্ছে…",
+  "receiptUnavailable": "রসিদের ছবি পাওয়া যাচ্ছে না।",
+  "receiptSignInToView": "রসিদ দেখতে সাইন ইন করুন।",
+  "receiptRetry": "আবার চেষ্টা করুন",
+  "receiptCloudHint": "রসিদ আপনার ব্যক্তিগত ক্লাউডে সংরক্ষিত আছে।",
+  "receiptRemove": "রসিদ সরান",
   "category_diesel": "ডিজেল",
   "@category_diesel": {
     "description": "Expense category: Diesel"

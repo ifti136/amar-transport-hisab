@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -117,6 +118,148 @@ void main() {
     await scheduler.onResume();
     expect(remote.rowsFor(SyncEntity.vehicles), hasLength(1));
     expect(scheduler.state.status, SyncPushStatus.synced);
+  });
+
+
+  test('afterRun runs after a successful push with running cleared', () async {
+    var afterRuns = 0;
+    var rowsSeen = -1;
+    scheduler.dispose();
+    scheduler = SyncScheduler(
+      db: db,
+      remoteFactory: () => remote,
+      afterRun: (_) async {
+        afterRuns++;
+        if (rowsSeen < 0) {
+          rowsSeen = remote.rowsFor(SyncEntity.vehicles).length;
+        }
+        if (afterRuns == 1) {
+          await db.into(db.appSettings).insert(
+                AppSettingsCompanion.insert(
+                  key: 'business_name',
+                  value: 'written',
+                ),
+              );
+        }
+        return 0;
+      },
+      onState: states.add,
+      debounce: const Duration(milliseconds: 10),
+    );
+
+    await db.into(db.vehicles).insert(
+          VehiclesCompanion.insert(regNo: 'DHA-77-7777'),
+        );
+    scheduler.start();
+
+    expect(rowsSeen, -1);
+    await _waitFor(() => rowsSeen == 1);
+    await _waitFor(
+      () => remote.rowsFor(SyncEntity.appSettings).length == 1,
+    );
+    expect(afterRuns, greaterThanOrEqualTo(1));
+  });
+
+  test('upload counts request one follow-up run', () async {
+    var afterRuns = 0;
+    scheduler.dispose();
+    scheduler = SyncScheduler(
+      db: db,
+      remoteFactory: () => remote,
+      afterRun: (_) async {
+        afterRuns++;
+        return afterRuns == 1 ? 1 : 0;
+      },
+      onState: states.add,
+      debounce: const Duration(milliseconds: 10),
+    );
+
+    scheduler.start();
+    await _waitFor(() => afterRuns >= 2);
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+
+    expect(afterRuns, 2);
+  });
+
+  test('afterRun never overlaps and a concurrent run adds one follow-up',
+      () async {
+    final gate = Completer<void>();
+    var active = 0;
+    var maxActive = 0;
+    var afterRuns = 0;
+    var pulls = 0;
+    scheduler.dispose();
+    scheduler = SyncScheduler(
+      db: db,
+      remoteFactory: () => remote,
+      pull: (_) async {
+        pulls++;
+      },
+      afterRun: (_) async {
+        afterRuns++;
+        active++;
+        if (active > maxActive) maxActive = active;
+        try {
+          if (afterRuns == 1) await gate.future;
+        } finally {
+          active--;
+        }
+        return 0;
+      },
+      onState: states.add,
+      debounce: const Duration(milliseconds: 10),
+    );
+
+    // The pull callback drives the normal `_running` path even though the
+    // database is empty, so the second run can start while the callback blocks.
+    final first = scheduler.syncNow();
+    await _waitFor(() => afterRuns == 1);
+
+    await scheduler.syncNow();
+    expect(afterRuns, 1, reason: 'the blocked callback must not overlap');
+    final pullsAfterSecondRun = pulls;
+    expect(pullsAfterSecondRun, 2);
+
+    // While the upload is blocked there must be no polling loop: the skipped
+    // callback only records a deferred follow-up, it does not schedule a timer.
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(afterRuns, 1);
+    expect(pulls, pullsAfterSecondRun);
+
+    gate.complete();
+    await first;
+
+    await _waitFor(() => afterRuns == 2);
+    await _waitFor(() => pulls == pullsAfterSecondRun + 1);
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+
+    expect(afterRuns, 2);
+    expect(maxActive, 1);
+    expect(pulls, pullsAfterSecondRun + 1);
+  });
+
+  test('afterRun is skipped when the table push fails', () async {
+    var afterRuns = 0;
+    remote.failWith = const SocketException('no network');
+    scheduler.dispose();
+    scheduler = SyncScheduler(
+      db: db,
+      remoteFactory: () => remote,
+      afterRun: (_) async {
+        afterRuns++;
+        return 0;
+      },
+      onState: states.add,
+      debounce: const Duration(milliseconds: 10),
+    );
+
+    await db.into(db.vehicles).insert(
+          VehiclesCompanion.insert(regNo: 'DHA-88-8888'),
+        );
+    await scheduler.syncNow();
+
+    expect(scheduler.state.status, SyncPushStatus.offline);
+    expect(afterRuns, 0);
   });
 
   test('reports offline on a socket failure without losing dirty rows',
