@@ -4,6 +4,7 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/formatters.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 import 'package:transport_hisab/features/vehicles/vehicle_provider.dart';
@@ -38,108 +39,112 @@ class VehicleDetail extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Vehicle Info Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.vehicleLabel, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  _DetailRow(label: l10n.vehicleLabel, value: vehicle.regNo),
-                  _DetailRow(label: l10n.vehicleTypeLabel, value: vehicle.type),
-                  _DetailRow(label: l10n.statusLabel, value: vehicle.status),
-                  _DetailRow(
-                    label: l10n.createdAtLabel,
-                    value: formatDate(vehicle.createdAt, context: context),
-                  ),
-                ],
+      body: RefreshIndicator(
+        onRefresh: () => refreshApp(ref),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            // Vehicle Info Card
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l10n.vehicleLabel, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 12),
+                    _DetailRow(label: l10n.vehicleLabel, value: vehicle.regNo),
+                    _DetailRow(
+                        label: l10n.vehicleTypeLabel, value: vehicle.type),
+                    _DetailRow(label: l10n.statusLabel, value: vehicle.status),
+                    _DetailRow(
+                      label: l10n.createdAtLabel,
+                      value: formatDate(vehicle.createdAt, context: context),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
 
-          // Expiry Dates Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+            // Expiry Dates Card
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l10n.expiryDatesTitle,
+                        style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 12),
+                    expiryAsync.when(
+                      data: (expiry) {
+                        return Column(
+                          children: [
+                            _ExpiryRow(
+                              label: l10n.category_insurance,
+                              days: expiry['insurance'],
+                              icon: Icons.security,
+                            ),
+                            _ExpiryRow(
+                              label: l10n.category_fitness,
+                              days: expiry['fitness'],
+                              icon: Icons.directions_car,
+                            ),
+                            _ExpiryRow(
+                              label: l10n.category_tax_token,
+                              days: expiry['tax'],
+                              icon: Icons.receipt,
+                            ),
+                          ],
+                        );
+                      },
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (_, __) => Text(l10n.errorLoadingExpiry),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Quick Actions
+            Card(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.expiryDatesTitle,
-                      style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  expiryAsync.when(
-                    data: (expiry) {
-                      return Column(
-                        children: [
-                          _ExpiryRow(
-                            label: l10n.category_insurance,
-                            days: expiry['insurance'],
-                            icon: Icons.security,
-                          ),
-                          _ExpiryRow(
-                            label: l10n.category_fitness,
-                            days: expiry['fitness'],
-                            icon: Icons.directions_car,
-                          ),
-                          _ExpiryRow(
-                            label: l10n.category_tax_token,
-                            days: expiry['tax'],
-                            icon: Icons.receipt,
-                          ),
-                        ],
+                  ListTile(
+                    leading: const Icon(Icons.account_balance_wallet),
+                    title: Text(l10n.loanOutstanding),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => VehicleLoansScreen(vehicle: vehicle),
+                        ),
                       );
                     },
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (_, __) => Text(l10n.errorLoadingExpiry),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.assignment),
+                    title: Text(l10n.reportVehiclePL),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const VehiclePnLReport(),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-
-          // Quick Actions
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.account_balance_wallet),
-                  title: Text(l10n.loanOutstanding),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => VehicleLoansScreen(vehicle: vehicle),
-                      ),
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.assignment),
-                  title: Text(l10n.reportVehiclePL),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const VehiclePnLReport(),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

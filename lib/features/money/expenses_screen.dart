@@ -15,8 +15,10 @@ import 'package:transport_hisab/features/vehicles/vehicle_provider.dart';
 import 'package:transport_hisab/features/trips/trip_provider.dart';
 import 'package:transport_hisab/features/trips/trip_form.dart';
 import 'package:transport_hisab/features/money/expense_categories_provider.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/widgets/add_action.dart';
 import 'package:transport_hisab/core/widgets/empty_state_view.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 
 class ExpensesScreen extends ConsumerStatefulWidget {
   const ExpensesScreen({super.key});
@@ -147,20 +149,28 @@ class _ExpensesTab extends ConsumerWidget {
       body: expensesAsync.when(
         data: (expenses) {
           if (filtered.isEmpty) {
-            return _emptyState(context, l10n, hasFilter: hasFilter);
+            return RefreshableStateView(
+              onRefresh: () => refreshApp(ref),
+              child: _emptyState(context, l10n, hasFilter: hasFilter),
+            );
           }
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: filtered.length,
-            itemBuilder: (context, index) {
-              final expense = filtered[index];
-              return _ExpenseCard(expense: expense);
-            },
+          return RefreshIndicator(
+            onRefresh: () => refreshApp(ref),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: filtered.length,
+              itemBuilder: (context, index) {
+                final expense = filtered[index];
+                return _ExpenseCard(expense: expense);
+              },
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) =>
-            _errorState(context, ref, l10n, error.toString()),
+        error: (error, stack) => RefreshableStateView(
+          onRefresh: () => refreshApp(ref),
+          child: _errorState(context, ref, l10n, error.toString()),
+        ),
       ),
       floatingActionButton: filtered.isNotEmpty
           ? AddIconFab(
@@ -274,75 +284,90 @@ class _TripExpensesTab extends ConsumerWidget {
         }
         final error = expensesAsync.error ?? tripsAsync.error;
         if (error != null) {
-          return _errorState(context, ref, l10n, error.toString());
+          return RefreshableStateView(
+            onRefresh: () => refreshApp(ref),
+            child: _errorState(context, ref, l10n, error.toString()),
+          );
         }
         if (trips.isEmpty) {
-          return EmptyStateView(
-            icon: Icons.local_shipping_outlined,
-            title: l10n.noTripsForExpenseTitle,
-            message: l10n.noTripsForExpenseMessage,
-            action: AddActionButton(
-              onPressed: () => _showTripForm(context),
-              label: l10n.addTripTitle,
+          return RefreshableStateView(
+            onRefresh: () => refreshApp(ref),
+            child: EmptyStateView(
+              icon: Icons.local_shipping_outlined,
+              title: l10n.noTripsForExpenseTitle,
+              message: l10n.noTripsForExpenseMessage,
+              action: AddActionButton(
+                onPressed: () => _showTripForm(context),
+                label: l10n.addTripTitle,
+              ),
             ),
           );
         }
         if (groups.isEmpty) {
-          return EmptyStateView(
-            icon: Icons.receipt_long_outlined,
-            title: hasFilter
-                ? l10n.noExpensesMatchFilter
-                : l10n.emptyTripExpensesTitle,
-            message: hasFilter
-                ? l10n.noExpensesMatchFilterMessage
-                : l10n.emptyTripExpensesMessage,
-            action: AddActionButton(
-              onPressed: () => _showTripExpenseForm(context),
-              label: l10n.addTripExpenseButton,
+          return RefreshableStateView(
+            onRefresh: () => refreshApp(ref),
+            child: EmptyStateView(
+              icon: Icons.receipt_long_outlined,
+              title: hasFilter
+                  ? l10n.noExpensesMatchFilter
+                  : l10n.emptyTripExpensesTitle,
+              message: hasFilter
+                  ? l10n.noExpensesMatchFilterMessage
+                  : l10n.emptyTripExpensesMessage,
+              action: AddActionButton(
+                onPressed: () => _showTripExpenseForm(context),
+                label: l10n.addTripExpenseButton,
+              ),
             ),
           );
         }
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: groups.length,
-          itemBuilder: (context, index) {
-            final group = groups[index];
-            final vehicle =
-                vehicles.where((v) => v.id == group.trip.vehicleId).firstOrNull;
-            final vehicleDisplay = vehicle?.regNo ??
-                '${l10n.vehicleLabel} #${group.trip.vehicleId}';
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(16),
-                title: Text(l10n.tripDetailTitle(group.trip.id)),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(formatDate(group.trip.tripDate, context: context)),
-                    Text(
-                      vehicleDisplay,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
-                ),
-                trailing: Text(
-                  formatMoney(Money.paisa(group.totalPaisa), context: context),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+        return RefreshIndicator(
+          onRefresh: () => refreshApp(ref),
+          child: ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: groups.length,
+            itemBuilder: (context, index) {
+              final group = groups[index];
+              final vehicle = vehicles
+                  .where((v) => v.id == group.trip.vehicleId)
+                  .firstOrNull;
+              final vehicleDisplay = vehicle?.regNo ??
+                  '${l10n.vehicleLabel} #${group.trip.vehicleId}';
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.all(16),
+                  title: Text(l10n.tripDetailTitle(group.trip.id)),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(formatDate(group.trip.tripDate, context: context)),
+                      Text(
+                        vehicleDisplay,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
                       ),
+                    ],
+                  ),
+                  trailing: Text(
+                    formatMoney(Money.paisa(group.totalPaisa),
+                        context: context),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                  onTap: () => _showTripExpensesSheet(
+                    context,
+                    group,
+                    vehicleDisplay,
+                  ),
                 ),
-                onTap: () => _showTripExpensesSheet(
-                  context,
-                  group,
-                  vehicleDisplay,
-                ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         );
       }(),
       floatingActionButton: groups.isNotEmpty
@@ -539,20 +564,28 @@ class _FuelTab extends ConsumerWidget {
       body: fuelAsync.when(
         data: (records) {
           if (records.isEmpty) {
-            return _emptyState(context, l10n, hasFilter: hasFilter);
+            return RefreshableStateView(
+              onRefresh: () => refreshApp(ref),
+              child: _emptyState(context, l10n, hasFilter: hasFilter),
+            );
           }
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: records.length,
-            itemBuilder: (context, index) {
-              final record = records[index];
-              return _FuelCard(item: record);
-            },
+          return RefreshIndicator(
+            onRefresh: () => refreshApp(ref),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: records.length,
+              itemBuilder: (context, index) {
+                final record = records[index];
+                return _FuelCard(item: record);
+              },
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) =>
-            _errorState(context, ref, l10n, error.toString()),
+        error: (error, stack) => RefreshableStateView(
+          onRefresh: () => refreshApp(ref),
+          child: _errorState(context, ref, l10n, error.toString()),
+        ),
       ),
       floatingActionButton: records.isNotEmpty
           ? AddIconFab(
@@ -797,7 +830,8 @@ class _FuelCard extends ConsumerWidget {
                     child: _InfoItem(
                       icon: Icons.local_gas_station,
                       label: l10n.litresLabel,
-                      value: formatLitresCenti(record.litresCenti, context: context),
+                      value: formatLitresCenti(record.litresCenti,
+                          context: context),
                     ),
                   ),
                   Expanded(

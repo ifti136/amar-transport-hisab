@@ -6,6 +6,8 @@ import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/features/reports/report_viewer.dart';
 import 'package:transport_hisab/features/reports/report_export_helper.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/features/money/money_provider.dart';
 import 'package:transport_hisab/features/vehicles/vehicle_provider.dart';
 
@@ -29,6 +31,22 @@ class _ExpenseRegisterReportState extends ConsumerState<ExpenseRegisterReport> {
       start: DateTime(now.year, now.month, 1),
       end: endOfDay(DateTime(now.year, now.month + 1, 0)),
     );
+  }
+
+  Future<void> _reload() async {
+    final bounds = inclusiveDateBounds(_dateRange.start, _dateRange.end);
+    final filter = ExpenseFilter(
+      from: bounds.from,
+      to: bounds.to,
+      vehicleId: _vehicleId,
+    );
+    await refreshApp(ref);
+    ref.invalidate(expensesProvider(filter));
+    try {
+      await ref.read(expensesProvider(filter).future);
+    } catch (_) {
+      // Keep the localized error state; the pull must not throw.
+    }
   }
 
   @override
@@ -89,6 +107,7 @@ class _ExpenseRegisterReportState extends ConsumerState<ExpenseRegisterReport> {
           selectedVehicleId: _vehicleId,
           onDateRangeChanged: (range) => setState(() => _dateRange = range),
           onVehicleChanged: (id) => setState(() => _vehicleId = id),
+          onRefresh: () => refreshApp(ref),
           onExportExcel: (range, vehicleId) =>
               ReportExportHelper.exportAndShareExcel(
             title: l10n.reportExpenseRegister,
@@ -111,9 +130,12 @@ class _ExpenseRegisterReportState extends ConsumerState<ExpenseRegisterReport> {
         appBar: AppBar(title: Text(l10n.reportExpenseRegister)),
         body: const Center(child: CircularProgressIndicator()),
       ),
-      error: (e, _) => Scaffold(
+      error: (_, __) => Scaffold(
         appBar: AppBar(title: Text(l10n.reportExpenseRegister)),
-        body: Center(child: Text(e.toString())), // i18n-ignore
+        body: RefreshableStateView(
+          onRefresh: _reload,
+          child: Text(l10n.errorLoadingReport),
+        ),
       ),
     );
   }

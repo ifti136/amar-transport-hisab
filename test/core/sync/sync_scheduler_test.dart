@@ -120,7 +120,6 @@ void main() {
     expect(scheduler.state.status, SyncPushStatus.synced);
   });
 
-
   test('afterRun runs after a successful push with running cleared', () async {
     var afterRuns = 0;
     var rowsSeen = -1;
@@ -260,6 +259,73 @@ void main() {
 
     expect(scheduler.state.status, SyncPushStatus.offline);
     expect(afterRuns, 0);
+  });
+
+  test('syncNow(runAfterRun: false) pushes without waiting for receipts',
+      () async {
+    var afterRuns = 0;
+    scheduler.dispose();
+    scheduler = SyncScheduler(
+      db: db,
+      remoteFactory: () => remote,
+      afterRun: (_) async {
+        afterRuns++;
+        return 0;
+      },
+      onState: states.add,
+      debounce: const Duration(milliseconds: 10),
+    );
+
+    await db.into(db.vehicles).insert(
+          VehiclesCompanion.insert(regNo: 'DHA-99-9999'),
+        );
+    await scheduler.syncNow(runAfterRun: false);
+
+    expect(remote.rowsFor(SyncEntity.vehicles), hasLength(1));
+    expect(afterRuns, 0);
+    expect(scheduler.state.status, SyncPushStatus.synced);
+  });
+
+  test('sync_meta writes never schedule another push', () async {
+    var pulls = 0;
+    scheduler.dispose();
+    scheduler = SyncScheduler(
+      db: db,
+      remoteFactory: () => remote,
+      pull: (_) async {
+        pulls++;
+      },
+      onState: states.add,
+      debounce: const Duration(milliseconds: 10),
+    );
+
+    scheduler.start();
+    await _waitFor(() => pulls == 1);
+    final upsertsBefore = remote.upsertCalls.length;
+
+    await db.into(db.syncMeta).insertOnConflictUpdate(
+          SyncMetaCompanion.insert(
+            key: 'sync_last_synced_at',
+            value: DateTime.now().toIso8601String(),
+          ),
+        );
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+
+    expect(pulls, 1);
+    expect(remote.upsertCalls.length, upsertsBefore);
+  });
+
+  test('seeds the last-synced time from saved bookkeeping', () {
+    final saved = DateTime(2026, 2, 3, 4, 5);
+    scheduler.dispose();
+    scheduler = SyncScheduler(
+      db: db,
+      remoteFactory: () => remote,
+      onState: states.add,
+      initialLastSyncedAt: saved,
+    );
+
+    expect(scheduler.state.lastSyncedAt, saved);
   });
 
   test('reports offline on a socket failure without losing dirty rows',

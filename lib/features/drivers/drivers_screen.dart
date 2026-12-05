@@ -4,7 +4,9 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/add_action.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/widgets/empty_state_view.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/features/drivers/driver_provider.dart';
 import 'package:transport_hisab/features/drivers/driver_form.dart';
@@ -23,19 +25,28 @@ class DriversScreen extends ConsumerWidget {
       body: driversAsync.when(
         data: (drivers) {
           if (drivers.isEmpty) {
-            return _emptyState(context, l10n);
+            return RefreshableStateView(
+              onRefresh: () => refreshApp(ref),
+              child: _emptyState(context, l10n),
+            );
           }
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: drivers.length,
-            itemBuilder: (context, index) {
-              final driver = drivers[index];
-              return _DriverCard(driver: driver);
-            },
+          return RefreshIndicator(
+            onRefresh: () => refreshApp(ref),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: drivers.length,
+              itemBuilder: (context, index) {
+                final driver = drivers[index];
+                return _DriverCard(driver: driver);
+              },
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => _errorState(context, ref, l10n, error.toString()),
+        error: (error, stack) => RefreshableStateView(
+          onRefresh: () => refreshApp(ref),
+          child: _errorState(context, ref, l10n, error.toString()),
+        ),
       ),
       floatingActionButton: (driversAsync.asData?.value.isNotEmpty ?? false)
           ? AddIconFab(
@@ -58,18 +69,23 @@ class DriversScreen extends ConsumerWidget {
     );
   }
 
-  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n, String error) {
+  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n,
+      String error) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 64, color: Theme.of(context).colorScheme.error),
+            Icon(Icons.error_outline,
+                size: 64, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 16),
-            Text(l10n.errorTitle, style: Theme.of(context).textTheme.headlineSmall),
+            Text(l10n.errorTitle,
+                style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 8),
-            Text(error, style: Theme.of(context).textTheme.bodyMedium, textAlign: TextAlign.center),
+            Text(error,
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => ref.invalidate(activeDriversProvider),
@@ -123,7 +139,8 @@ class _DriverCard extends ConsumerWidget {
                   children: [
                     Text(
                       driver.name,
-                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     if (driver.phone != null && driver.phone!.isNotEmpty)
                       Text(
@@ -135,11 +152,14 @@ class _DriverCard extends ConsumerWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Icon(Icons.attach_money, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                        Icon(Icons.attach_money,
+                            size: 16,
+                            color: theme.colorScheme.onSurfaceVariant),
                         const SizedBox(width: 4),
                         Text(
                           l10n.driverSalaryPerMonth(
-                            formatMoney(Money.paisa(driver.monthlySalaryPaisa), context: context),
+                            formatMoney(Money.paisa(driver.monthlySalaryPaisa),
+                                context: context),
                           ),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
@@ -151,17 +171,21 @@ class _DriverCard extends ConsumerWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: driver.status == 'active'
-                      ? theme.extension<AppSemanticColors>()!.success.withValues(alpha: 0.1)
+                      ? theme
+                          .extension<AppSemanticColors>()!
+                          .success
+                          .withValues(alpha: 0.1)
                       : theme.colorScheme.outlineVariant,
                   borderRadius: BorderRadius.circular(20),
                 ),
-                  child: Text(
-                    driver.status == 'active'
-                        ? l10n.driverStatusActive
-                        : l10n.driverStatusInactive,
+                child: Text(
+                  driver.status == 'active'
+                      ? l10n.driverStatusActive
+                      : l10n.driverStatusInactive,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: driver.status == 'active'
                         ? theme.extension<AppSemanticColors>()!.success

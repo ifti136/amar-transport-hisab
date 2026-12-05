@@ -4,7 +4,9 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/add_action.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/widgets/empty_state_view.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/features/vehicles/vehicle_loan_provider.dart';
 import 'package:transport_hisab/features/vehicles/add_loan.dart';
@@ -26,19 +28,28 @@ class VehicleLoansScreen extends ConsumerWidget {
       body: loansAsync.when(
         data: (loans) {
           if (loans.isEmpty) {
-            return _emptyState(context, l10n);
+            return RefreshableStateView(
+              onRefresh: () => refreshApp(ref),
+              child: _emptyState(context, l10n),
+            );
           }
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: loans.length,
-            itemBuilder: (context, index) {
-              final loan = loans[index];
-              return _LoanCard(loan: loan, vehicle: vehicle);
-            },
+          return RefreshIndicator(
+            onRefresh: () => refreshApp(ref),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: loans.length,
+              itemBuilder: (context, index) {
+                final loan = loans[index];
+                return _LoanCard(loan: loan, vehicle: vehicle);
+              },
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => _errorState(context, ref, l10n, error.toString()),
+        error: (error, stack) => RefreshableStateView(
+          onRefresh: () => refreshApp(ref),
+          child: _errorState(context, ref, l10n, error.toString()),
+        ),
       ),
       floatingActionButton: (loansAsync.asData?.value.isNotEmpty ?? false)
           ? AddIconFab(
@@ -61,18 +72,23 @@ class VehicleLoansScreen extends ConsumerWidget {
     );
   }
 
-  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n, String error) {
+  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n,
+      String error) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 64, color: Theme.of(context).colorScheme.error),
+            Icon(Icons.error_outline,
+                size: 64, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 16),
-            Text(l10n.errorTitle, style: Theme.of(context).textTheme.headlineSmall),
+            Text(l10n.errorTitle,
+                style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 8),
-            Text(error, style: Theme.of(context).textTheme.bodyMedium, textAlign: TextAlign.center),
+            Text(error,
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => ref.invalidate(vehicleLoansProvider(vehicle.id)),
@@ -110,7 +126,8 @@ class _LoanCard extends ConsumerWidget {
       child: InkWell(
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => LoanDetailScreen(loan: loan, vehicle: vehicle)),
+          MaterialPageRoute(
+              builder: (_) => LoanDetailScreen(loan: loan, vehicle: vehicle)),
         ),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
@@ -122,7 +139,8 @@ class _LoanCard extends ConsumerWidget {
                 children: [
                   CircleAvatar(
                     backgroundColor: theme.colorScheme.primaryContainer,
-                    child: Icon(Icons.account_balance_wallet, color: theme.colorScheme.primary),
+                    child: Icon(Icons.account_balance_wallet,
+                        color: theme.colorScheme.primary),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -131,7 +149,8 @@ class _LoanCard extends ConsumerWidget {
                       children: [
                         Text(
                           'Loan #${loan.id}',
-                          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                          style: theme.textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         Text(
                           'Vehicle: ${vehicle.regNo}',
@@ -148,7 +167,8 @@ class _LoanCard extends ConsumerWidget {
                     onPressed: () => showModalBottomSheet(
                       context: context,
                       isScrollControlled: true,
-                      builder: (context) => AddLoanSheet(vehicle: vehicle, loan: loan),
+                      builder: (context) =>
+                          AddLoanSheet(vehicle: vehicle, loan: loan),
                     ),
                     tooltip: l10n.edit,
                   ),
@@ -161,14 +181,16 @@ class _LoanCard extends ConsumerWidget {
                     child: _InfoItem(
                       icon: Icons.attach_money,
                       label: 'Principal',
-                      value: formatMoney(Money.paisa(loan.principalPaisa), context: context),
+                      value: formatMoney(Money.paisa(loan.principalPaisa),
+                          context: context),
                     ),
                   ),
                   Expanded(
                     child: _InfoItem(
                       icon: Icons.percent,
                       label: 'Interest Rate',
-                      value: '${(loan.annualInterestRateBps / 100).toStringAsFixed(2)}%',
+                      value:
+                          '${(loan.annualInterestRateBps / 100).toStringAsFixed(2)}%',
                     ),
                   ),
                   Expanded(
@@ -185,13 +207,16 @@ class _LoanCard extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: FutureBuilder<int>(
-                      future: ref.read(vehicleLoanDaoProvider).getLoanOutstanding(loan.id, DateTime.now()),
+                      future: ref
+                          .read(vehicleLoanDaoProvider)
+                          .getLoanOutstanding(loan.id, DateTime.now()),
                       builder: (context, snapshot) {
                         final outstanding = snapshot.data ?? 0;
                         return _InfoItem(
                           icon: Icons.account_balance_wallet,
                           label: l10n.loanOutstanding,
-                          value: formatMoney(Money.paisa(outstanding), context: context),
+                          value: formatMoney(Money.paisa(outstanding),
+                              context: context),
                         );
                       },
                     ),
@@ -224,7 +249,9 @@ class _OutstandingBadge extends ConsumerWidget {
     final semantic = theme.extension<AppSemanticColors>()!;
 
     return FutureBuilder<int>(
-      future: ref.read(vehicleLoanDaoProvider).getLoanOutstanding(loanId, DateTime.now()),
+      future: ref
+          .read(vehicleLoanDaoProvider)
+          .getLoanOutstanding(loanId, DateTime.now()),
       builder: (context, snapshot) {
         if (!snapshot.hasData) return const SizedBox.shrink();
         final outstanding = snapshot.data!;
@@ -255,7 +282,8 @@ class _InfoItem extends StatelessWidget {
   final String label;
   final String value;
 
-  const _InfoItem({required this.icon, required this.label, required this.value});
+  const _InfoItem(
+      {required this.icon, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -267,10 +295,14 @@ class _InfoItem extends StatelessWidget {
           children: [
             Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
             const SizedBox(width: 4),
-            Text(label, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            Text(label,
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ],
         ),
-        Text(value, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
+        Text(value,
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w500)),
       ],
     );
   }

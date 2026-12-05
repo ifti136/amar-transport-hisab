@@ -30,7 +30,7 @@ class SyncScheduler {
   bool _afterRunFollowUp = false;
   bool _reschedule = false;
   bool _disposed = false;
-  SyncPushState _state = const SyncPushState();
+  SyncPushState _state;
 
   SyncScheduler({
     required this.db,
@@ -41,13 +41,17 @@ class SyncScheduler {
     this.debounce = const Duration(milliseconds: 750),
     this.batchSize = SyncPushService.defaultBatchSize,
     this.maxBatchesPerEntity = SyncPushService.defaultMaxBatchesPerEntity,
-  });
+    DateTime? initialLastSyncedAt,
+  }) : _state = SyncPushState(lastSyncedAt: initialLastSyncedAt);
 
   SyncPushState get state => _state;
 
   void start() {
     if (_disposed) return;
-    _updates ??= db.tableUpdates().listen((_) {
+    _updates ??= db.tableUpdates().listen((updates) {
+      // Sync bookkeeping (cursors, last-sync time) is not user data. Reacting
+      // to it would make every push schedule another push forever.
+      if (_isSyncMetaOnly(updates)) return;
       // Pull and mark-clean writes happen while a run is active. Ignoring them
       // prevents a pull from re-scheduling itself forever; a concurrent user
       // edit is caught by the remaining-pending check after the push.
@@ -59,7 +63,10 @@ class SyncScheduler {
   Future<void> onResume() => syncNow();
 
   /// Runs one push immediately. Concurrent calls are coalesced.
-  Future<void> syncNow() async {
+  ///
+  /// [runAfterRun] is false for user-initiated syncs so the result reflects
+  /// the data upload and never waits for receipt uploads.
+  Future<void> syncNow({bool runAfterRun = true}) async {
     if (_disposed) return;
     if (_running) {
       _reschedule = true;
@@ -86,7 +93,7 @@ class SyncScheduler {
         pendingCount: 0,
         lastSyncedAt: DateTime.now(),
       ));
-      await _runAfterRun(remote);
+      if (runAfterRun) await _runAfterRun(remote);
       if (_reschedule) {
         _reschedule = false;
         _schedule();
@@ -132,7 +139,7 @@ class SyncScheduler {
       _emit(SyncPushState(
         status: remaining == 0 ? SyncPushStatus.synced : SyncPushStatus.idle,
         pendingCount: remaining,
-        lastSyncedAt: DateTime.now(),
+        lastSyncedAt: remaining == 0 ? DateTime.now() : _state.lastSyncedAt,
       ));
       succeeded = true;
     } on SocketException catch (error) {
@@ -161,7 +168,7 @@ class SyncScheduler {
       ));
     } finally {
       _running = false;
-      if (succeeded) await _runAfterRun(remote);
+      if (succeeded && runAfterRun) await _runAfterRun(remote);
       if (_reschedule) {
         _reschedule = false;
         _schedule();
@@ -194,6 +201,12 @@ class SyncScheduler {
         _reschedule = true;
       }
     }
+  }
+
+  bool _isSyncMetaOnly(Set<TableUpdate> updates) {
+    if (updates.isEmpty) return false;
+    final metaTable = db.syncMeta.actualTableName;
+    return updates.every((update) => update.table == metaTable);
   }
 
   void dispose() {

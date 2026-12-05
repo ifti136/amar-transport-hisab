@@ -6,7 +6,7 @@ import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/localization/locale_provider.dart';
-import 'package:transport_hisab/core/theme/theme_provider.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/domain/accounting/accounting.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 import 'package:transport_hisab/features/vehicles/vehicle_provider.dart';
@@ -23,8 +23,10 @@ import 'package:transport_hisab/features/drivers/driver_form.dart';
 import 'package:transport_hisab/features/drivers/pay_salary.dart';
 import 'package:transport_hisab/core/widgets/add_action.dart';
 import 'package:transport_hisab/core/widgets/empty_state_view.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/core/services/business_name_provider.dart';
 import 'package:transport_hisab/core/services/expiry_alert_service.dart';
+import 'package:transport_hisab/features/cloud/sync_status_action.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -66,18 +68,19 @@ class DashboardScreen extends ConsumerWidget {
             onPressed: () => ref.read(localeProvider.notifier).toggle(),
             tooltip: l10n.languageToggle,
           ),
-          IconButton(
-            icon: const Icon(Icons.brightness_6),
-            onPressed: () => ref.read(themeModeProvider.notifier).toggleTheme(),
-            tooltip: l10n.themeToggle,
-          ),
+          const SyncStatusAction(),
         ],
       ),
       body: dashboardAsync.when(
         data: (dashboard) => _DashboardContent(dashboard: dashboard),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) =>
-            Center(child: Text('Error: $error')), // i18n-ignore
+        loading: () => RefreshableStateView(
+          onRefresh: () => refreshApp(ref),
+          child: const CircularProgressIndicator(),
+        ),
+        error: (_, __) => RefreshableStateView(
+          onRefresh: () => refreshApp(ref),
+          child: Text(l10n.errorLoadingItems(l10n.appTitle)),
+        ),
       ),
       floatingActionButton: AddIconFab(
         onPressed: () => _showQuickActions(context),
@@ -223,9 +226,7 @@ class _DashboardContent extends ConsumerWidget {
     final semantic = theme.extension<AppSemanticColors>()!;
 
     return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(dashboardProvider);
-      },
+      onRefresh: () => refreshApp(ref),
       child: CustomScrollView(
         slivers: [
           // Expiry Alert Strip

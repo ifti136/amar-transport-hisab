@@ -6,10 +6,22 @@ import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/features/reports/report_viewer.dart';
 import 'package:transport_hisab/features/reports/report_export_helper.dart';
 import 'package:transport_hisab/features/vehicles/vehicle_loan_provider.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/features/vehicles/vehicle_provider.dart';
 
 class LoanScheduleReport extends ConsumerWidget {
   const LoanScheduleReport({super.key});
+
+  Future<void> _reload(WidgetRef ref) async {
+    await refreshApp(ref);
+    ref.invalidate(allLoansProvider);
+    try {
+      await ref.read(allLoansProvider.future);
+    } catch (_) {
+      // Keep the localized error state; the pull must not throw.
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -54,6 +66,7 @@ class LoanScheduleReport extends ConsumerWidget {
           headers: headers,
           rows: rows,
           totals: totals,
+          onRefresh: () => refreshApp(ref),
           onExportExcel: (range, vehicleId) =>
               ReportExportHelper.exportAndShareExcel(
             title: l10n.reportLoanSchedule,
@@ -73,7 +86,10 @@ class LoanScheduleReport extends ConsumerWidget {
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(e.toString())),
+      error: (_, __) => RefreshableStateView(
+        onRefresh: () => _reload(ref),
+        child: Text(l10n.errorLoadingReport),
+      ),
     );
   }
 }

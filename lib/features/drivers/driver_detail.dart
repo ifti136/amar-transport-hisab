@@ -4,6 +4,7 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/formatters.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 import 'package:transport_hisab/features/drivers/driver_provider.dart';
@@ -38,133 +39,139 @@ class DriverDetail extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Driver Info Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 30,
-                        backgroundColor: theme.colorScheme.primaryContainer,
-                        child: Icon(Icons.person,
-                            size: 30, color: theme.colorScheme.primary),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(driver.name,
-                                style: theme.textTheme.headlineSmall),
-                            if (driver.phone != null &&
-                                driver.phone!.isNotEmpty)
-                              Text(driver.phone!,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                      color:
-                                          theme.colorScheme.onSurfaceVariant)),
-                          ],
+      body: RefreshIndicator(
+        onRefresh: () => refreshApp(ref),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            // Driver Info Card
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 30,
+                          backgroundColor: theme.colorScheme.primaryContainer,
+                          child: Icon(Icons.person,
+                              size: 30, color: theme.colorScheme.primary),
                         ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: driver.status == 'active'
-                              ? theme
-                                  .extension<AppSemanticColors>()!
-                                  .success
-                                  .withValues(alpha: 0.1)
-                              : theme.colorScheme.outlineVariant,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          driver.status == 'active'
-                              ? l10n.driverStatusActive
-                              : l10n.driverStatusInactive,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: driver.status == 'active'
-                                ? theme.extension<AppSemanticColors>()!.success
-                                : theme.colorScheme.onSurfaceVariant,
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(driver.name,
+                                  style: theme.textTheme.headlineSmall),
+                              if (driver.phone != null &&
+                                  driver.phone!.isNotEmpty)
+                                Text(driver.phone!,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                        color: theme
+                                            .colorScheme.onSurfaceVariant)),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: driver.status == 'active'
+                                ? theme
+                                    .extension<AppSemanticColors>()!
+                                    .success
+                                    .withValues(alpha: 0.1)
+                                : theme.colorScheme.outlineVariant,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            driver.status == 'active'
+                                ? l10n.driverStatusActive
+                                : l10n.driverStatusInactive,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: driver.status == 'active'
+                                  ? theme
+                                      .extension<AppSemanticColors>()!
+                                      .success
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _DetailRow(
+                        label: l10n.monthlySalaryLabel,
+                        value: formatMoney(
+                            Money.paisa(driver.monthlySalaryPaisa),
+                            context: context)),
+                    _DetailRow(
+                        label: l10n.joinedDateLabel,
+                        value: formatDate(driver.joinedDate, context: context)),
+                    _DetailRow(
+                        label: l10n.driverStatusLabel,
+                        value: driver.status == 'active'
+                            ? l10n.driverStatusActive
+                            : l10n.driverStatusInactive),
+                    _DetailRow(
+                        label: l10n.createdAtLabel,
+                        value: formatDate(driver.createdAt, context: context)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Quick Actions
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.assignment),
+                    title: Text(l10n.reportDriverLedger),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => DriverLedgerScreen(driver: driver)),
+                      );
+                    },
                   ),
-                  const SizedBox(height: 16),
-                  _DetailRow(
-                      label: l10n.monthlySalaryLabel,
-                      value: formatMoney(Money.paisa(driver.monthlySalaryPaisa),
-                          context: context)),
-                  _DetailRow(
-                      label: l10n.joinedDateLabel,
-                      value: formatDate(driver.joinedDate, context: context)),
-                  _DetailRow(
-                      label: l10n.driverStatusLabel,
-                      value: driver.status == 'active'
-                          ? l10n.driverStatusActive
-                          : l10n.driverStatusInactive),
-                  _DetailRow(
-                      label: l10n.createdAtLabel,
-                      value: formatDate(driver.createdAt, context: context)),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.payments),
+                    title: Text(l10n.paySalaryTitle),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => PaySalarySheet(driver: driver),
+                      );
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.add_circle_outline),
+                    title: Text(l10n.giveAdvanceTitle),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => GiveAdvanceSheet(driver: driver),
+                      );
+                    },
+                  ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-
-          // Quick Actions
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.assignment),
-                  title: Text(l10n.reportDriverLedger),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => DriverLedgerScreen(driver: driver)),
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.payments),
-                  title: Text(l10n.paySalaryTitle),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      builder: (_) => PaySalarySheet(driver: driver),
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.add_circle_outline),
-                  title: Text(l10n.giveAdvanceTitle),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      builder: (_) => GiveAdvanceSheet(driver: driver),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -172,6 +172,18 @@
   "@vehicleLabel": {
     "description": "Vehicle field label"
   },
+  "vehicleWithRegNo": "{vehicle}: {regNo}",
+  "@vehicleWithRegNo": {
+    "description": "Vehicle label followed by its registration number",
+    "placeholders": {
+      "vehicle": {
+        "type": "String"
+      },
+      "regNo": {
+        "type": "String"
+      }
+    }
+  },
   "driverLabel": "ড্রাইভার",
   "@driverLabel": {
     "description": "Driver field label"
@@ -575,6 +587,10 @@
         "description": "Backup date"
       }
     }
+  },
+  "recordsToRestore": "রিস্টোর করার রেকর্ড:",
+  "@recordsToRestore": {
+    "description": "Heading above per-table restore counts"
   },
   "restoreConfirm": "⚠️ এটি আপনার সব ডেটা প্রতিস্থাপন করবে। বর্তমান ডেটার ব্যাকআপ তৈরি হবে।",
   "@restoreConfirm": {
@@ -2182,5 +2198,24 @@
   "syncNotNow": "এখন নয়",
   "syncReplaceWithCloud": "ক্লাউড দিয়ে প্রতিস্থাপন",
   "syncNowButton": "এখনই সিঙ্ক করুন",
-  "syncFailed": "সিঙ্ক ব্যর্থ হয়েছে। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
+  "syncFailed": "সিঙ্ক ব্যর্থ হয়েছে। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
+  "syncStatusSyncing": "সিঙ্ক হচ্ছে…",
+  "syncStatusSynced": "সিঙ্ক হয়েছে",
+  "syncStatusOffline": "অফলাইন",
+  "syncStatusError": "সিঙ্ক সমস্যা",
+  "syncPendingChanges": "{count}টি পরিবর্তন অপেক্ষমাণ",
+  "@syncPendingChanges": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "syncActionTooltip": "এখনই সিঙ্ক করুন",
+  "syncLastSyncedAt": "সর্বশেষ সিঙ্ক {time}",
+  "@syncLastSyncedAt": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "syncNeverSynced": "এখনও সিঙ্ক হয়নি",
+  "reportNoData": "নির্বাচিত সময়ের জন্য কোনো ডেটা নেই"
 }

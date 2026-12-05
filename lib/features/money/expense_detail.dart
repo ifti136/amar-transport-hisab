@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/formatters.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
@@ -19,10 +20,11 @@ class ExpenseDetail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final current = ref.watch(expenseByIdProvider(expense.id)).value ?? expense;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.expenseDetailTitle(expense.id)),
+        title: Text(l10n.expenseDetailTitle(current.id)),
         actions: [
           IconButton(
             icon: const Icon(Icons.edit),
@@ -36,77 +38,82 @@ class ExpenseDetail extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Expense Info Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      _CategoryChip(category: expense.category),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              formatMoney(Money.paisa(expense.amountPaisa),
-                                  context: context),
-                              style: theme.textTheme.headlineSmall
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            Text(
-                              formatDate(expense.expenseDate, context: context),
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant),
-                            ),
-                          ],
+      body: RefreshIndicator(
+        onRefresh: () => refreshApp(ref),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            // Expense Info Card
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        _CategoryChip(category: current.category),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                formatMoney(Money.paisa(current.amountPaisa),
+                                    context: context),
+                                style: theme.textTheme.headlineSmall
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                formatDate(current.expenseDate,
+                                    context: context),
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _DetailRow(
-                      label: l10n.categoryLabel,
-                      value: _getCategoryLabel(l10n, expense.category)),
-                  _DetailRow(
-                      label: l10n.vehicleLabel,
-                      value: 'Vehicle #${expense.vehicleId}'),
-                  if (expense.tripId != null)
-                    _DetailRow(
-                        label: l10n.tripLabel,
-                        value: 'Trip #${expense.tripId}'),
-                  _DetailRow(
-                      label: l10n.dateLabel,
-                      value: formatDate(expense.expenseDate, context: context)),
-                  if (expense.note != null && expense.note!.isNotEmpty)
-                    _DetailRow(label: l10n.noteLabel, value: expense.note!),
-                  if (expense.photoPath != null ||
-                      expense.photoObjectPath != null) ...[
+                      ],
+                    ),
                     const SizedBox(height: 16),
-                    Text(l10n.receiptPhotoLabel,
-                        style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 8),
-                    ReceiptPhoto(expense: expense),
+                    _DetailRow(
+                        label: l10n.categoryLabel,
+                        value: _getCategoryLabel(l10n, current.category)),
+                    _DetailRow(
+                        label: l10n.vehicleLabel,
+                        value: 'Vehicle #${current.vehicleId}'),
+                    if (current.tripId != null)
+                      _DetailRow(
+                          label: l10n.tripLabel,
+                          value: 'Trip #${current.tripId}'),
+                    _DetailRow(
+                        label: l10n.dateLabel,
+                        value:
+                            formatDate(current.expenseDate, context: context)),
+                    if (current.note != null && current.note!.isNotEmpty)
+                      _DetailRow(label: l10n.noteLabel, value: current.note!),
+                    if (current.photoPath != null ||
+                        current.photoObjectPath != null) ...[
+                      const SizedBox(height: 16),
+                      Text(l10n.receiptPhotoLabel,
+                          style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 8),
+                      ReceiptPhoto(expense: current),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
 
-          // Linked Fuel Record (if diesel)
-          if (expense.category == 'diesel')
-            _LinkedFuelRecord(
-              expenseId: expense.id,
-              amountPaisa: expense.amountPaisa,
-            ),
-        ],
+            // Linked Fuel Record (if diesel)
+            if (current.category == 'diesel')
+              _LinkedFuelRecord(
+                expenseId: current.id,
+                amountPaisa: current.amountPaisa,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -307,7 +314,7 @@ class _LinkedFuelRecord extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return FutureBuilder<FuelRecord?>(
-      future: ref.read(fuelDaoProvider).getFuelRecordByExpenseId(expenseId),
+      future: ref.watch(fuelRecordByExpenseIdProvider(expenseId).future),
       builder: (context, snapshot) {
         if (!snapshot.hasData || snapshot.data == null)
           return const SizedBox.shrink();
@@ -324,7 +331,8 @@ class _LinkedFuelRecord extends ConsumerWidget {
                 const SizedBox(height: 12),
                 _DetailRow(
                     label: l10n.litresLabel,
-                    value: formatLitresCenti(fuel.litresCenti, context: context)),
+                    value:
+                        formatLitresCenti(fuel.litresCenti, context: context)),
                 _DetailRow(
                   label: l10n.rateLabel,
                   value: formatMoney(

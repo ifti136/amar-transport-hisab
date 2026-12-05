@@ -92,6 +92,12 @@ sum(Van net cash for listed vans) + unallocated cash = global cash
 
 **Known limitation:** only active drivers are accrued. There is no driver left-date column, so an inactive driver's missing months cannot be prorated or bounded and are deliberately not backfilled. A future schema change can add a left date.
 
+## Manual sync and refresh boundary (2026-12, 1.5.1+30)
+
+**Decision:** The user-facing sync button calls `SyncCoordinator.syncNow()`, which delegates to `SyncScheduler.syncNow(runAfterRun: false)`. Automatic debounce/resume runs keep `runAfterRun: true`, so receipt uploads stay best-effort and never gate the button. Last-successful-sync time is stored per owner in `sync_meta` and is written only when the push status is `synced` with zero pending rows. `sync_meta` writes are filtered out by both the scheduler's table-update listener and `DataRefreshGate`.
+
+**Why:** A manual sync that waits for receipt uploads looks hung on a slow connection, and a sync-state write that re-triggers the scheduler would create an endless push loop. Persisting the timestamp per owner means signing into a different project/user cannot show another account's sync time.
+
 ## A35: vehicle-loan principal is not cash in (2026-11)
 
 **Decision:** Option (a) — keep the current cash treatment. Vehicle-loan principal received is **not** a cash receipt. Only loan installments are cash out; principal is never an operating expense.

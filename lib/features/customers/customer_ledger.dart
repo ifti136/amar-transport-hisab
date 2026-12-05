@@ -4,9 +4,11 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/add_action.dart';
 import 'package:transport_hisab/core/widgets/empty_state_view.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/domain/accounting/ledger.dart';
 import 'package:transport_hisab/features/customers/customer_provider.dart';
 import 'package:transport_hisab/features/trips/receive_payment.dart';
@@ -62,26 +64,35 @@ class _CustomerLedgerScreenState extends ConsumerState<CustomerLedgerScreen> {
         data: (result) {
           final entries = result?.entries ?? const <CustomerLedgerEntry>[];
           if (entries.isEmpty) {
-            return _emptyState(context, l10n);
+            return RefreshableStateView(
+              onRefresh: () => refreshApp(ref),
+              child: _emptyState(context, l10n),
+            );
           }
           return Column(
             children: [
               _SummaryCard(customer: widget.customer, ledger: result!),
               Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: entries.length,
-                  itemBuilder: (context, index) {
-                    final entry = entries[index];
-                    return _LedgerEntryTile(entry: entry);
-                  },
+                child: RefreshIndicator(
+                  onRefresh: () => refreshApp(ref),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: entries.length,
+                    itemBuilder: (context, index) {
+                      final entry = entries[index];
+                      return _LedgerEntryTile(entry: entry);
+                    },
+                  ),
                 ),
               ),
             ],
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(child: Text(l10n.errorLoadingLedger)),
+        error: (error, stack) => RefreshableStateView(
+          onRefresh: () => refreshApp(ref),
+          child: Center(child: Text(l10n.errorLoadingLedger)),
+        ),
       ),
       floatingActionButton: (ledger != null && ledger.entries.isNotEmpty)
           ? AddIconFab(

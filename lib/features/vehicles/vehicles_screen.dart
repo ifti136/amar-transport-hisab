@@ -4,7 +4,9 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import '../../core/formatters.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import '../../core/widgets/add_action.dart';
+import '../../core/refresh/app_refresh.dart';
 import '../../core/widgets/empty_state_view.dart';
+import '../../core/widgets/refreshable_state_view.dart';
 import 'vehicle_provider.dart';
 import 'vehicle_form.dart';
 import 'vehicle_detail.dart';
@@ -30,62 +32,70 @@ class VehiclesScreen extends ConsumerWidget {
       body: vehiclesAsync.when(
         data: (vehicles) {
           if (vehicles.isEmpty) {
-            return _emptyState(context, l10n);
+            return RefreshableStateView(
+              onRefresh: () => refreshApp(ref),
+              child: _emptyState(context, l10n),
+            );
           }
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: vehicles.length,
-            itemBuilder: (context, index) {
-              final vehicle = vehicles[index];
-              final summary = vehicleSummaries[vehicle.id];
-              return VehicleSummaryCard(
-                regNo: vehicle.regNo,
-                type: vehicle.type,
-                icon: Icons.directions_bus,
-                expiry: ref
-                        .watch(vehicleExpiryProvider(vehicle.id))
-                        .asData
-                        ?.value ??
-                    const {},
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => VehicleDetail(vehicle: vehicle)),
-                ),
-                metrics: [
-                  VehicleSummaryMetric(
-                    label: l10n.tripsThisMonthLabel,
-                    value: '${summary?.tripCount ?? 0}',
+          return RefreshIndicator(
+            onRefresh: () => refreshApp(ref),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: vehicles.length,
+              itemBuilder: (context, index) {
+                final vehicle = vehicles[index];
+                final summary = vehicleSummaries[vehicle.id];
+                return VehicleSummaryCard(
+                  regNo: vehicle.regNo,
+                  type: vehicle.type,
+                  icon: Icons.directions_bus,
+                  expiry: ref
+                          .watch(vehicleExpiryProvider(vehicle.id))
+                          .asData
+                          ?.value ??
+                      const {},
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => VehicleDetail(vehicle: vehicle)),
                   ),
-                  VehicleSummaryMetric(
-                    label: l10n.profitThisMonthLabel,
-                    value: formatMoney(
-                      Money.paisa(summary?.profitPaisa ?? 0),
-                      context: context,
+                  metrics: [
+                    VehicleSummaryMetric(
+                      label: l10n.tripsThisMonthLabel,
+                      value: '${summary?.tripCount ?? 0}',
                     ),
-                  ),
-                  VehicleSummaryMetric(
-                    label: l10n.vanNetCashLabel,
-                    value: formatMoney(
-                      Money.paisa(summary?.cashBalancePaisa ?? 0),
-                      context: context,
+                    VehicleSummaryMetric(
+                      label: l10n.profitThisMonthLabel,
+                      value: formatMoney(
+                        Money.paisa(summary?.profitPaisa ?? 0),
+                        context: context,
+                      ),
                     ),
-                  ),
-                  VehicleSummaryMetric(
-                    label: l10n.tripOutstandingAllTimeLabel,
-                    value: formatMoney(
-                      Money.paisa(summary?.outstandingPaisa ?? 0),
-                      context: context,
+                    VehicleSummaryMetric(
+                      label: l10n.vanNetCashLabel,
+                      value: formatMoney(
+                        Money.paisa(summary?.cashBalancePaisa ?? 0),
+                        context: context,
+                      ),
                     ),
-                  ),
-                ],
-              );
-            },
+                    VehicleSummaryMetric(
+                      label: l10n.tripOutstandingAllTimeLabel,
+                      value: formatMoney(
+                        Money.paisa(summary?.outstandingPaisa ?? 0),
+                        context: context,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) =>
-            _errorState(context, ref, l10n, error.toString()),
+        error: (error, stack) => RefreshableStateView(
+          onRefresh: () => refreshApp(ref),
+          child: _errorState(context, ref, l10n, error.toString()),
+        ),
       ),
       floatingActionButton: hasVehicles
           ? AddIconFab(

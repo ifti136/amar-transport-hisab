@@ -1,3 +1,28 @@
+## [1.5.1+30] — 2026-12-04
+
+Visible sync status, manual sync and table-only refresh.
+
+- Added a dashboard sync action showing syncing, synced, offline and error
+  states. It is hidden until cloud sync is configured and signed in; tapping it
+  pushes immediately without waiting for receipt uploads.
+- Manual sync reuses the existing push path with `runAfterRun: false`, so the
+  button resolves on the data upload. Automatic debounce/resume runs still do
+  receipt cleanup. Concurrent taps are coalesced.
+- Persisted the last successful sync time per owner in `sync_meta`, seeded the
+  scheduler from it, and cleared it after a backup or cloud restore. Writes to
+  `sync_meta` are ignored by the scheduler and the refresh gate, preventing a
+  sync loop.
+- Added a `DataRefreshGate` that invalidates one-shot providers after a table
+  change (including pull-applied rows) while leaving Drift stream providers to
+  update themselves.
+- Added pull-to-refresh to the dashboard, reports, lists and detail screens,
+  including empty and error states, with a bounded 15-second wait.
+- Report tables now scroll vertically on the outside so the refresh gesture is
+  reachable; the totals row stays visible. Empty report text is localized.
+- Detail screens read the latest row by id so edits elsewhere are reflected.
+- Added English/Bengali strings for sync status, last-synced text, pending
+  changes and empty reports, plus `formatDateTime` with Bengali digits.
+
 ## [1.5.1+29] — 2026-12-03
 
 Receipt photo upload, download and cross-device display.

@@ -6,7 +6,9 @@ import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/db/daos/trip_dao.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/add_action.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/widgets/empty_state_view.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/features/trips/trip_provider.dart';
@@ -44,19 +46,28 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
       body: tripsAsync.when(
         data: (trips) {
           if (trips.isEmpty) {
-            return _emptyState(context, l10n);
+            return RefreshableStateView(
+              onRefresh: () => refreshApp(ref),
+              child: _emptyState(context, l10n),
+            );
           }
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: trips.length,
-            itemBuilder: (context, index) {
-              final trip = trips[index];
-              return _TripCard(trip: trip);
-            },
+          return RefreshIndicator(
+            onRefresh: () => refreshApp(ref),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: trips.length,
+              itemBuilder: (context, index) {
+                final trip = trips[index];
+                return _TripCard(trip: trip);
+              },
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => _errorState(context, l10n, error.toString()),
+        error: (error, stack) => RefreshableStateView(
+          onRefresh: () => refreshApp(ref),
+          child: _errorState(context, l10n, error.toString()),
+        ),
       ),
       floatingActionButton: (tripsAsync.asData?.value.isNotEmpty ?? false)
           ? AddIconFab(

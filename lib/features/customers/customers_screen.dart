@@ -4,7 +4,9 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/add_action.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/widgets/empty_state_view.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/features/customers/customer_provider.dart';
 import 'package:transport_hisab/features/customers/customer_form.dart';
@@ -23,19 +25,28 @@ class CustomersScreen extends ConsumerWidget {
       body: customersAsync.when(
         data: (customers) {
           if (customers.isEmpty) {
-            return _emptyState(context, l10n);
+            return RefreshableStateView(
+              onRefresh: () => refreshApp(ref),
+              child: _emptyState(context, l10n),
+            );
           }
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: customers.length,
-            itemBuilder: (context, index) {
-              final customer = customers[index];
-              return _CustomerCard(customer: customer);
-            },
+          return RefreshIndicator(
+            onRefresh: () => refreshApp(ref),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: customers.length,
+              itemBuilder: (context, index) {
+                final customer = customers[index];
+                return _CustomerCard(customer: customer);
+              },
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => _errorState(context, ref, l10n, error.toString()),
+        error: (error, stack) => RefreshableStateView(
+          onRefresh: () => refreshApp(ref),
+          child: _errorState(context, ref, l10n, error.toString()),
+        ),
       ),
       floatingActionButton: (customersAsync.asData?.value.isNotEmpty ?? false)
           ? AddIconFab(
@@ -58,18 +69,23 @@ class CustomersScreen extends ConsumerWidget {
     );
   }
 
-  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n, String error) {
+  Widget _errorState(BuildContext context, WidgetRef ref, AppLocalizations l10n,
+      String error) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 64, color: Theme.of(context).colorScheme.error),
+            Icon(Icons.error_outline,
+                size: 64, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 16),
-            Text(l10n.errorTitle, style: Theme.of(context).textTheme.headlineSmall),
+            Text(l10n.errorTitle,
+                style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 8),
-            Text(error, style: Theme.of(context).textTheme.bodyMedium, textAlign: TextAlign.center),
+            Text(error,
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => ref.invalidate(activeCustomersProvider),
@@ -105,7 +121,8 @@ class _CustomerCard extends ConsumerWidget {
       child: InkWell(
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => CustomerLedgerScreen(customer: customer)),
+          MaterialPageRoute(
+              builder: (_) => CustomerLedgerScreen(customer: customer)),
         ),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
@@ -123,7 +140,8 @@ class _CustomerCard extends ConsumerWidget {
                   children: [
                     Text(
                       customer.name,
-                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     if (customer.phone != null && customer.phone!.isNotEmpty)
                       Text(
@@ -137,7 +155,8 @@ class _CustomerCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: theme.colorScheme.onSurfaceVariant),
+              Icon(Icons.chevron_right,
+                  color: theme.colorScheme.onSurfaceVariant),
             ],
           ),
         ),

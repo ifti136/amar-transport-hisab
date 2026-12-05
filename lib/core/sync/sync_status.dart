@@ -26,11 +26,13 @@ class SyncPushState {
     DateTime? lastSyncedAt,
     Object? error,
     bool clearError = false,
+    bool clearLastSyncedAt = false,
   }) {
     return SyncPushState(
       status: status ?? this.status,
       pendingCount: pendingCount ?? this.pendingCount,
-      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      lastSyncedAt:
+          clearLastSyncedAt ? null : (lastSyncedAt ?? this.lastSyncedAt),
       error: clearError ? null : (error ?? this.error),
     );
   }

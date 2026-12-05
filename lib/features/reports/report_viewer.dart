@@ -18,6 +18,7 @@ class ReportViewer extends ConsumerStatefulWidget {
   final List<int>? vehicleIds;
   final ValueChanged<DateTimeRange>? onDateRangeChanged;
   final ValueChanged<int?>? onVehicleChanged;
+  final Future<void> Function()? onRefresh;
   final Future<void> Function(DateTimeRange, int?) onExportExcel;
   final Future<void> Function(DateTimeRange, int?) onExportPdf;
 
@@ -32,6 +33,7 @@ class ReportViewer extends ConsumerStatefulWidget {
     this.vehicleIds,
     this.onDateRangeChanged,
     this.onVehicleChanged,
+    this.onRefresh,
     required this.onExportExcel,
     required this.onExportPdf,
   });
@@ -159,6 +161,7 @@ class _ReportViewerState extends ConsumerState<ReportViewer> {
               headers: widget.headers,
               rows: widget.rows,
               totals: widget.totals,
+              onRefresh: widget.onRefresh,
             ),
           ),
         ],
@@ -275,63 +278,88 @@ class _ReportTable extends StatelessWidget {
   final List<String> headers;
   final List<List<String>> rows;
   final List<String> totals;
+  final Future<void> Function()? onRefresh;
 
   const _ReportTable({
     required this.headers,
     required this.rows,
     required this.totals,
+    this.onRefresh,
   });
+
+  Future<void> _refresh() async {
+    await onRefresh?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     if (rows.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.table_chart_outlined,
-                size: 64, color: Theme.of(context).colorScheme.outline),
-            const SizedBox(height: 16),
-            Text('No data for selected period', // i18n-ignore
-                style: Theme.of(context).textTheme.headlineSmall),
-          ],
+      return RefreshIndicator(
+        onRefresh: _refresh,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.table_chart_outlined,
+                        size: 64, color: theme.colorScheme.outline),
+                    const SizedBox(height: 16),
+                    Text(
+                      AppLocalizations.of(context)!.reportNoData,
+                      style: theme.textTheme.headlineSmall,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       );
     }
 
     return Column(
       children: [
-        // Table with horizontal scroll
+        // Vertical outer scroll lets a pull-to-refresh gesture reach the
+        // RefreshIndicator even when the table itself also scrolls sideways.
         Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+          child: RefreshIndicator(
+            onRefresh: _refresh,
             child: SingleChildScrollView(
-              scrollDirection: Axis.vertical,
-              child: DataTable(
-                headingRowColor: WidgetStateProperty.resolveWith((states) =>
-                    Theme.of(context).colorScheme.surfaceContainerHighest),
-                headingRowHeight: 48,
-                dataRowMinHeight: 48,
-                dataRowMaxHeight: 60,
-                columnSpacing: 16,
-                horizontalMargin: 16,
-                columns: headers
-                    .map((h) => DataColumn(
-                          label: Text(h,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold)),
-                        ))
-                    .toList(),
-                rows: rows
-                    .map((row) => DataRow(
-                          cells:
-                              row.map((cell) => DataCell(Text(cell))).toList(),
-                        ))
-                    .toList(),
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  headingRowColor: WidgetStateProperty.resolveWith((states) =>
+                      Theme.of(context).colorScheme.surfaceContainerHighest),
+                  headingRowHeight: 48,
+                  dataRowMinHeight: 48,
+                  dataRowMaxHeight: 60,
+                  columnSpacing: 16,
+                  horizontalMargin: 16,
+                  columns: headers
+                      .map((h) => DataColumn(
+                            label: Text(h,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold)),
+                          ))
+                      .toList(),
+                  rows: rows
+                      .map((row) => DataRow(
+                            cells: row
+                                .map((cell) => DataCell(Text(cell)))
+                                .toList(),
+                          ))
+                      .toList(),
+                ),
               ),
             ),
           ),

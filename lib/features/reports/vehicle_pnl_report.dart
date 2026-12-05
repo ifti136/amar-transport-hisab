@@ -117,6 +117,11 @@ class _VehiclePnLReportState extends ConsumerState<VehiclePnLReport> {
               _future = _load(_range, _vehicleId);
             });
           },
+          onRefresh: () async {
+            final future = _load(_range, _vehicleId);
+            setState(() => _future = future);
+            await future;
+          },
           onExportExcel: (range, vehicleId) =>
               ReportExportHelper.exportAndShareExcel(
             title: l10n.reportVehiclePL,

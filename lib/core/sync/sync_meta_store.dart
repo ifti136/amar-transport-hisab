@@ -9,6 +9,7 @@ class SyncMetaStore {
   static const String ownerKey = 'sync_owner';
   static const String initialCompleteKey = 'sync_initial_complete';
   static const String pendingLocalPushKey = 'sync_pending_local_push';
+  static const String lastSyncedAtKey = 'sync_last_synced_at';
 
   final AppDatabase db;
 
@@ -59,6 +60,17 @@ class SyncMetaStore {
   Future<void> markPendingLocalPush() => write(pendingLocalPushKey, '1');
 
   Future<void> clearPendingLocalPush() => delete(pendingLocalPushKey);
+
+  Future<DateTime?> readLastSyncedAt() async {
+    final raw = await read(lastSyncedAtKey);
+    if (raw == null) return null;
+    return DateTime.tryParse(raw)?.toLocal();
+  }
+
+  Future<void> writeLastSyncedAt(DateTime timestamp) =>
+      write(lastSyncedAtKey, timestamp.toUtc().toIso8601String());
+
+  Future<void> clearLastSyncedAt() => delete(lastSyncedAtKey);
 
   Future<DateTime?> readCursor(SyncEntity entity) async {
     final raw = await read(cursorKey(entity));

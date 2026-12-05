@@ -2,11 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:transport_hisab/core/sync/sync_status.dart';
+import 'package:transport_hisab/features/cloud/cloud_config.dart';
 import 'package:transport_hisab/features/cloud/cloud_controller.dart';
 import 'package:transport_hisab/features/cloud/cloud_setup_screen.dart';
 import 'package:transport_hisab/features/cloud/cloud_store.dart';
+import 'package:transport_hisab/features/cloud/sync_providers.dart';
 
-Future<void> pumpScreen(WidgetTester tester, Locale locale) async {
+class _SignedInCloudController extends CloudController {
+  _SignedInCloudController() : super(store: MemoryCloudStore()) {
+    state = const CloudState(
+      ready: true,
+      config: CloudConfig(
+        projectUrl: 'https://demo.supabase.co',
+        publishableKey: 'sb_publishable_abcdefghijklmnopqrstuv',
+      ),
+      email: 'owner@example.com',
+      userId: 'user-1',
+    );
+  }
+}
+
+Future<void> pumpScreen(
+  WidgetTester tester,
+  Locale locale, {
+  List<Override> overrides = const [],
+}) async {
   tester.view.physicalSize = const Size(360, 640);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -18,6 +39,7 @@ Future<void> pumpScreen(WidgetTester tester, Locale locale) async {
         cloudControllerProvider.overrideWith(
           (ref) => CloudController(store: MemoryCloudStore()),
         ),
+        ...overrides,
       ],
       child: MaterialApp(
         locale: locale,
@@ -65,5 +87,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('URL must be https://<project>.supabase.co.'),
         findsOneWidget);
+  });
+
+  testWidgets('signed-in cloud setup shows Not synced yet at 360x640 / 1.3x',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      const Locale('en'),
+      overrides: [
+        cloudControllerProvider.overrideWith(
+          (ref) => _SignedInCloudController(),
+        ),
+        syncStateProvider.overrideWithValue(
+          const SyncViewState(available: true),
+        ),
+      ],
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Not synced yet'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('Not synced yet'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('signed-in cloud setup shows the last sync time', (tester) async {
+    await pumpScreen(
+      tester,
+      const Locale('en'),
+      overrides: [
+        cloudControllerProvider.overrideWith(
+          (ref) => _SignedInCloudController(),
+        ),
+        syncStateProvider.overrideWithValue(
+          SyncViewState(
+            available: true,
+            push: SyncPushState(
+              status: SyncPushStatus.synced,
+              lastSyncedAt: DateTime(2026, 4, 5, 9, 30),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    await tester.scrollUntilVisible(
+      find.textContaining('Last synced'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.textContaining('Last synced'), findsOneWidget);
+    expect(find.text('Not synced yet'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

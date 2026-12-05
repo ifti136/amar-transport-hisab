@@ -172,6 +172,18 @@
   "@vehicleLabel": {
     "description": "Vehicle field label"
   },
+  "vehicleWithRegNo": "{vehicle}: {regNo}",
+  "@vehicleWithRegNo": {
+    "description": "Vehicle label followed by its registration number",
+    "placeholders": {
+      "vehicle": {
+        "type": "String"
+      },
+      "regNo": {
+        "type": "String"
+      }
+    }
+  },
   "driverLabel": "Driver",
   "@driverLabel": {
     "description": "Driver field label"
@@ -593,6 +605,10 @@
         "description": "Backup date"
       }
     }
+  },
+  "recordsToRestore": "Records to restore:",
+  "@recordsToRestore": {
+    "description": "Heading above per-table restore counts"
   },
   "restoreConfirm": "⚠️ This will replace ALL your data. A backup of current data will be created first.",
   "@restoreConfirm": {
@@ -2208,5 +2224,24 @@
   "syncNotNow": "Not now",
   "syncReplaceWithCloud": "Replace with cloud",
   "syncNowButton": "Sync now",
-  "syncFailed": "Sync failed. Check your connection and try again."
+  "syncFailed": "Sync failed. Check your connection and try again.",
+  "syncStatusSyncing": "Syncing…",
+  "syncStatusSynced": "Synced",
+  "syncStatusOffline": "Offline",
+  "syncStatusError": "Sync problem",
+  "syncPendingChanges": "{count} changes waiting",
+  "@syncPendingChanges": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "syncActionTooltip": "Sync now",
+  "syncLastSyncedAt": "Last synced {time}",
+  "@syncLastSyncedAt": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "syncNeverSynced": "Not synced yet",
+  "reportNoData": "No data for selected period"
 }

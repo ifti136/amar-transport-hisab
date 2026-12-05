@@ -8,6 +8,7 @@ import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/backup/backup_service.dart';
 import 'package:transport_hisab/features/backup/restore_service.dart';
+import 'package:transport_hisab/features/cloud/sync_providers.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 import 'package:transport_hisab/features/vehicles/vehicle_provider.dart';
 import 'package:transport_hisab/features/drivers/driver_provider.dart';
@@ -33,13 +34,14 @@ class BackupScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.createBackup, style: Theme.of(context).textTheme.titleMedium),
+                  Text(l10n.createBackup,
+                      style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
                   Text(
                     'Create a complete backup of all your data including vehicles, drivers, customers, trips, expenses, fuel records, loans, and settings.',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
@@ -60,13 +62,14 @@ class BackupScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.restoreTitle, style: Theme.of(context).textTheme.titleMedium),
+                  Text(l10n.restoreTitle,
+                      style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
                   Text(
                     'Restore your data from a backup file. This will replace ALL your current data.',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
@@ -74,8 +77,10 @@ class BackupScreen extends ConsumerWidget {
                     icon: const Icon(Icons.restore),
                     label: Text(l10n.restoreTitle),
                     style: FilledButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.errorContainer,
-                      foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
+                      backgroundColor:
+                          Theme.of(context).colorScheme.errorContainer,
+                      foregroundColor:
+                          Theme.of(context).colorScheme.onErrorContainer,
                     ),
                   ),
                 ],
@@ -140,7 +145,8 @@ class BackupScreen extends ConsumerWidget {
         builder: (context) => const Center(child: CircularProgressIndicator()),
       );
 
-      final restoreResult = await RestoreService.restoreFromFile(ref.read(databaseProvider), file);
+      final restoreResult = await RestoreService.restoreFromFile(
+          ref.read(databaseProvider), file);
 
       if (context.mounted) {
         Navigator.pop(context); // Close loading dialog
@@ -148,7 +154,8 @@ class BackupScreen extends ConsumerWidget {
 
       if (!restoreResult.success) {
         if (context.mounted) {
-          AppToast.showError(context, 'Restore validation failed: ${restoreResult.error}'); // i18n-ignore
+          AppToast.showError(context,
+              'Restore validation failed: ${restoreResult.error}'); // i18n-ignore
         }
         return;
       }
@@ -164,10 +171,14 @@ class BackupScreen extends ConsumerWidget {
             children: [
               Text(l10n.restoreConfirm),
               const SizedBox(height: 16),
-              Text(l10n.restorePreview(restoreResult.recordCounts!.values.fold(0, (a, b) => a + b), restoreResult.backupTimestamp ?? 'Unknown')),
+              Text(l10n.restorePreview(
+                  restoreResult.recordCounts!.values.fold(0, (a, b) => a + b),
+                  restoreResult.backupTimestamp ?? 'Unknown')),
               const SizedBox(height: 16),
-              Text('Records to restore:', style: Theme.of(context).textTheme.titleSmall), // i18n-ignore
-              ...restoreResult.recordCounts!.entries.map((e) => Text('${e.key}: ${e.value}')), // i18n-ignore
+              Text(l10n.recordsToRestore,
+                  style: Theme.of(context).textTheme.titleSmall),
+              ...restoreResult.recordCounts!.entries
+                  .map((e) => Text('${e.key}: ${e.value}')), // i18n-ignore
             ],
           ),
           actions: [
@@ -196,6 +207,7 @@ class BackupScreen extends ConsumerWidget {
       );
 
       await RestoreService.performRestore(ref.read(databaseProvider), file);
+      await ref.read(syncCoordinatorProvider.notifier).resetAfterRestore();
 
       if (context.mounted) {
         Navigator.pop(context); // Close loading dialog

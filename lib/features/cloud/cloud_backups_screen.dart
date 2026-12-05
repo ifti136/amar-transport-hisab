@@ -17,6 +17,7 @@ import '../settings/opening_balances_provider.dart';
 import '../vehicles/vehicle_provider.dart';
 import 'cloud_controller.dart';
 import 'remote_backup_service.dart';
+import 'sync_providers.dart';
 
 class CloudBackupsScreen extends ConsumerStatefulWidget {
   const CloudBackupsScreen({super.key});
@@ -351,6 +352,7 @@ class _CloudBackupsScreenState extends ConsumerState<CloudBackupsScreen> {
 
       try {
         await RestoreService.performRestore(db, file);
+        await ref.read(syncCoordinatorProvider.notifier).resetAfterRestore();
       } catch (_) {
         if (mounted) {
           AppToast.showError(context, l10n.cloudBackupsRestoreFailed);

@@ -132,6 +132,18 @@ String formatDate(DateTime d, {bool short = false, BuildContext? context}) {
   return isBn ? toBnDigits(fmt.format(d)) : fmt.format(d);
 }
 
+/// Formats a date and time in the current locale.
+///
+/// Bengali: `২২ অক্টোবর ২০২৬, ৩:০৫ PM`
+/// English: `22 Oct 2026, 3:05 PM`
+String formatDateTime(DateTime d, {BuildContext? context}) {
+  final isBn = _isBnLocale(context);
+  final locale = isBn ? 'bn' : 'en';
+  final fmt =
+      DateFormat(isBn ? 'd MMM yyyy, h:mm a' : 'd MMM yyyy, h:mm a', locale);
+  return isBn ? toBnDigits(fmt.format(d)) : fmt.format(d);
+}
+
 /// Formats a month-year.
 ///
 /// Bengali: `অক্টোবর ২০২৬`

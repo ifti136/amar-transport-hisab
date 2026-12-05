@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/formatters.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/domain/accounting/ledger.dart' as ledger;
 import 'package:transport_hisab/features/drivers/driver_account_provider.dart';
@@ -50,9 +52,12 @@ class DriverLedgerScreen extends ConsumerWidget {
               }
             },
             itemBuilder: (context) => [
-              PopupMenuItem(value: 'pay_salary', child: Text(l10n.paySalaryTitle)),
-              PopupMenuItem(value: 'give_advance', child: Text(l10n.giveAdvanceTitle)),
-              PopupMenuItem(value: 'driver_loan', child: Text(l10n.driverLoanTitle)),
+              PopupMenuItem(
+                  value: 'pay_salary', child: Text(l10n.paySalaryTitle)),
+              PopupMenuItem(
+                  value: 'give_advance', child: Text(l10n.giveAdvanceTitle)),
+              PopupMenuItem(
+                  value: 'driver_loan', child: Text(l10n.driverLoanTitle)),
             ],
           ),
         ],
@@ -65,19 +70,28 @@ class DriverLedgerScreen extends ConsumerWidget {
               data: (result) {
                 final entries = result.entries;
                 if (entries.isEmpty) {
-                  return _emptyState(context, l10n);
+                  return RefreshableStateView(
+                    onRefresh: () => refreshApp(ref),
+                    child: _emptyState(context, l10n),
+                  );
                 }
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: entries.length,
-                  itemBuilder: (context, index) {
-                    final entry = entries[index];
-                    return _LedgerEntryTile(entry: entry);
-                  },
+                return RefreshIndicator(
+                  onRefresh: () => refreshApp(ref),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: entries.length,
+                    itemBuilder: (context, index) {
+                      final entry = entries[index];
+                      return _LedgerEntryTile(entry: entry);
+                    },
+                  ),
                 );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, stack) => Center(child: Text(l10n.errorLoadingLedger)),
+              error: (error, stack) => RefreshableStateView(
+                onRefresh: () => refreshApp(ref),
+                child: Center(child: Text(l10n.errorLoadingLedger)),
+              ),
             ),
           ),
         ],

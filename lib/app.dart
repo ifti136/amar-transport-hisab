@@ -10,6 +10,7 @@ import 'core/theme/theme_provider.dart';
 import 'core/localization/locale_provider.dart';
 import 'core/services/app_lock_service.dart';
 import 'core/services/business_name_provider.dart';
+import 'core/refresh/data_refresh_gate.dart';
 import 'features/dashboard/dashboard_screen.dart';
 import 'features/trips/trips_screen.dart';
 import 'features/money/expenses_screen.dart';
@@ -245,9 +246,11 @@ class AmarTransportHisabApp extends ConsumerWidget {
             textScaleFactor:
                 MediaQuery.of(context).textScaleFactor.clamp(1.0, 1.3),
           ),
-          child: AppLockOverlay(
-            child: SyncFirstConnectGate(
-              child: child ?? const SizedBox.shrink(),
+          child: DataRefreshGate(
+            child: AppLockOverlay(
+              child: SyncFirstConnectGate(
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         );

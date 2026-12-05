@@ -4,10 +4,22 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/features/reports/report_viewer.dart';
 import 'package:transport_hisab/features/reports/report_export_helper.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/features/drivers/driver_provider.dart';
 
 class DriverLedgerReport extends ConsumerWidget {
   const DriverLedgerReport({super.key});
+
+  Future<void> _reload(WidgetRef ref) async {
+    await refreshApp(ref);
+    ref.invalidate(activeDriversProvider);
+    try {
+      await ref.read(activeDriversProvider.future);
+    } catch (_) {
+      // Keep the localized error state; the pull must not throw.
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,6 +62,7 @@ class DriverLedgerReport extends ConsumerWidget {
           headers: headers,
           rows: rows,
           totals: totals,
+          onRefresh: () => refreshApp(ref),
           onExportExcel: (range, vehicleId) =>
               ReportExportHelper.exportAndShareExcel(
             title: l10n.reportDriverLedger,
@@ -69,7 +82,10 @@ class DriverLedgerReport extends ConsumerWidget {
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(e.toString())),
+      error: (_, __) => RefreshableStateView(
+        onRefresh: () => _reload(ref),
+        child: Text(l10n.errorLoadingReport),
+      ),
     );
   }
 }

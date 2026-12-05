@@ -4,6 +4,7 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/formatters.dart';
 import 'cloud_config.dart';
 import 'cloud_controller.dart';
 import 'sync_providers.dart';
@@ -230,6 +231,8 @@ class _CloudSetupScreenState extends ConsumerState<CloudSetupScreen> {
 
   Widget _signedIn(
       BuildContext context, AppLocalizations l10n, CloudState state) {
+    final sync = ref.watch(syncStateProvider);
+    final lastSyncedAt = sync.push.lastSyncedAt;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -251,6 +254,29 @@ class _CloudSetupScreenState extends ConsumerState<CloudSetupScreen> {
         const SizedBox(height: 4),
         Text(l10n.cloudAccountHint,
             style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Icon(
+              lastSyncedAt == null
+                  ? Icons.cloud_off_outlined
+                  : Icons.cloud_done_outlined,
+              size: 18,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                lastSyncedAt == null
+                    ? l10n.syncNeverSynced
+                    : l10n.syncLastSyncedAt(
+                        formatDateTime(lastSyncedAt, context: context),
+                      ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
@@ -264,10 +290,16 @@ class _CloudSetupScreenState extends ConsumerState<CloudSetupScreen> {
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
-            onPressed: state.busy
+            onPressed: state.busy || sync.isSyncing
                 ? null
-                : () => ref.read(syncCoordinatorProvider.notifier).start(),
-            icon: const Icon(Icons.sync),
+                : () => ref.read(syncCoordinatorProvider.notifier).syncNow(),
+            icon: sync.isSyncing
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync),
             label: Text(l10n.syncNowButton),
           ),
         ),

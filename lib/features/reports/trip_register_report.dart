@@ -9,6 +9,8 @@ import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/domain/accounting/ledger.dart';
 import 'package:transport_hisab/features/reports/report_viewer.dart';
 import 'package:transport_hisab/features/reports/report_export_helper.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/features/trips/trip_provider.dart';
 import 'package:transport_hisab/features/customers/customer_provider.dart';
 import 'package:transport_hisab/features/vehicles/vehicle_provider.dart';
@@ -55,6 +57,22 @@ class _TripRegisterReportState extends ConsumerState<TripRegisterReport> {
       start: DateTime(now.year, now.month, 1),
       end: endOfDay(DateTime(now.year, now.month + 1, 0)),
     );
+  }
+
+  Future<void> _reload() async {
+    final bounds = inclusiveDateBounds(_dateRange.start, _dateRange.end);
+    final filter = TripFilter(
+      from: bounds.from,
+      to: bounds.to,
+      vehicleId: _vehicleId,
+    );
+    await refreshApp(ref);
+    ref.invalidate(tripsProvider(filter));
+    try {
+      await ref.read(tripsProvider(filter).future);
+    } catch (_) {
+      // Keep the localized error state; the pull must not throw.
+    }
   }
 
   @override
@@ -121,6 +139,7 @@ class _TripRegisterReportState extends ConsumerState<TripRegisterReport> {
           selectedVehicleId: _vehicleId,
           onDateRangeChanged: (range) => setState(() => _dateRange = range),
           onVehicleChanged: (id) => setState(() => _vehicleId = id),
+          onRefresh: () => refreshApp(ref),
           onExportExcel: (range, vehicleId) =>
               ReportExportHelper.exportAndShareExcel(
             title: l10n.reportTripRegister,
@@ -143,9 +162,12 @@ class _TripRegisterReportState extends ConsumerState<TripRegisterReport> {
         appBar: AppBar(title: Text(l10n.reportTripRegister)),
         body: const Center(child: CircularProgressIndicator()),
       ),
-      error: (e, _) => Scaffold(
+      error: (_, __) => Scaffold(
         appBar: AppBar(title: Text(l10n.reportTripRegister)),
-        body: Center(child: Text(e.toString())), // i18n-ignore
+        body: RefreshableStateView(
+          onRefresh: _reload,
+          child: Text(l10n.errorLoadingReport),
+        ),
       ),
     );
   }

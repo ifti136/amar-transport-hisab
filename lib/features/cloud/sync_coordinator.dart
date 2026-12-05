@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
@@ -62,6 +64,7 @@ class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
   SyncScheduler? _scheduler;
   SyncFirstConnectService? _firstConnect;
   String? _activeOwner;
+  DateTime? _lastPersistedSync;
   bool _starting = false;
   bool _disposed = false;
 
@@ -123,7 +126,7 @@ class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
         return;
       }
 
-      _activateScheduler();
+      await _activateScheduler();
       _set(state.copyWith(
         phase: SyncCoordinatorPhase.ready,
         busy: false,
@@ -153,7 +156,7 @@ class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
 
     try {
       await first.confirmCloudReplace();
-      _activateScheduler();
+      await _activateScheduler();
       _set(state.copyWith(
         phase: SyncCoordinatorPhase.ready,
         busy: false,
@@ -177,6 +180,36 @@ class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
     await start();
   }
 
+  /// User-initiated sync: pushes the latest local data and never waits for
+  /// receipt uploads, so the button resolves quickly on a slow connection.
+  Future<void> syncNow() async {
+    if (_disposed) return;
+    if (!state.isReady) {
+      await start();
+      if (_disposed || !state.isReady) return;
+    }
+    await _scheduler?.syncNow(runAfterRun: false);
+  }
+
+  /// Forgets the last successful sync after a backup/cloud restore so stale
+  /// timestamps cannot be shown for the new local database.
+  Future<void> resetAfterRestore() async {
+    try {
+      await SyncMetaStore(db).clearLastSyncedAt();
+    } catch (_) {
+      // The restored database may still be settling; the in-memory reset below
+      // is what the UI needs immediately.
+    }
+    _lastPersistedSync = null;
+    _stopScheduler();
+    _firstConnect = null;
+    _activeOwner = null;
+    _set(const SyncCoordinatorState());
+    if (ownerToken() != null && remoteFactory() != null) {
+      await start();
+    }
+  }
+
   /// Called on sign-out or when the cloud configuration is removed.
   void stop() {
     _stopScheduler();
@@ -185,7 +218,9 @@ class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
     _set(const SyncCoordinatorState());
   }
 
-  void _activateScheduler() {
+  Future<void> _activateScheduler() async {
+    final meta = SyncMetaStore(db);
+    final lastSyncedAt = await meta.readLastSyncedAt();
     final upload = uploadReceipts;
     _scheduler ??= SyncScheduler(
       db: db,
@@ -196,11 +231,33 @@ class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
         meta: SyncMetaStore(db),
       ).pullAll(),
       afterRun: upload == null ? null : (_) => upload(),
-      onState: (push) {
-        if (!_disposed) state = state.copyWith(push: push);
-      },
+      initialLastSyncedAt: lastSyncedAt,
+      onState: _onPushState,
     );
     _scheduler!.start();
+    _set(state.copyWith(push: _scheduler!.state));
+  }
+
+  void _onPushState(SyncPushState push) {
+    if (_disposed) return;
+    _set(state.copyWith(push: push));
+    final syncedAt = push.lastSyncedAt;
+    if (push.status != SyncPushStatus.synced ||
+        push.pendingCount != 0 ||
+        syncedAt == null ||
+        syncedAt == _lastPersistedSync) {
+      return;
+    }
+    _lastPersistedSync = syncedAt;
+    unawaited(_persistLastSyncedAt(syncedAt));
+  }
+
+  Future<void> _persistLastSyncedAt(DateTime timestamp) async {
+    try {
+      await SyncMetaStore(db).writeLastSyncedAt(timestamp);
+    } catch (_) {
+      // Bookkeeping is best-effort; the next successful sync retries it.
+    }
   }
 
   void _stopScheduler() {

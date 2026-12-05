@@ -4,6 +4,8 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/formatters.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
@@ -48,12 +50,22 @@ class TripDetailScreen extends ConsumerWidget {
       ),
       body: tripWithOutstandingAsync.when(
         data: (tripData) {
-          if (tripData == null) return _notFound(context, l10n);
-          return _TripDetailContent(trip: tripData.trip, tripData: tripData);
+          if (tripData == null) {
+            return RefreshableStateView(
+              onRefresh: () => refreshApp(ref),
+              child: _notFound(context, l10n),
+            );
+          }
+          return RefreshIndicator(
+            onRefresh: () => refreshApp(ref),
+            child: _TripDetailContent(trip: tripData.trip, tripData: tripData),
+          );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) =>
-            Center(child: Text(l10n.errorLoadingTrip(error.toString()))),
+        error: (error, stack) => RefreshableStateView(
+          onRefresh: () => refreshApp(ref),
+          child: Center(child: Text(l10n.errorLoadingTrip(error.toString()))),
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/formatters.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 import 'package:transport_hisab/features/money/money_provider.dart';
@@ -20,20 +21,25 @@ class FuelDetail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final totalPaisa =
-        amountPaisa ??
-        (record.ratePerLitrePaisa * record.litresCenti / 100).round();
-    final ratePaisa = record.litresCenti > 0
-        ? (totalPaisa * 100 / record.litresCenti).round()
-        : record.ratePerLitrePaisa;
+    final current =
+        ref.watch(fuelRecordByExpenseIdProvider(record.expenseId)).value ??
+            record;
+    final linkedExpense =
+        ref.watch(expenseByIdProvider(record.expenseId)).value;
+    final totalPaisa = amountPaisa ??
+        linkedExpense?.amountPaisa ??
+        (current.ratePerLitrePaisa * current.litresCenti / 100).round();
+    final ratePaisa = current.litresCenti > 0
+        ? (totalPaisa * 100 / current.litresCenti).round()
+        : current.ratePerLitrePaisa;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.fuelDetailTitle(record.id)),
+        title: Text(l10n.fuelDetailTitle(current.id)),
         actions: [
           IconButton(
             icon: const Icon(Icons.edit),
-            onPressed: () => _showEditForm(context),
+            onPressed: () => _showEditForm(context, current),
             tooltip: l10n.edit,
           ),
           IconButton(
@@ -43,86 +49,89 @@ class FuelDetail extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Fuel Info Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        backgroundColor: theme.colorScheme.primaryContainer,
-                        child: Icon(Icons.local_gas_station,
-                            color: theme.colorScheme.primary),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(l10n.fuelDetailTitle(record.id),
-                                style: theme.textTheme.headlineSmall),
-                            Text(
-                              formatDate(record.fuelDate, context: context),
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant),
-                            ),
-                          ],
+      body: RefreshIndicator(
+        onRefresh: () => refreshApp(ref),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            // Fuel Info Card
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: theme.colorScheme.primaryContainer,
+                          child: Icon(Icons.local_gas_station,
+                              color: theme.colorScheme.primary),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _DetailRow(
-                      label: l10n.vehicleLabel,
-                      value: 'Vehicle #${record.vehicleId}'),
-                  _DetailRow(
-                      label: l10n.litresLabel,
-                      value: formatLitresCenti(record.litresCenti, context: context)),
-                  _DetailRow(
-                      label: l10n.rateLabel,
-                      value: formatMoney(Money.paisa(ratePaisa),
-                              context: context) +
-                          '/L'),
-                  _DetailRow(
-                      label: l10n.totalLabel,
-                      value: formatMoney(Money.paisa(totalPaisa),
-                          context: context)),
-                  _DetailRow(
-                      label: l10n.odometerLabel,
-                      value: record.odometer == null
-                          ? '-'
-                          : '${record.odometer} km'), // i18n-ignore
-                  _DetailRow(
-                      label: l10n.dateLabel,
-                      value: formatDate(record.fuelDate, context: context)),
-                ],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(l10n.fuelDetailTitle(current.id),
+                                  style: theme.textTheme.headlineSmall),
+                              Text(
+                                formatDate(current.fuelDate, context: context),
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _DetailRow(
+                        label: l10n.vehicleLabel,
+                        value: 'Vehicle #${current.vehicleId}'),
+                    _DetailRow(
+                        label: l10n.litresLabel,
+                        value: formatLitresCenti(current.litresCenti,
+                            context: context)),
+                    _DetailRow(
+                        label: l10n.rateLabel,
+                        value: formatMoney(Money.paisa(ratePaisa),
+                                context: context) +
+                            '/L'),
+                    _DetailRow(
+                        label: l10n.totalLabel,
+                        value: formatMoney(Money.paisa(totalPaisa),
+                            context: context)),
+                    _DetailRow(
+                        label: l10n.odometerLabel,
+                        value: current.odometer == null
+                            ? '-'
+                            : '${current.odometer} km'), // i18n-ignore
+                    _DetailRow(
+                        label: l10n.dateLabel,
+                        value: formatDate(current.fuelDate, context: context)),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
 
-          // Linked Expense
-          _LinkedExpense(expenseId: record.expenseId),
-        ],
+            // Linked Expense
+            _LinkedExpense(expenseId: current.expenseId),
+          ],
+        ),
       ),
     );
   }
 
-  void _showEditForm(BuildContext context) {
+  void _showEditForm(BuildContext context, FuelRecord latest) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (context) => FuelForm(
-        fuel: record,
-        amountPaisa:
-            amountPaisa ??
-                (record.ratePerLitrePaisa * record.litresCenti / 100).round(),
+        fuel: latest,
+        amountPaisa: amountPaisa ??
+            (latest.ratePerLitrePaisa * latest.litresCenti / 100).round(),
       ),
     );
   }
@@ -212,7 +221,7 @@ class _LinkedExpense extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return FutureBuilder<Expense?>(
-      future: ref.read(expenseDaoProvider).getById(expenseId),
+      future: ref.watch(expenseByIdProvider(expenseId).future),
       builder: (context, snapshot) {
         if (!snapshot.hasData || snapshot.data == null)
           return const SizedBox.shrink();

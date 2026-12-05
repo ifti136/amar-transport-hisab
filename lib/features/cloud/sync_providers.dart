@@ -6,6 +6,7 @@ import '../../core/db/database.dart';
 import 'cloud_controller.dart';
 import 'receipt_providers.dart';
 import 'supabase_sync_remote.dart';
+import '../../core/sync/sync_status.dart';
 import 'sync_coordinator.dart';
 
 /// Starts first-connect and the automatic pull/push loop for the signed-in
@@ -58,4 +59,34 @@ final syncCoordinatorProvider =
   }
 
   return coordinator;
+});
+
+/// Read-only sync summary for the dashboard status action.
+class SyncViewState {
+  final bool available;
+  final SyncPushState push;
+  final SyncCoordinatorPhase phase;
+  final bool busy;
+
+  const SyncViewState({
+    this.available = false,
+    this.push = const SyncPushState(),
+    this.phase = SyncCoordinatorPhase.idle,
+    this.busy = false,
+  });
+
+  bool get isSyncing =>
+      push.status == SyncPushStatus.syncing ||
+      phase == SyncCoordinatorPhase.checking;
+}
+
+final syncStateProvider = Provider<SyncViewState>((ref) {
+  final cloud = ref.watch(cloudControllerProvider);
+  final coordinator = ref.watch(syncCoordinatorProvider);
+  return SyncViewState(
+    available: cloud.isConfigured && cloud.isSignedIn,
+    push: coordinator.push,
+    phase: coordinator.phase,
+    busy: coordinator.busy || coordinator.push.status == SyncPushStatus.syncing,
+  );
 });

@@ -296,7 +296,7 @@ Version rule: `AGENTS.md` section 4. Major 1 = "Correct books, then cloud".
 | 1.5.0+27 | Push dirty rows in FK order, audit/FK translation, scheduler, pending count — done; scheduler activation waits for +28 | S4 |
 | 1.5.1+28 | Pull cursor, LWW, tombstones, first-connect warning/replacement — done | S4 |
 | 1.5.1+29 | Receipt upload/download and `photo_object_path` — done | S4 |
-| 1.5.1+30 | Sync status banner, pull-to-refresh, l10n and 360×640 tests | S4 |
+| 1.5.1+30 | Sync status action, manual table-only sync, last-synced persistence, refresh gate, pull-to-refresh, l10n and 360×640 tests — done | S4 |
 | **2.0.0** | Next major update (to be defined by the owner) | — |
 
 Releasing: tag `v1.1.0`, `v1.2.0`, … when a phase is complete (AGENTS.md section 4, rule 6); tag every published release too.

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/features/reports/report_viewer.dart';
 import 'package:transport_hisab/features/reports/report_export_helper.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/services/expiry_alert_service.dart';
 
 class ExpiryAlertsReport extends ConsumerWidget {
@@ -44,6 +45,7 @@ class ExpiryAlertsReport extends ConsumerWidget {
       headers: headers,
       rows: rows,
       totals: totals,
+      onRefresh: () => refreshApp(ref),
       onExportExcel: (range, vehicleId) =>
           ReportExportHelper.exportAndShareExcel(
         title: l10n.reportExpiryAlerts,

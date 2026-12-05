@@ -34,6 +34,19 @@ final expensesProvider =
   );
 });
 
+/// Latest row for a detail screen, so an edit elsewhere is reflected without
+/// keeping a stale snapshot on the navigation stack.
+final expenseByIdProvider =
+    FutureProvider.family<Expense?, int>((ref, id) async {
+  return ref.watch(expenseDaoProvider).getById(id);
+});
+
+/// Fuel row linked to an expense, used by the diesel expense detail.
+final fuelRecordByExpenseIdProvider =
+    FutureProvider.family<FuelRecord?, int>((ref, expenseId) async {
+  return ref.watch(fuelDaoProvider).getFuelRecordByExpenseId(expenseId);
+});
+
 /// Expense filter class
 class ExpenseFilter {
   final DateTime? from;

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/formatters.dart';
+import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
+import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 import 'package:transport_hisab/features/settings/opening_balances_provider.dart';
 import 'package:transport_hisab/features/customers/customer_provider.dart';
@@ -28,223 +30,230 @@ class OpeningBalancesScreen extends ConsumerWidget {
           final driverBalances =
               (balances['drivers'] as Map<int, int>?) ?? <int, int>{};
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              // Opening Cash Card
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l10n.openingCashLabel,
-                          style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              formatMoney(Money.paisa(cash), context: context),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .headlineMedium
-                                  ?.copyWith(
-                                    color: cash >= 0
-                                        ? Theme.of(context)
-                                            .extension<AppSemanticColors>()
-                                            ?.success
-                                        : Theme.of(context)
-                                            .extension<AppSemanticColors>()
-                                            ?.danger,
-                                  ),
-                            ),
-                          ),
-                          FilledButton.icon(
-                            onPressed: () =>
-                                _editOpeningCash(context, ref, cash),
-                            icon: const Icon(Icons.edit),
-                            label: Text(l10n.edit),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Customer Opening Balances Header
-              Text(
-                l10n.customerOpeningLabel,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              customersAsync.when(
-                data: (customers) {
-                  if (customers.isEmpty) {
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(l10n.noCustomerOpeningBalances,
-                            style: Theme.of(context).textTheme.bodyMedium),
-                      ),
-                    );
-                  }
-                  return Column(
-                    children: customers.map((customer) {
-                      final amount = customer.openingBalancePaisa;
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            child: Icon(Icons.person_outline),
-                          ),
-                          title: Text(customer.name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: Text(customer.phone ?? ''),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                formatMoney(Money.paisa(amount),
+          return RefreshIndicator(
+            onRefresh: () => refreshApp(ref),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                // Opening Cash Card
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l10n.openingCashLabel,
+                            style: Theme.of(context).textTheme.titleMedium),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                formatMoney(Money.paisa(cash),
                                     context: context),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: amount > 0
-                                      ? Theme.of(context)
-                                          .extension<AppSemanticColors>()
-                                          ?.danger
-                                      : amount < 0
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineMedium
+                                    ?.copyWith(
+                                      color: cash >= 0
                                           ? Theme.of(context)
                                               .extension<AppSemanticColors>()
                                               ?.success
-                                          : null,
-                                ),
+                                          : Theme.of(context)
+                                              .extension<AppSemanticColors>()
+                                              ?.danger,
+                                    ),
                               ),
-                              const SizedBox(width: 8),
-                              IconButton(
-                                icon: const Icon(Icons.edit_outlined),
-                                tooltip: l10n.edit,
-                                onPressed: () => _editCustomerOpeningBalance(
-                                  context,
-                                  ref,
-                                  customer.id,
-                                  customer.name,
-                                  amount,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                            FilledButton.icon(
+                              onPressed: () =>
+                                  _editOpeningCash(context, ref, cash),
+                              icon: const Icon(Icons.edit),
+                              label: Text(l10n.edit),
+                            ),
+                          ],
                         ),
-                      );
-                    }).toList(),
-                  );
-                },
-                loading: () => const Center(
-                    child: Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: CircularProgressIndicator(),
-                )),
-                error: (e, _) => Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Text(e.toString()),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 24),
+                const SizedBox(height: 24),
 
-              // Driver Opening Balances Header
-              Text(
-                l10n.driverOpeningLabel,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              driversAsync.when(
-                data: (drivers) {
-                  if (drivers.isEmpty) {
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(l10n.noDriverOpeningBalances,
-                            style: Theme.of(context).textTheme.bodyMedium),
-                      ),
-                    );
-                  }
-                  return Column(
-                    children: drivers.map((driver) {
-                      final amount = driverBalances[driver.id] ?? 0;
+                // Customer Opening Balances Header
+                Text(
+                  l10n.customerOpeningLabel,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                customersAsync.when(
+                  data: (customers) {
+                    if (customers.isEmpty) {
                       return Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            child: Icon(Icons.directions_car_outlined),
-                          ),
-                          title: Text(driver.name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: Text(driver.phone ?? ''),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                formatMoney(Money.paisa(amount),
-                                    context: context),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: amount > 0
-                                      ? Theme.of(context)
-                                          .extension<AppSemanticColors>()
-                                          ?.warning
-                                      : null,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              IconButton(
-                                icon: const Icon(Icons.edit_outlined),
-                                tooltip: l10n.edit,
-                                onPressed: () => _editDriverOpeningBalance(
-                                  context,
-                                  ref,
-                                  driver.id,
-                                  driver.name,
-                                  amount,
-                                ),
-                              ),
-                            ],
-                          ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(l10n.noCustomerOpeningBalances,
+                              style: Theme.of(context).textTheme.bodyMedium),
                         ),
                       );
-                    }).toList(),
-                  );
-                },
-                loading: () => const Center(
+                    }
+                    return Column(
+                      children: customers.map((customer) {
+                        final amount = customer.openingBalancePaisa;
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            leading: const CircleAvatar(
+                              child: Icon(Icons.person_outline),
+                            ),
+                            title: Text(customer.name,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600)),
+                            subtitle: Text(customer.phone ?? ''),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  formatMoney(Money.paisa(amount),
+                                      context: context),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: amount > 0
+                                        ? Theme.of(context)
+                                            .extension<AppSemanticColors>()
+                                            ?.danger
+                                        : amount < 0
+                                            ? Theme.of(context)
+                                                .extension<AppSemanticColors>()
+                                                ?.success
+                                            : null,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  icon: const Icon(Icons.edit_outlined),
+                                  tooltip: l10n.edit,
+                                  onPressed: () => _editCustomerOpeningBalance(
+                                    context,
+                                    ref,
+                                    customer.id,
+                                    customer.name,
+                                    amount,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    );
+                  },
+                  loading: () => const Center(
+                      child: Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: CircularProgressIndicator(),
+                  )),
+                  error: (e, _) => Card(
                     child: Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: CircularProgressIndicator(),
-                )),
-                error: (e, _) => Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Text(e.toString()),
+                      padding: const EdgeInsets.all(16.0),
+                      child: Text(e.toString()),
+                    ),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 24),
+
+                // Driver Opening Balances Header
+                Text(
+                  l10n.driverOpeningLabel,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                driversAsync.when(
+                  data: (drivers) {
+                    if (drivers.isEmpty) {
+                      return Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(l10n.noDriverOpeningBalances,
+                              style: Theme.of(context).textTheme.bodyMedium),
+                        ),
+                      );
+                    }
+                    return Column(
+                      children: drivers.map((driver) {
+                        final amount = driverBalances[driver.id] ?? 0;
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            leading: const CircleAvatar(
+                              child: Icon(Icons.directions_car_outlined),
+                            ),
+                            title: Text(driver.name,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600)),
+                            subtitle: Text(driver.phone ?? ''),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  formatMoney(Money.paisa(amount),
+                                      context: context),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: amount > 0
+                                        ? Theme.of(context)
+                                            .extension<AppSemanticColors>()
+                                            ?.warning
+                                        : null,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  icon: const Icon(Icons.edit_outlined),
+                                  tooltip: l10n.edit,
+                                  onPressed: () => _editDriverOpeningBalance(
+                                    context,
+                                    ref,
+                                    driver.id,
+                                    driver.name,
+                                    amount,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    );
+                  },
+                  loading: () => const Center(
+                      child: Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: CircularProgressIndicator(),
+                  )),
+                  error: (e, _) => Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Text(e.toString()),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) =>
-            Center(child: Text(l10n.errorLoadingBalances(error.toString()))),
+        error: (error, stack) => RefreshableStateView(
+          onRefresh: () => refreshApp(ref),
+          child:
+              Center(child: Text(l10n.errorLoadingBalances(error.toString()))),
+        ),
       ),
     );
   }

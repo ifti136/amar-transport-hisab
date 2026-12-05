@@ -94,6 +94,46 @@ void main() {
     expect(replaced.syncId, source.vehicle.syncId);
   });
 
+  test('manual sync persists the last-synced time', () async {
+    await seedSyncRows(db);
+    await coordinator.start();
+    await coordinator.syncNow();
+
+    final meta = SyncMetaStore(db);
+    await _waitForAsync(() async => await meta.readLastSyncedAt() != null);
+
+    expect(coordinator.state.push.lastSyncedAt, isNotNull);
+    expect(await meta.readLastSyncedAt(), isNotNull);
+  });
+
+  test('start seeds the push state from saved bookkeeping', () async {
+    final saved = DateTime(2026, 3, 4, 5, 6);
+    final meta = SyncMetaStore(db);
+    await meta.write(
+      SyncMetaStore.ownerKey,
+      'https://project.supabase.co|user-1',
+    );
+    await meta.writeLastSyncedAt(saved);
+
+    await coordinator.start();
+
+    expect(coordinator.state.push.lastSyncedAt, saved);
+  });
+
+  test('resetAfterRestore clears the saved and visible last-synced time',
+      () async {
+    await seedSyncRows(db);
+    await coordinator.start();
+    await coordinator.syncNow();
+    final meta = SyncMetaStore(db);
+    await _waitForAsync(() async => await meta.readLastSyncedAt() != null);
+
+    await coordinator.resetAfterRestore();
+
+    expect(await meta.readLastSyncedAt(), isNull);
+    expect(coordinator.state.push.lastSyncedAt, isNull);
+  });
+
   test('stopping clears the ready state', () async {
     await seedSyncRows(db);
     await coordinator.start();
@@ -102,4 +142,12 @@ void main() {
     expect(coordinator.state.phase, SyncCoordinatorPhase.idle);
     expect(coordinator.state.push.status.name, 'idle');
   });
+}
+
+Future<void> _waitForAsync(Future<bool> Function() predicate) async {
+  for (var i = 0; i < 100; i++) {
+    if (await predicate()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  fail('Timed out waiting for condition');
 }
