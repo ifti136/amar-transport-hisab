@@ -1,0 +1,7 @@
+# Copy this file to android/key.properties and fill in your own release values.
+# Never commit android/key.properties, *.jks or *.keystore.
+# storeFile is resolved relative to android/app/.
+storeFile=release-keystore.jks
+storePassword=CHANGE_ME
+keyAlias=transport_hisab
+keyPassword=CHANGE_ME

@@ -279,7 +279,7 @@ String toEnDigits(String s)  // ০-৯ → 0-9
 | `notificationsLabel` | মেয়াদোত্তীর্ণ সতর্কতা | Expiry Notifications |
 | `notificationsDesc` | বীমা, ফিটনেস, ট্যাক্সের মেয়াদোত্তীর্ণের সতর্কতা পান | Get alerts for insurance, fitness, tax expiry |
 | `cloudBackupLabel` | ক্লাউড ব্যাকআপ | Cloud Backup |
-| `cloudBackupDesc` | এনক্রিপ্টেড ব্যাকআপ ক্লাউডে আপলোড করুন | Upload encrypted backup to cloud |
+| `cloudBackupDesc` | Drive, ইমেইল বা অন্য অ্যাপে এনক্রিপ্ট না করা ব্যাকআপ ফাইল শেয়ার করুন | Share an unencrypted backup file via Drive, email, or another app |
 | `openingBalancesLabel` | ওপেনিং ব্যালেন্স | Opening Balances |
 | `openingCashLabel` | ওপেনিং নগদ | Opening Cash |
 | `customerOpeningLabel` | গ্রাহকের ওপেনিং ব্যালেন্স | Customer Opening Balance |

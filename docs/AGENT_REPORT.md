@@ -1,7 +1,9 @@
 # Amar Transport Hisab — Agent Report
 
-Baseline: commit `0c75c74`, `pubspec.yaml` `0.3.1+8`, Drift `schemaVersion 2`.
-Method: static code reading only. The app was not built or run, so every acceptance test below must be written and run by the implementing agent.
+Baseline: commit `cfa4566`, `pubspec.yaml` `1.6.0+31`, Drift `schemaVersion 7`.
+Method: static code reading plus the builds/tests recorded in `CHANGELOG.md`.
+Earlier sections describe the state at commit `0c75c74`; check the current source
+before editing because the repo has changed substantially since then.
 Rules for agents: see `AGENTS.md` (version rule is section 4; every change bumps the version).
 
 Status column values: `open`, `in progress`, `done (x.y.z)`.
@@ -13,7 +15,7 @@ Status column values: `open`, `in progress`, `done (x.y.z)`.
 1. Several accounting figures are wrong because the dashboard, DAOs, ledgers and `van_metrics` each define "billable trip", "outstanding", "cash" differently. `engine.dart` and `reconciliation.dart` exist but are unused.
 2. The local schema has no unique/CHECK constraints, int IDs, no owner scoping and missing indexes. It cannot sync to Supabase as is.
 3. The vehicle card wastes vertical space (expiry badges, then centred name, then type, then metrics).
-4. Planned: bring-your-own Supabase (backup first, then sync).
+4. Implemented: bring-your-own Supabase (backup first, then sync), 1.4.0–1.5.1.
 
 Build order: accounting (1.1) → schema v3 (1.2) → vehicle card (1.3) → Supabase backup (1.4) → Supabase sync (1.5).
 
@@ -84,7 +86,7 @@ Severity: **C** critical (wrong money), **S** serious, **M** minor.
 | D2 | S | Fuel rate vs total can disagree (litres × rate ≠ expense amount) | Store litres and total; derive rate; validate within 1 paisa/litre rounding | done (1.1.2+15; covered by A28) |
 | D3 | S | Backups are plain JSON but README/About claim "encrypted" | Either encrypt (passphrase, AES-GCM) or change the wording now (AGENTS.md rule 8) | done (1.1.2+15) |
 | D4 | S | Pre-restore safety snapshot is an empty `{}` | Write a real full backup before restore | done (1.1.2+15) |
-| D5 | M | Audit log writes one row per field per change (large) | Keep for now; add retention/compaction setting later | open |
+| D5 | M | Audit log writes one row per field per change (large) | Keep for now; add retention/compaction setting later. Deferred in 1.6.0+31 because safe retention needs a remote tombstone/deletion design and likely a schema/sync change | open (deferred 1.6.0+31) |
 | D6 | M | No tests and no docs folder in the repo | Add `test/` for accounting and migrations | `test/` (core, domain, features) and `docs/` exist; accounting unit tests present | done (1.1.2+15) |
 | D7 | M | `photoPath` is a local device path (breaks on restore/sync) | Store storage object path after upload; keep local cache path separately | model added (1.2.4+22); upload in Part 5 |
 | D8 | S | Backup JSON stores raw Drift rows, so schema v3–v5 additions make older backups unrestorable | Normalize legacy trip/fuel rows on restore; add a regression test | done (1.2.3+21) |
@@ -102,7 +104,13 @@ Severity: **C** critical (wrong money), **S** serious, **M** minor.
 | S1 | Bring-your-own project setup screen, secure storage, runtime client | done (1.4.0+23) |
 | S2 | Auth + RLS + `supabase/schema.sql` setup wizard | auth + Storage RLS done (1.4.0+23); data-table RLS done (1.5.0+26) |
 | S3 | Backup/restore to Storage | done (1.4.1+24) |
-| S4 | Offline-first sync | schema/transport/push done (1.5.0+25/26/27); pull and first-connect open |
+| S4 | Offline-first sync | done (1.5.1+30): schema/transport/push, pull/LWW/tombstones, first-connect gate, receipts, status and manual refresh |
+
+### 2.5 Release (target phase M8, 1.6.0+31)
+
+| ID | Sev | Issue | Fix | Acceptance test | Status |
+|---|---|---|---|---|---|
+| R1 | S | Release builds used debug signing, About/Settings showed hardcoded versions, and README/guides claimed encrypted/automatic backups and per-ABI APKs that do not exist | Configure a real release keystore with fail-closed Gradle signing; read version/build from `package_info_plus`; rewrite release, install, backup and project docs to match the app | `apksigner verify --print-certs` shows the release certificate (not `CN=Android Debug`); `aapt dump badging` shows `versionName='1.6.0'` / `versionCode='31'`; version widget tests pass in bn/en at 360×640 / 1.3× | done (1.6.0+31) |
 
 ---
 
@@ -297,7 +305,8 @@ Version rule: `AGENTS.md` section 4. Major 1 = "Correct books, then cloud".
 | 1.5.1+28 | Pull cursor, LWW, tombstones, first-connect warning/replacement — done | S4 |
 | 1.5.1+29 | Receipt upload/download and `photo_object_path` — done | S4 |
 | 1.5.1+30 | Sync status action, manual table-only sync, last-synced persistence, refresh gate, pull-to-refresh, l10n and 360×640 tests — done | S4 |
-| **2.0.0** | Next major update (to be defined by the owner) | — |
+| **1.6.0+31** | M8 release readiness: release signing, dynamic version in About/Settings, release/install/backup docs, signed universal APK — done | R1 |
+| **2.0.0** | No 2.0.0 planned for now (owner, 2026-12-06); the 1.x line continues | — |
 
 Releasing: tag `v1.1.0`, `v1.2.0`, … when a phase is complete (AGENTS.md section 4, rule 6); tag every published release too.
 
@@ -305,7 +314,7 @@ Releasing: tag `v1.1.0`, `v1.2.0`, … when a phase is complete (AGENTS.md secti
 
 ## 8. Not verified / assumptions
 
-- No code was executed. Line numbers and formulas come from reading the source at commit `0c75c74`; re-check each file before editing because the repo may have changed.
+- The original audit (sections 1–6) was static reading at commit `0c75c74`; the 1.1–1.6 phases have since been implemented and tested. Re-check each file before editing because the repo has changed substantially.
 - A35 (loan principal as cash in) is decided: option (a), keep the current treatment and document that van purchase is not tracked.
 - Cancelled-trip advance (3.2a) and fixed, unallocated salary (3.6) were decided by the owner on 2026-11-14.
 - Exact file names for provider/DAO code were taken from the repo layout; search by symbol, not by path, if a path is missing.

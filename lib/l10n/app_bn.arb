@@ -1620,6 +1620,44 @@
   "@appVersionLabel": {
     "description": "Version label"
   },
+  "appVersionDisplay": "ভার্সন {version} (বিল্ড {build})",
+  "@appVersionDisplay": {
+    "description": "Installed app version and build number",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
+  "appVersionLoading": "ভার্সন লোড হচ্ছে…",
+  "@appVersionLoading": {
+    "description": "Shown while the installed app version loads"
+  },
+  "appVersionUnavailable": "ভার্সন পাওয়া যায়নি",
+  "@appVersionUnavailable": {
+    "description": "Shown when the installed app version cannot be read"
+  },
+  "settingsAboutSubtitle": "{appName} ভার্সন {version} (বিল্ড {build}) • {developer}",
+  "@settingsAboutSubtitle": {
+    "description": "Settings About row subtitle",
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      },
+      "developer": {
+        "type": "String"
+      }
+    }
+  },
   "vehiclesNavLabel": "কাভার্ড ভ্যান ও গাড়ি",
   "@vehiclesNavLabel": {
     "description": "Vehicles navigation item"

@@ -194,12 +194,15 @@ More (⋮ tab)
 ### 2g. Backup and Restore
 
 **Backup:**
-1. More → Backup & Export → Local Backup
+1. Settings → Local Backup
 2. "Create Backup" → Loading (spinner) → Success toast with file path
-3. File saved to `Downloads/AmarTransportHisab_backup_YYYYMMDD_HHMMSS.json`
+3. Plain JSON file written to the app documents
+   `backups/AmarTransportHisab_backup_<timestamp>.json`, then the system share
+   sheet opens so the owner can save it off-device. Not encrypted, and no
+   automatic backup.
 
 **Restore:**
-1. More → Backup & Export → Restore
+1. Settings → Local Backup → Restore
 2. File picker → selects backup file
 3. Preview: shows record counts per table, backup date, version
 4. **Confirmation Dialog (Red, 2-step):**

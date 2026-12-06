@@ -1646,6 +1646,44 @@
   "@appVersionLabel": {
     "description": "Version label"
   },
+  "appVersionDisplay": "Version {version} (Build {build})",
+  "@appVersionDisplay": {
+    "description": "Installed app version and build number",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      }
+    }
+  },
+  "appVersionLoading": "Loading version…",
+  "@appVersionLoading": {
+    "description": "Shown while the installed app version loads"
+  },
+  "appVersionUnavailable": "Version unavailable",
+  "@appVersionUnavailable": {
+    "description": "Shown when the installed app version cannot be read"
+  },
+  "settingsAboutSubtitle": "{appName} v{version} (Build {build}) • {developer}",
+  "@settingsAboutSubtitle": {
+    "description": "Settings About row subtitle",
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      },
+      "developer": {
+        "type": "String"
+      }
+    }
+  },
   "vehiclesNavLabel": "Vehicles & Vans",
   "@vehiclesNavLabel": {
     "description": "Vehicles navigation item"

@@ -1,3 +1,29 @@
+## [1.6.0+31] — 2026-12-06
+
+M8 release readiness: signed release APK and truthful documentation.
+
+- Added a persistent release signing configuration. `android/app/build.gradle`
+  loads `android/key.properties`, signs release builds with the release
+  keystore, and fails a release task with a clear error when the file is
+  missing. Debug builds keep debug signing. The keystore and properties stay
+  gitignored and are backed up outside the repository.
+- Added `package_info_plus 8.3.1`, an `appVersionProvider`, and a shared
+  localized `AppVersionText` widget. About and Settings now read the installed
+  version/build from the package instead of a literal, with Bengali digits in
+  the Bengali UI and loading/error fallbacks.
+- Added a `v1.6.0` in-app version-history entry and removed the stale
+  "(Latest)" marker from `v0.3.1`.
+- Added `docs/RELEASE.md`; rewrote README, install and backup guides; updated
+  PRD/I18N/PLAN/AGENTS to match the app: plain JSON backups, no automatic
+  backup, no backup encryption/passphrase claim, optional Supabase sync, and a
+  universal signed APK.
+- Audit-log retention (D5) remains deferred: safe retention needs remote
+  tombstone/deletion semantics and is out of scope for a release-stability
+  phase.
+- No schema change (schema v7), no accounting change, no sync behavior change.
+- Tests: shared version widget and provider tests at 360×640 / 1.3× in
+  Bengali and English.
+
 ## [1.5.1+30] — 2026-12-04
 
 Visible sync status, manual sync and table-only refresh.

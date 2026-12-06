@@ -10,6 +10,7 @@ import 'package:transport_hisab/core/services/cloud_backup_service.dart';
 import 'package:transport_hisab/features/cloud/cloud_controller.dart';
 import 'package:transport_hisab/core/services/business_name_provider.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
+import 'package:transport_hisab/core/widgets/app_version_text.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -380,8 +381,15 @@ class SettingsScreen extends ConsumerWidget {
               ),
               title: Text(l10n.aboutTitle,
                   style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: const Text(
-                  'Amar Transport Hisab v0.3.0 • Iftekharul Islam'), // i18n-ignore
+              subtitle: AppVersionText(
+                builder: (context, l10n, version, buildNumber) =>
+                    l10n.settingsAboutSubtitle(
+                  l10n.appTitle,
+                  version,
+                  buildNumber,
+                  l10n.developerName,
+                ),
+              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/settings/about'),
             ),

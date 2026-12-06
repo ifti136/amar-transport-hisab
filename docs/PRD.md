@@ -66,7 +66,7 @@ Based on the 14-section requirements document, mapped to features:
 ### COULD
 - App lock (PIN/biometric) — optional, off by default, user can enable in Settings
 - Local notifications for expiry (30/7/0 days) — optional, off by default
-- Cloud backup (encrypted, off by default) — optional, user triggers manually
+- Cloud backup (optional Supabase project, plain unencrypted JSON, off by default) — user triggers manually; there is no automatic backup
 - Dark theme — full implementation with all elements properly themed, toggle in Settings (on/off/system)
 - Multi-device sync
 - Customer/ driver SMS reminders
@@ -180,7 +180,7 @@ Based on the 14-section requirements document, mapped to features:
 
 ### 5.13 Settings
 **Story**: As owner, I switch language (bn/en), choose theme (light/dark/system), enable/disable app lock, enable/disable expiry notifications, enable/disable cloud backup, edit opening balances.
-- **AC**: Language toggle in Home app bar + Settings; instant switch, persists, keeps unsaved form input. Theme toggle (light/dark/system) in Settings; applies immediately, persists. App lock (PIN/biometric) off by default; user can enable. Expiry notifications off by default; user can enable. Cloud backup off by default; user can enable and trigger manually. Opening balances editable for cash, each customer, each driver.
+- **AC**: Language toggle in Home app bar + Settings; instant switch, persists, keeps unsaved form input. Theme toggle (light/dark/system) in Settings; applies immediately, persists. App lock (PIN/biometric) off by default; user can enable. Expiry notifications off by default; user can enable. Optional cloud backup is off by default; the user can configure their own Supabase project and trigger a backup manually. There is no automatic backup. Opening balances editable for cash, each customer, each driver.
 
 ---
 
@@ -400,9 +400,12 @@ Each report: date range picker (default: current month), vehicle filter (all/one
 - Foreign keys ON, all relations indexed
 
 ### Backup File Format
-- Versioned JSON (v1) containing all tables + photo file references
-- Saved to `Downloads/AmarTransportHisab_backup_YYYYMMDD_HHMMSS.json`
-- Photos copied to same folder or zipped
+- Versioned JSON (v1) containing all business tables, app settings and the audit log
+- Written to the app documents `backups/AmarTransportHisab_backup_<timestamp>.json`
+  and shared through the system share sheet
+- Plain JSON, not encrypted; no backup passphrase
+- Receipt photo binaries are not embedded; only paths/metadata are stored
+- Manual only; there is no automatic backup
 
 ### Restore
 - Validates version, shows record counts preview
@@ -420,10 +423,17 @@ Each report: date range picker (default: current month), vehicle filter (all/one
 - Bengali digits, lakh/crore grouping, conjuncts render correctly
 
 ### Optional Cloud Backup (Off by Default)
-- Client-side encryption: AES-256-GCM, key from passphrase via Argon2id
-- Passphrase never stored; entered each backup/restore
-- Upload target: user chooses (Google Drive, Dropbox, etc. via share sheet)
-- Only encrypted blob leaves device
+- Bring-your-own Supabase project; the user supplies a Project URL and
+  publishable (or legacy anon) key, stored in Android Keystore-backed secure
+  storage. Secret / `service_role` keys are rejected.
+- Backups are plain unencrypted JSON uploaded to the user's private Supabase
+  Storage bucket (`backups/<uid>/backup-<timestamp>.json`). There is no backup
+  passphrase and no client-side encryption.
+- Backups are manual only (upload / list / restore / delete); nothing is
+  uploaded automatically. Local JSON backups can also be shared to Drive,
+  email or another app through the system share sheet.
+- Receipt photos use the private `receipts` bucket; the local cache path stays
+  device-specific.
 
 ### App Lock (Could — Optional, Off by Default)
 - PIN (6-digit) or biometric (fingerprint/face)

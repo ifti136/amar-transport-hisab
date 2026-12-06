@@ -3,6 +3,11 @@
 **Source:** `05-implementation-plan.md` + `docs/PRD.md` + `docs/DESIGN.md` + `docs/I18N_SPEC.md` + `docs/ACCOUNTING.md` + **Debater Review**  
 **Time Budget Assumption:** ~225 hours total (student, part-time). ~20% (45h) reserved for M7–M8 + buffer.
 
+> **Current status (2026-12-06):** the 1.x line is at `1.6.0+31`. M0–M8 are
+> implemented, including local JSON backup/restore, optional bring-your-own
+> Supabase cloud backup/sync, reports and a signed universal release APK.
+> Audit-log retention (D5) is deferred.
+
 ---
 
 ## Milestone Overview (Revised per Debater Review)
@@ -635,7 +640,7 @@ class SalaryAccrualService {
 - **Cloud backup, App lock, Notifications → M9 (post-MVP)**
 
 ### Acceptance Checks (M7)
-- [ ] Backup creates file in Downloads, contains all data + photos
+- [ ] Backup creates a plain JSON file in the app documents `backups/` folder and opens the system share sheet; receipt photo binaries are not embedded
 - [ ] Restore: preview shows counts, 2-step confirmation dialog, pre-restore snapshot created
 - [ ] Restore roundtrip: backup → uninstall → reinstall → restore → all data intact
 - [ ] Works offline (no internet required)
@@ -681,7 +686,7 @@ class SalaryAccrualService {
 
 | Feature | Est. Hours | Notes |
 |---------|------------|-------|
-| Cloud Backup (encrypted, Argon2id, AES-256-GCM, share sheet) | 10 | Off by default |
+| Cloud backup/sync (bring-your-own Supabase, plain unencrypted JSON, manual only) | 10 | Off by default; no automatic backup |
 | App Lock (PIN/biometric, background timeout) | 8 | Off by default |
 | Local Notifications (30/7/0 day expiry) | 6 | Off by default |
 | Dark Theme (if cut from M0b) | 10 | Full DESIGN.md tokens |

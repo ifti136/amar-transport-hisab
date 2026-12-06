@@ -5,6 +5,28 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// Release signing is loaded from android/key.properties (gitignored).
+// Debug builds do not need it; release tasks fail closed when it is missing.
+def keystorePropertiesFile = rootProject.file("key.properties")
+def keystoreProperties = new Properties()
+def hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
+    keystorePropertiesFile.withInputStream { stream ->
+        keystoreProperties.load(stream)
+    }
+}
+
+def releaseTaskRequested = gradle.startParameter.taskNames.any { task ->
+    task.toLowerCase().contains("release")
+}
+if (releaseTaskRequested && !hasReleaseKeystore) {
+    throw new GradleException(
+        "Release signing is not configured: android/key.properties is missing. " +
+        "Copy android/key.properties.example to android/key.properties, create " +
+        "android/app/release-keystore.jks, and try again. Debug builds are unaffected."
+    )
+}
+
 android {
     namespace = "com.amartransporthisab.transport_hisab"
     compileSdk = 35
@@ -30,11 +52,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                keyAlias = keystoreProperties["keyAlias"]
+                keyPassword = keystoreProperties["keyPassword"]
+                storeFile = file(keystoreProperties["storeFile"])
+                storePassword = keystoreProperties["storePassword"]
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.release
+            }
         }
     }
 }

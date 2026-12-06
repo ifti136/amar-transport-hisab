@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:go_router/go_router.dart';
+import 'package:transport_hisab/core/widgets/app_version_text.dart';
 
 class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
@@ -50,8 +51,8 @@ class AboutScreen extends ConsumerWidget {
                     color: theme.colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Text(
-                    'Version v0.3.1 (Build 8)', // i18n-ignore
+                  child: AppVersionText(
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       color: theme.colorScheme.onPrimaryContainer,
                       fontWeight: FontWeight.bold,
@@ -108,8 +109,20 @@ class AboutScreen extends ConsumerWidget {
                 children: [
                   Text('Version History & Updates', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)), // i18n-ignore
                   const SizedBox(height: 12),
+                  // i18n-ignore: version history is historical release-note text.
                   _ChangelogItem(
-                    version: 'v0.3.1 (Latest)', // i18n-ignore
+                    version: 'v1.6.0', // i18n-ignore: historical release notes
+                    date: 'December 2026', // i18n-ignore: historical release notes
+                    changes: const [
+                      'Signed release build with a persistent release keystore',
+                      'About and Settings show the installed version and build from the package',
+                      'Documentation updated for JSON backups, optional Supabase sync, and the release process',
+                      'Audit-log retention remains deferred',
+                    ],
+                  ),
+                  const Divider(height: 20),
+                  _ChangelogItem(
+                    version: 'v0.3.1', // i18n-ignore
                     date: 'November 2026', // i18n-ignore
                     changes: const [
                       'Fixed Receive Payment crash when opened from a trip detail',

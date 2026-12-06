@@ -1,7 +1,7 @@
 name: transport_hisab
 description: "Amar Transport Hisab - Offline-first transport accounting app for Bangladesh"
 publish_to: 'none'
-version: 1.5.1+30
+version: 1.6.0+31
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -54,6 +54,9 @@ dependencies:
 
   # UI
   material_symbols_icons: ^4.2670.0
+
+  # App version
+  package_info_plus: 8.3.1
 
 dev_dependencies:
   flutter_test:

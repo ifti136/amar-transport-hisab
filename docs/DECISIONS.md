@@ -1,5 +1,35 @@
 # Decisions
 
+## Release signing and secret policy (2026-12-06, 1.6.0+31)
+
+**Decision:** Release APKs are signed with a dedicated PKCS12 release keystore,
+never with the Android debug key. `android/app/build.gradle` loads
+`android/key.properties` and uses the release signing config. A release task
+without `key.properties` fails with a clear Gradle error; debug builds are
+unaffected. The keystore and properties are gitignored and must never be
+committed. The working copy is `android/app/release-keystore.jks` +
+`android/key.properties`; a backup is kept outside the repository under
+`~/.config/transport-hisab/release/` with directory mode `700` and file mode
+`600`. The keystore password and the keystore file should also be kept in
+separate safe locations (for example a password manager and an offline copy).
+
+**Why:** A debug-signed build cannot be upgraded in place by a release-signed
+build, and losing the release key blocks all future in-place updates. Failing
+closed prevents an accidental debug-signed artifact from being published as a
+release. Keeping secrets out of the repo and out of logs protects the signing
+identity.
+
+## Audit-log retention (D5) deferred (2026-12-06, 1.6.0+31)
+
+**Decision:** Audit-log retention/compaction remains deferred. The audit log
+stays append-only and complete for now.
+
+**Why:** A safe retention feature has to delete remote audit rows as well as
+local ones and must preserve tombstones so another device cannot re-pull or
+resurrect deleted history. That needs a remote deletion/tombstone design and
+probably a schema or sync change, which is unsafe to mix into a
+release-stability phase. D5 stays open for a future phase.
+
 ## Receipt objects and local photo paths (2026-12-03, 1.5.1+29)
 
 **Decision:** Receipt photos are uploaded to the private `receipts` bucket after
