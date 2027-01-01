@@ -2,7 +2,7 @@
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.24.4-02569B?logo=flutter)](https://flutter.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-1.6.0%2B31-blue.svg)](docs/RELEASE.md)
+[![Version](https://img.shields.io/badge/Version-1.6.3%2B34-blue.svg)](https://github.com/ifti136/amar-transport-hisab/releases/tag/v1.6.3)
 [![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android)](https://developer.android.com)
 
 **Amar Transport Hisab** is an offline-first Android accounting app for a
@@ -16,24 +16,20 @@ unless the owner configures it and triggers an action.
 
 ---
 
-## 🚀 What's New in 1.6.0+31 (M8 release readiness)
+## 🚀 What's New in 1.6.3+34 (audit fixes)
 
-- **Signed release APK:** release builds use a dedicated release keystore.
-  `android/app/build.gradle` loads `android/key.properties`, signs release
-  builds with it, and fails closed with a clear error if the file is missing.
-  Debug builds still use debug signing. Keystore and properties are never
-  committed.
-- **Real version display:** About and Settings read the installed version and
-  build from `package_info_plus` (`1.6.0`, build `31`) through a shared
-  localized widget, with Bengali digits and loading/error fallbacks.
-- **Truthful docs:** README, install and backup guides, and project docs now
-  describe the app as it is: plain JSON backups, no automatic backup, no
-  backup encryption/passphrase, optional Supabase sync, and one universal
-  signed APK.
-- **Audit retention deferred:** D5 remains open; safe retention needs remote
-  tombstone/deletion semantics and is not part of this release-stability phase.
-- **No schema change** (schema v7), no accounting change, no sync behavior
-  change.
+- **Trip and ledger integrity (1.6.1+32):** editing a trip moves its payments,
+  expenses and linked fuel rows with it; old mismatches repair at startup;
+  cancelled-trip refunds are reflected in customer and van figures.
+- **Sync, salary and loan safeguards (1.6.2+33):** deterministic salary accrual
+  IDs, server receive-time sync cursors, and all-time caps for back-dated salary
+  payments, advance deductions and loan principal repayments.
+- **Corrections and edit precision (1.6.3+34):** fuel litres and driver salary
+  edit accurately, wrong payments/driver entries/installments can be soft-deleted
+  with audit, restore can upload to the cloud, and fuel/expense deletes are atomic.
+- **Supabase update required:** re-run `supabase/schema.sql` before syncing with
+  this version so the `server_updated_at` columns and triggers exist.
+- **Drift schema unchanged** (schema v7).
 
 See [`CHANGELOG.md`](CHANGELOG.md) for the full history.
 
@@ -107,8 +103,10 @@ See [`docs/INSTALL_GUIDE.md`](docs/INSTALL_GUIDE.md) for installing on a phone,
 including the required backup/uninstall/restore procedure when moving from a
 debug-signed build to the release-signed build. See
 [`docs/RELEASE.md`](docs/RELEASE.md) for building, signing and verifying the
-APK. There is no published GitHub release for this version unless one is added
-later.
+APK.
+
+The signed release APKs are published on the
+[GitHub Releases page](https://github.com/ifti136/amar-transport-hisab/releases).
 
 ### First-run setup
 

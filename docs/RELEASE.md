@@ -1,7 +1,7 @@
 # Release Guide
 
 This document covers the Android release build for Amar Transport Hisab
-(current version `1.6.0+31`). It contains no real passwords or keys.
+(current version `1.6.3+34`). It contains no real passwords or keys.
 
 ## Signing policy
 
@@ -104,7 +104,7 @@ Keep a named copy for installation:
 
 ```bash
 cp build/app/outputs/flutter-apk/app-release.apk \
-   build/app/outputs/flutter-apk/Amar-Transport-Hisab-v1.6.0.apk
+   build/app/outputs/flutter-apk/Amar-Transport-Hisab-v1.6.3.apk
 ```
 
 ## Verify the artifact
@@ -123,7 +123,7 @@ Acceptance checks:
 
 - `apksigner` shows the release certificate subject (for example
   `CN=Amar Transport Hisab`), **not** `CN=Android Debug`.
-- `aapt` shows `versionName='1.6.0'` and `versionCode='31'`.
+- `aapt` shows `versionName='1.6.3'` and `versionCode='34'`.
 - The APK installs and launches on a real or emulated Android device.
 
 ## Install and upgrade
@@ -139,16 +139,10 @@ Acceptance checks:
 
 ## Publish
 
-- The deliverable for this phase is the signed universal APK. Do not upload it
-  or create a GitHub release unless the owner asks.
-- If a GitHub release is actually published, add the APK link to the README at
-  that time. Until then the README points to this guide and the local artifact.
-- After the release commit, a local tag may be created:
-
-```bash
-git tag v1.6.0
-# Do not push the tag unless the owner asks.
-```
+- The deliverable for this phase is the signed universal APK. The published
+  GitHub release is `v1.6.3` with the APK attached.
+- The README links to the GitHub Releases page.
+- Tags are created for each version (`v1.6.1`, `v1.6.2`, `v1.6.3`).
 
 ## Secret hygiene checklist
 

@@ -41,7 +41,7 @@ class _FuelFormState extends ConsumerState<FuelForm> {
       _vehicleId = widget.fuel!.vehicleId;
       _fuelDate = widget.fuel!.fuelDate;
       _litresController.text =
-          (widget.fuel!.litresCenti / 100).toStringAsFixed(1);
+          (widget.fuel!.litresCenti / 100).toStringAsFixed(2);
       final totalPaisa = widget.amountPaisa ??
           (widget.fuel!.ratePerLitrePaisa * widget.fuel!.litresCenti / 100)
               .round();
@@ -273,56 +273,59 @@ class _FuelFormState extends ConsumerState<FuelForm> {
 
       final dao = ref.read(fuelDaoProvider);
       final expenseDao = ref.read(expenseDaoProvider);
+      final db = ref.read(databaseProvider);
 
-      if (widget.fuel != null) {
-        // Update the linked diesel expense without touching its note: this
-        // form does not edit the note, so a partial update must leave it as-is.
-        final expenseCompanion = ExpensesCompanion(
-          vehicleId: Value(_vehicleId!),
-          category: const Value('diesel'),
-          amountPaisa: Value(totalPaisa),
-          expenseDate: Value(_fuelDate),
-          updatedAt: Value(DateTime.now()),
-        );
-        await expenseDao.updateWithAudit(expenseCompanion,
-            id: widget.fuel!.expenseId, userNote: 'Fuel expense updated');
+      await db.transaction(() async {
+        if (widget.fuel != null) {
+          // Update the linked diesel expense without touching its note: this
+          // form does not edit the note, so a partial update must leave it as-is.
+          final expenseCompanion = ExpensesCompanion(
+            vehicleId: Value(_vehicleId!),
+            category: const Value('diesel'),
+            amountPaisa: Value(totalPaisa),
+            expenseDate: Value(_fuelDate),
+            updatedAt: Value(DateTime.now()),
+          );
+          await expenseDao.updateWithAudit(expenseCompanion,
+              id: widget.fuel!.expenseId, userNote: 'Fuel expense updated');
 
-        // Update the fuel record, including its optional odometer.
-        final fuelCompanion = FuelRecordsCompanion(
-          vehicleId: Value(_vehicleId!),
-          litresCenti: Value(litresCenti),
-          ratePerLitrePaisa: Value(ratePaisa),
-          odometer: Value(odometer),
-          fuelDate: Value(_fuelDate),
-          updatedAt: Value(DateTime.now()),
-        );
-        await dao.updateWithAudit(fuelCompanion,
-            id: widget.fuel!.id, userNote: 'Fuel record updated');
-      } else {
-        // 1. Insert expense first to obtain expense_id
-        final expenseCompanion = ExpensesCompanion(
-          vehicleId: Value(_vehicleId!),
-          category: const Value('diesel'),
-          amountPaisa: Value(totalPaisa),
-          expenseDate: Value(_fuelDate),
-          note: const Value('Fuel purchase'),
-          updatedAt: Value(DateTime.now()),
-        );
-        final expenseId = await expenseDao.insertWithAudit(expenseCompanion,
-            userNote: 'Fuel expense added');
+          // Update the fuel record, including its optional odometer.
+          final fuelCompanion = FuelRecordsCompanion(
+            vehicleId: Value(_vehicleId!),
+            litresCenti: Value(litresCenti),
+            ratePerLitrePaisa: Value(ratePaisa),
+            odometer: Value(odometer),
+            fuelDate: Value(_fuelDate),
+            updatedAt: Value(DateTime.now()),
+          );
+          await dao.updateWithAudit(fuelCompanion,
+              id: widget.fuel!.id, userNote: 'Fuel record updated');
+        } else {
+          // 1. Insert expense first to obtain expense_id
+          final expenseCompanion = ExpensesCompanion(
+            vehicleId: Value(_vehicleId!),
+            category: const Value('diesel'),
+            amountPaisa: Value(totalPaisa),
+            expenseDate: Value(_fuelDate),
+            note: const Value('Fuel purchase'),
+            updatedAt: Value(DateTime.now()),
+          );
+          final expenseId = await expenseDao.insertWithAudit(expenseCompanion,
+              userNote: 'Fuel expense added');
 
-        // 2. Insert fuel record with valid expenseId
-        final fuelCompanion = FuelRecordsCompanion(
-          vehicleId: Value(_vehicleId!),
-          expenseId: Value(expenseId),
-          litresCenti: Value(litresCenti),
-          ratePerLitrePaisa: Value(ratePaisa),
-          odometer: Value(odometer),
-          fuelDate: Value(_fuelDate),
-          updatedAt: Value(DateTime.now()),
-        );
-        await dao.insertWithAudit(fuelCompanion, userNote: 'Fuel record added');
-      }
+          // 2. Insert fuel record with valid expenseId
+          final fuelCompanion = FuelRecordsCompanion(
+            vehicleId: Value(_vehicleId!),
+            expenseId: Value(expenseId),
+            litresCenti: Value(litresCenti),
+            ratePerLitrePaisa: Value(ratePaisa),
+            odometer: Value(odometer),
+            fuelDate: Value(_fuelDate),
+            updatedAt: Value(DateTime.now()),
+          );
+          await dao.insertWithAudit(fuelCompanion, userNote: 'Fuel record added');
+        }
+      });
 
       if (mounted) {
         AppToast.showSuccess(context, l10n.fuelAddedSuccess);

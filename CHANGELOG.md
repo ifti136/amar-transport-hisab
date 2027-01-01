@@ -1,3 +1,23 @@
+## [1.6.3+34] — 2027-01-01
+
+Edit precision, corrections, restore flow and atomic deletes.
+
+- Fuel litres keep two decimals when edited and linked fuel totals use the
+  saved expense amount; driver salary preserves paisa on edit (audit B1, B2).
+- Customer payments, driver entries (advances, salary payments, driver loans)
+  and loan installments can be soft-deleted with a confirmation dialog and
+  audit entries; a salary payment and its paired advance deduction remove
+  together, and blocked deletes explain why (audit B3).
+- After a backup restore, first connect offers to upload the restored books to
+  the cloud or replace them with the cloud copy, instead of silently discarding
+  the restore (audit B4).
+- Fuel and expense delete/edit operations run atomically in one database
+  transaction, preventing orphaned linked rows (audit B6).
+- Added Bengali and English strings for the new confirmation, deletion and
+  restore prompts, plus audit-fix tests.
+- **Supabase update required:** re-run `supabase/schema.sql` for server receive
+  time sync. Drift schema remains v7.
+
 ## [1.6.2+33] — 2027-01-01
 
 Sync reliability and salary/loan safeguards.

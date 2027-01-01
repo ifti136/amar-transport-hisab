@@ -2281,5 +2281,23 @@
     }
   },
   "syncNeverSynced": "Not synced yet",
-  "reportNoData": "No data for selected period"
+  "reportNoData": "No data for selected period",
+  "confirmDeletePayment": "Delete this payment?",
+  "@confirmDeletePayment": {},
+  "confirmDeleteEntry": "Delete this entry?",
+  "@confirmDeleteEntry": {},
+  "confirmDeleteSalaryPayment": "Delete this salary payment? The advance deducted with it will be removed too.",
+  "@confirmDeleteSalaryPayment": {},
+  "confirmDeleteInstallment": "Delete this installment?",
+  "@confirmDeleteInstallment": {},
+  "deleteBlockedAdvance": "This advance has already been deducted from salary. Delete that deduction first.",
+  "@deleteBlockedAdvance": {},
+  "deleteBlockedLoan": "This loan has repayments. Delete the repayments first.",
+  "@deleteBlockedLoan": {},
+  "deleteBlockedRefund": "Cannot delete: the refund would exceed the money received.",
+  "@deleteBlockedRefund": {},
+  "syncRestoredBody": "You restored a backup. Upload the restored books to the cloud, or replace them with the cloud copy? Uploading keeps records added after the backup.",
+  "@syncRestoredBody": {},
+  "syncUploadRestored": "Upload restored books",
+  "@syncUploadRestored": {}
 }

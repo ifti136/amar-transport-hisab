@@ -151,16 +151,18 @@ class ExpenseDetail extends ConsumerWidget {
               try {
                 final dao = ref.read(expenseDaoProvider);
                 final fuelDao = ref.read(fuelDaoProvider);
-                if (expense.category == 'diesel') {
-                  final fuelRecord =
-                      await fuelDao.getFuelRecordByExpenseId(expense.id);
-                  if (fuelRecord != null) {
-                    await fuelDao.softDeleteWithAudit(fuelRecord.id,
-                        userNote: 'Linked fuel record deleted');
+                await ref.read(databaseProvider).transaction(() async {
+                  if (expense.category == 'diesel') {
+                    final fuelRecord =
+                        await fuelDao.getFuelRecordByExpenseId(expense.id);
+                    if (fuelRecord != null) {
+                      await fuelDao.softDeleteWithAudit(fuelRecord.id,
+                          userNote: 'Linked fuel record deleted');
+                    }
                   }
-                }
-                await dao.softDeleteWithAudit(expense.id,
-                    userNote: 'Expense deleted');
+                  await dao.softDeleteWithAudit(expense.id,
+                      userNote: 'Expense deleted');
+                });
                 if (context.mounted) {
                   Navigator.pop(context);
                   Navigator.pop(context);

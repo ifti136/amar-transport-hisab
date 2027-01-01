@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:transport_hisab/core/db/database.dart';
+import 'package:transport_hisab/core/date_utils.dart';
 import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
+import 'package:transport_hisab/core/widgets/app_toast.dart';
+import 'package:transport_hisab/core/widgets/confirm_delete.dart';
+import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 import 'package:transport_hisab/features/vehicles/vehicle_loan_provider.dart';
 import 'package:transport_hisab/features/vehicles/add_installment.dart';
 import 'package:transport_hisab/features/vehicles/add_loan.dart';
@@ -23,7 +27,7 @@ class LoanDetailScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final installmentsAsync = ref.watch(loanInstallmentsProvider(loan.id));
     final outstandingAsync = ref.watch(loanOutstandingProvider(
-        LoanOutstandingFilter(loanId: loan.id, upTo: DateTime.now())));
+        LoanOutstandingFilter(loanId: loan.id, upTo: endOfDay(DateTime.now()))));
 
     return Scaffold(
       appBar: AppBar(
@@ -215,13 +219,33 @@ class _SummaryItem extends StatelessWidget {
   }
 }
 
-class _InstallmentCard extends StatelessWidget {
+class _InstallmentCard extends ConsumerWidget {
   final LoanInstallment installment;
 
   const _InstallmentCard({required this.installment});
 
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context)!;
+    if (!await confirmDelete(context, l10n.confirmDeleteInstallment)) return;
+    if (!context.mounted) return;
+    try {
+      await ref.read(loanInstallmentDaoProvider).softDeleteWithAudit(
+          installment.id,
+          userNote: 'Loan installment deleted');
+      ref.invalidate(loanOutstandingProvider);
+      ref.invalidate(dashboardProvider);
+      if (context.mounted) {
+        AppToast.showSuccess(context, l10n.deleteSuccess);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppToast.showError(context, l10n.operationFailed(e.toString()));
+      }
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final semantic = theme.extension<AppSemanticColors>()!;
@@ -254,6 +278,11 @@ class _InstallmentCard extends StatelessWidget {
                               color: theme.colorScheme.onSurfaceVariant)),
                     ],
                   ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: l10n.delete,
+                  onPressed: () => _delete(context, ref),
                 ),
               ],
             ),

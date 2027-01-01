@@ -2255,5 +2255,23 @@
     }
   },
   "syncNeverSynced": "এখনও সিঙ্ক হয়নি",
-  "reportNoData": "নির্বাচিত সময়ের জন্য কোনো ডেটা নেই"
+  "reportNoData": "নির্বাচিত সময়ের জন্য কোনো ডেটা নেই",
+  "confirmDeletePayment": "এই পেমেন্টটি মুছবেন?",
+  "@confirmDeletePayment": {},
+  "confirmDeleteEntry": "এই লেনদেনটি মুছবেন?",
+  "@confirmDeleteEntry": {},
+  "confirmDeleteSalaryPayment": "এই বেতন পরিশোধ মুছবেন? একসাথে কাটা অগ্রিমও মুছে যাবে।",
+  "@confirmDeleteSalaryPayment": {},
+  "confirmDeleteInstallment": "এই কিস্তিটি মুছবেন?",
+  "@confirmDeleteInstallment": {},
+  "deleteBlockedAdvance": "এই অগ্রিম বেতন থেকে কাটা হয়েছে। আগে সেই কাটা লেনদেনটি মুছুন।",
+  "@deleteBlockedAdvance": {},
+  "deleteBlockedLoan": "এই ঋণের পরিশোধ রেকর্ড আছে। আগে পরিশোধগুলো মুছুন।",
+  "@deleteBlockedLoan": {},
+  "deleteBlockedRefund": "মোছা যাবে না: ফেরত দেওয়া টাকা পাওয়া টাকার চেয়ে বেশি হয়ে যাবে।",
+  "@deleteBlockedRefund": {},
+  "syncRestoredBody": "আপনি একটি ব্যাকআপ রিস্টোর করেছেন। রিস্টোর করা হিসাব ক্লাউডে আপলোড করবেন, নাকি ক্লাউডের কপি দিয়ে বদলে ফেলবেন? আপলোড করলে ব্যাকআপের পরে যোগ করা রেকর্ডগুলো থেকে যাবে।",
+  "@syncRestoredBody": {},
+  "syncUploadRestored": "রিস্টোর করা হিসাব আপলোড",
+  "@syncUploadRestored": {}
 }

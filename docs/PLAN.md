@@ -3,9 +3,10 @@
 **Source:** `05-implementation-plan.md` + `docs/PRD.md` + `docs/DESIGN.md` + `docs/I18N_SPEC.md` + `docs/ACCOUNTING.md` + **Debater Review**  
 **Time Budget Assumption:** ~225 hours total (student, part-time). ~20% (45h) reserved for M7–M8 + buffer.
 
-> **Current status (2026-12-06):** the 1.x line is at `1.6.0+31`. M0–M8 are
+> **Current status (2027-01-01):** the 1.x line is at `1.6.3+34`. M0–M8 are
 > implemented, including local JSON backup/restore, optional bring-your-own
 > Supabase cloud backup/sync, reports and a signed universal release APK.
+> Audit fixes A1–A6 and B1–B6 from the January 2027 review are applied.
 > Audit-log retention (D5) is deferred.
 
 ---

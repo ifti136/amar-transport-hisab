@@ -4,6 +4,7 @@ import '../tables/driver_transactions.dart';
 import '../tables/vehicle_loans.dart';
 import '../tables/loan_installments.dart';
 import '../ledger_mapper.dart';
+import 'package:transport_hisab/domain/accounting/entry_deletion.dart';
 import 'package:transport_hisab/core/audit/audit_log.dart';
 import 'package:transport_hisab/domain/accounting/ledger.dart' as ledger;
 import 'base_dao.dart';
@@ -46,6 +47,57 @@ class DriverTransactionDao
       'sync_id': row.syncId,
       'deleted_at': row.deletedAt?.toIso8601String(),
     };
+  }
+
+  /// Soft-deletes a wrongly entered row. A salary payment and the advance
+  /// deducted in the same save are removed together.
+  Future<DeleteBlock> deleteEntry(int id) {
+    return db.transaction(() async {
+      final row = await getById(id) as DriverTransaction?;
+      if (row == null) return DeleteBlock.notDeletable;
+
+      final account = await getDriverAccount(row.driverId);
+      final block = driverEntryDeleteBlock(
+        type: row.type,
+        amountPaisa: row.amountPaisa,
+        advanceOutstandingPaisa: account.advanceOutstandingPaisa,
+        loanOutstandingPaisa: account.loanOutstandingPaisa,
+      );
+      if (block != DeleteBlock.none) return block;
+
+      final partner = await salaryPartner(row);
+      await softDeleteWithAudit(row.id, userNote: 'Entry deleted');
+      if (partner != null) {
+        await softDeleteWithAudit(partner.id, userNote: 'Entry deleted');
+      }
+      return DeleteBlock.none;
+    });
+  }
+
+  /// The other half of a salary save (cash paid / advance deducted), if any.
+  Future<DriverTransaction?> salaryPartner(DriverTransaction row) async {
+    final String otherType;
+    if (row.type == 'salary_paid') {
+      otherType = 'advance_deducted';
+    } else if (row.type == 'advance_deducted') {
+      otherType = 'salary_paid';
+    } else {
+      return null;
+    }
+
+    final candidates = await (db.select(db.driverTransactions)
+          ..where((t) =>
+              t.driverId.equals(row.driverId) &
+              t.type.equals(otherType) &
+              t.transactionDate.equals(row.transactionDate) &
+              t.deletedAt.isNull()))
+        .get();
+    for (final other in candidates) {
+      if (other.createdAt.difference(row.createdAt).inSeconds.abs() <= 2) {
+        return other;
+      }
+    }
+    return null;
   }
 
   // Get transactions for a driver
@@ -418,6 +470,7 @@ class LoanInstallmentDao
 
       for (final inst in installments) {
         outstanding -= inst.principalPortionPaisa;
+        if (outstanding < 0) outstanding = 0;
         entries.add(LoanScheduleEntry(
           loanId: loan.id,
           date: inst.installmentDate,

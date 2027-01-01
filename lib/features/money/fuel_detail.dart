@@ -26,8 +26,8 @@ class FuelDetail extends ConsumerWidget {
             record;
     final linkedExpense =
         ref.watch(expenseByIdProvider(record.expenseId)).value;
-    final totalPaisa = amountPaisa ??
-        linkedExpense?.amountPaisa ??
+    final totalPaisa = linkedExpense?.amountPaisa ??
+        amountPaisa ??
         (current.ratePerLitrePaisa * current.litresCenti / 100).round();
     final ratePaisa = current.litresCenti > 0
         ? (totalPaisa * 100 / current.litresCenti).round()
@@ -39,7 +39,7 @@ class FuelDetail extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.edit),
-            onPressed: () => _showEditForm(context, current),
+            onPressed: () => _showEditForm(context, current, totalPaisa),
             tooltip: l10n.edit,
           ),
           IconButton(
@@ -124,14 +124,14 @@ class FuelDetail extends ConsumerWidget {
     );
   }
 
-  void _showEditForm(BuildContext context, FuelRecord latest) {
+  void _showEditForm(
+      BuildContext context, FuelRecord latest, int latestTotalPaisa) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (context) => FuelForm(
         fuel: latest,
-        amountPaisa: amountPaisa ??
-            (latest.ratePerLitrePaisa * latest.litresCenti / 100).round(),
+        amountPaisa: latestTotalPaisa,
       ),
     );
   }
@@ -153,10 +153,13 @@ class FuelDetail extends ConsumerWidget {
               try {
                 final dao = ref.read(fuelDaoProvider);
                 final expenseDao = ref.read(expenseDaoProvider);
-                await dao.softDeleteWithAudit(record.id,
-                    userNote: 'Fuel record deleted');
-                await expenseDao.softDeleteWithAudit(record.expenseId,
-                    userNote: 'Linked fuel expense deleted');
+                final db = ref.read(databaseProvider);
+                await db.transaction(() async {
+                  await dao.softDeleteWithAudit(record.id,
+                      userNote: 'Fuel record deleted');
+                  await expenseDao.softDeleteWithAudit(record.expenseId,
+                      userNote: 'Linked fuel expense deleted');
+                });
                 if (context.mounted) {
                   Navigator.pop(context);
                   Navigator.pop(context);

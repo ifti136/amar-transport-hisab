@@ -1,3 +1,5 @@
+import 'package:drift/drift.dart';
+
 import '../db/database.dart';
 import 'sync_meta_store.dart';
 import 'sync_pull_service.dart';
@@ -30,6 +32,7 @@ class SyncFirstConnectService {
     await meta.ensureOwner(ownerToken);
     if (await meta.isInitialComplete()) {
       await meta.clearPendingLocalPush();
+      await meta.delete(SyncMetaStore.restoredKey);
       return FirstConnectStatus.ready;
     }
 
@@ -68,6 +71,30 @@ class SyncFirstConnectService {
     await pull.replaceLocalWithRemote();
     await meta.markInitialComplete();
     await meta.clearPendingLocalPush();
+  }
+
+  /// After a restore: upload this device's books so they win over the cloud.
+  ///
+  /// Records that exist only in the cloud are not deleted; the next pull adds
+  /// them back to this device.
+  Future<void> confirmKeepLocal() async {
+    final now = DateTime.now();
+    await db.transaction(() async {
+      for (final entity in SyncEntity.businessEntities) {
+        await db.customUpdate(
+          'UPDATE ${entity.table} SET dirty = 1, updated_at = ?',
+          variables: [Variable.withDateTime(now)],
+        );
+      }
+      for (final key in SyncPushService.syncedAppSettingKeys) {
+        await db.customUpdate(
+          'UPDATE app_settings SET dirty = 1, updated_at = ? WHERE key = ?',
+          variables: [Variable.withDateTime(now), Variable.withString(key)],
+        );
+      }
+      await db.customUpdate('UPDATE audit_log SET dirty = 1');
+    });
+    await _pushLocalAndComplete();
   }
 
   Future<void> _pushLocalAndComplete() async {

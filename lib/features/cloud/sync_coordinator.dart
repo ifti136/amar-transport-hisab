@@ -25,11 +25,15 @@ class SyncCoordinatorState {
   final bool busy;
   final Object? error;
 
+  /// True when the confirmation follows a backup restore.
+  final bool afterRestore;
+
   const SyncCoordinatorState({
     this.phase = SyncCoordinatorPhase.idle,
     this.push = const SyncPushState(),
     this.busy = false,
     this.error,
+    this.afterRestore = false,
   });
 
   bool get isReady => phase == SyncCoordinatorPhase.ready;
@@ -41,12 +45,14 @@ class SyncCoordinatorState {
     bool? busy,
     Object? error,
     bool clearError = false,
+    bool? afterRestore,
   }) {
     return SyncCoordinatorState(
       phase: phase ?? this.phase,
       push: push ?? this.push,
       busy: busy ?? this.busy,
       error: clearError ? null : (error ?? this.error),
+      afterRestore: afterRestore ?? this.afterRestore,
     );
   }
 }
@@ -118,7 +124,9 @@ class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
       _activeOwner = owner;
 
       if (decision == FirstConnectStatus.needsConfirmation) {
+        final restored = await meta.read(SyncMetaStore.restoredKey) != null;
         _set(state.copyWith(
+          afterRestore: restored,
           phase: SyncCoordinatorPhase.needsConfirmation,
           busy: false,
           clearError: true,
@@ -171,6 +179,34 @@ class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
     }
   }
 
+  /// Owner chose to upload the restored books instead.
+  Future<void> confirmKeepLocal() async {
+    final first = _firstConnect;
+    if (_disposed || first == null) return;
+
+    _set(state.copyWith(
+      phase: SyncCoordinatorPhase.checking,
+      busy: true,
+      clearError: true,
+    ));
+
+    try {
+      await first.confirmKeepLocal();
+      await _activateScheduler();
+      _set(state.copyWith(
+        phase: SyncCoordinatorPhase.ready,
+        busy: false,
+        clearError: true,
+      ));
+    } catch (error) {
+      _set(state.copyWith(
+        phase: SyncCoordinatorPhase.error,
+        busy: false,
+        error: error,
+      ));
+    }
+  }
+
   Future<void> onResume() async {
     if (_disposed) return;
     if (state.isReady) {
@@ -195,7 +231,9 @@ class SyncCoordinator extends StateNotifier<SyncCoordinatorState> {
   /// timestamps cannot be shown for the new local database.
   Future<void> resetAfterRestore() async {
     try {
-      await SyncMetaStore(db).clearLastSyncedAt();
+      final meta = SyncMetaStore(db);
+      await meta.clearLastSyncedAt();
+      await meta.write(SyncMetaStore.restoredKey, '1');
     } catch (_) {
       // The restored database may still be settling; the in-memory reset below
       // is what the UI needs immediately.

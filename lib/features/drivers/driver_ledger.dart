@@ -6,6 +6,10 @@ import 'package:transport_hisab/core/formatters.dart';
 import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
+import 'package:transport_hisab/core/widgets/app_toast.dart';
+import 'package:transport_hisab/core/widgets/confirm_delete.dart';
+import 'package:transport_hisab/domain/accounting/entry_deletion.dart';
+import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 import 'package:transport_hisab/domain/accounting/ledger.dart' as ledger;
 import 'package:transport_hisab/features/drivers/driver_account_provider.dart';
 import 'package:transport_hisab/features/drivers/pay_salary.dart';
@@ -277,13 +281,15 @@ class _SummaryItem extends StatelessWidget {
   }
 }
 
-class _LedgerEntryTile extends StatelessWidget {
+class _LedgerEntryTile extends ConsumerWidget {
   final ledger.DriverLedgerEntry entry;
 
   const _LedgerEntryTile({required this.entry});
 
   String _label(AppLocalizations l10n) {
     switch (entry.type) {
+      case 'opening_balance':
+        return l10n.ledgerOpeningBalanceLabel;
       case 'salary_earned':
         return l10n.salaryEarnedLabel;
       case 'salary_paid':
@@ -301,8 +307,49 @@ class _LedgerEntryTile extends StatelessWidget {
     }
   }
 
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context)!;
+    final message = entry.type == 'salary_paid' ||
+            entry.type == 'advance_deducted'
+        ? l10n.confirmDeleteSalaryPayment
+        : l10n.confirmDeleteEntry;
+    if (!await confirmDelete(context, message)) return;
+    if (!context.mounted) return;
+    try {
+      final block = await ref
+          .read(driverTransactionDaoProvider)
+          .deleteEntry(entry.referenceId!);
+      if (block == DeleteBlock.none) {
+        ref.invalidate(driverTransactionsProvider);
+        ref.invalidate(driverAccountProvider);
+        ref.invalidate(driverLedgerProvider);
+        ref.invalidate(driverBalanceProvider);
+        ref.invalidate(outstandingAdvanceProvider);
+        ref.invalidate(dashboardProvider);
+      }
+      if (!context.mounted) return;
+      switch (block) {
+        case DeleteBlock.none:
+          AppToast.showSuccess(context, l10n.deleteSuccess);
+          break;
+        case DeleteBlock.advanceAlreadyDeducted:
+          AppToast.showError(context, l10n.deleteBlockedAdvance);
+          break;
+        case DeleteBlock.loanAlreadyRepaid:
+          AppToast.showError(context, l10n.deleteBlockedLoan);
+          break;
+        default:
+          break;
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppToast.showError(context, l10n.operationFailed(e.toString()));
+      }
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final semantic = theme.extension<AppSemanticColors>()!;
@@ -316,6 +363,9 @@ class _LedgerEntryTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
+        onTap: entry.referenceId == null || entry.type == 'salary_earned'
+            ? null
+            : () => _delete(context, ref),
         leading: CircleAvatar(
           backgroundColor: color.withValues(alpha: 0.1),
           child: Icon(

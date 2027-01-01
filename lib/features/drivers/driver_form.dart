@@ -34,7 +34,8 @@ class _DriverFormState extends ConsumerState<DriverForm> {
       _nameController.text = widget.driver!.name;
       _phoneController.text = widget.driver!.phone ?? '';
       _salaryController.text =
-          (widget.driver!.monthlySalaryPaisa / 100).toStringAsFixed(0);
+          (widget.driver!.monthlySalaryPaisa / 100)
+          .toStringAsFixed(widget.driver!.monthlySalaryPaisa % 100 == 0 ? 0 : 2);
       _joinedDate = widget.driver!.joinedDate;
       _status = widget.driver!.status;
     } else {

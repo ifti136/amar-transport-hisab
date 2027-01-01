@@ -12,7 +12,7 @@ build: Android rejects an in-place install when the signing certificate changes.
 
 ## Install a release APK
 
-1. Copy `Amar-Transport-Hisab-v1.6.0.apk` (or
+1. Copy `Amar-Transport-Hisab-v1.6.3.apk` (or
    `build/app/outputs/flutter-apk/app-release.apk`) to the phone by USB,
    Telegram/WhatsApp document, Google Drive, or a browser download.
 2. Open **Settings → Security** (or **Apps → Special app access**) and allow

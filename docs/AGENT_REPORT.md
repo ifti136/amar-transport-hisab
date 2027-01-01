@@ -1,6 +1,6 @@
 # Amar Transport Hisab — Agent Report
 
-Baseline: commit `cfa4566`, `pubspec.yaml` `1.6.0+31`, Drift `schemaVersion 7`.
+Baseline: commit `cfa4566`, `pubspec.yaml` `1.6.3+34`, Drift `schemaVersion 7`.
 Method: static code reading plus the builds/tests recorded in `CHANGELOG.md`.
 Earlier sections describe the state at commit `0c75c74`; check the current source
 before editing because the repo has changed substantially since then.
@@ -306,6 +306,9 @@ Version rule: `AGENTS.md` section 4. Major 1 = "Correct books, then cloud".
 | 1.5.1+29 | Receipt upload/download and `photo_object_path` — done | S4 |
 | 1.5.1+30 | Sync status action, manual table-only sync, last-synced persistence, refresh gate, pull-to-refresh, l10n and 360×640 tests — done | S4 |
 | **1.6.0+31** | M8 release readiness: release signing, dynamic version in About/Settings, release/install/backup docs, signed universal APK — done | R1 |
+| 1.6.1+32 | Trip edits move payments/expenses/fuel; startup repair; refund ledger and odometer fixes (audit A1, A2) — done | A1, A2 |
+| 1.6.2+33 | Deterministic salary accrual IDs, server-time sync cursor + Supabase schema, all-time salary/loan caps (audit A3–A6, B5) — done | A3, A4, A5, A6, B5 |
+| 1.6.3+34 | Exact edit values, audited soft deletes for payments/driver entries/installments, restore upload flow, atomic expense/fuel writes (audit B1–B4, B6) — done | B1, B2, B3, B4, B6 |
 | **2.0.0** | No 2.0.0 planned for now (owner, 2026-12-06); the 1.x line continues | — |
 
 Releasing: tag `v1.1.0`, `v1.2.0`, … when a phase is complete (AGENTS.md section 4, rule 6); tag every published release too.

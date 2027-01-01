@@ -8,6 +8,8 @@ import 'package:transport_hisab/core/refresh/app_refresh.dart';
 import 'package:transport_hisab/core/widgets/refreshable_state_view.dart';
 import 'package:transport_hisab/core/theme/colors.dart';
 import 'package:transport_hisab/core/widgets/app_toast.dart';
+import 'package:transport_hisab/core/widgets/confirm_delete.dart';
+import 'package:transport_hisab/domain/accounting/entry_deletion.dart';
 import 'package:transport_hisab/features/dashboard/dashboard_provider.dart';
 import 'package:transport_hisab/core/db/daos/trip_dao.dart';
 import 'package:transport_hisab/features/trips/trip_provider.dart';
@@ -32,18 +34,20 @@ class TripDetailScreen extends ConsumerWidget {
     final tripWithOutstandingAsync =
         ref.watch(tripWithOutstandingProvider(trip.id));
 
+    final latestTrip = tripWithOutstandingAsync.value?.trip ?? trip;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.tripDetailTitle(trip.id)),
+        title: Text(l10n.tripDetailTitle(latestTrip.id)),
         actions: [
           IconButton(
             icon: const Icon(Icons.edit),
-            onPressed: () => _showEditForm(context),
+            onPressed: () => _showEditForm(context, latestTrip),
             tooltip: l10n.edit,
           ),
           IconButton(
             icon: const Icon(Icons.delete_outline),
-            onPressed: () => _confirmDelete(context, ref),
+            onPressed: () => _confirmDelete(context, ref, latestTrip),
             tooltip: l10n.delete,
           ),
         ],
@@ -90,21 +94,22 @@ class TripDetailScreen extends ConsumerWidget {
     );
   }
 
-  void _showEditForm(BuildContext context) {
+  void _showEditForm(BuildContext context, Trip latestTrip) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => TripForm(trip: trip),
+      builder: (context) => TripForm(trip: latestTrip),
     );
   }
 
-  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+  Future<void> _confirmDelete(
+      BuildContext context, WidgetRef ref, Trip latestTrip) async {
     final l10n = AppLocalizations.of(context)!;
     final dao = ref.read(tripDaoProvider);
 
     TripDeleteImpact impact;
     try {
-      impact = await dao.getDeleteImpact(trip.id);
+      impact = await dao.getDeleteImpact(latestTrip.id);
     } catch (e) {
       if (context.mounted) {
         AppToast.showError(context, l10n.operationFailed(e.toString()));
@@ -135,20 +140,21 @@ class TripDetailScreen extends ConsumerWidget {
             onPressed: () async {
               try {
                 await dao.softDeleteCascade(
-                  trip.id,
+                  latestTrip.id,
                   userNote: 'Trip deleted',
                 );
                 if (context.mounted) {
                   Navigator.pop(context);
                   Navigator.pop(context);
                   ref.invalidate(tripsProvider(const TripFilter()));
-                  ref.invalidate(tripWithOutstandingProvider(trip.id));
+                  ref.invalidate(tripWithOutstandingProvider(latestTrip.id));
                   ref.invalidate(expensesProvider(const ExpenseFilter()));
                   ref.invalidate(
                       fuelRecordsWithAmountsProvider(const FuelFilter()));
                   ref.invalidate(dashboardProvider);
-                  if (trip.customerId != null) {
-                    ref.invalidate(customerAccountProvider(trip.customerId!));
+                  if (latestTrip.customerId != null) {
+                    ref.invalidate(
+                        customerAccountProvider(latestTrip.customerId!));
                   }
                   AppToast.showSuccess(context, l10n.deleteSuccess);
                 }
@@ -458,6 +464,11 @@ class _TripDetailContent extends ConsumerWidget {
                         subtitle: Text(
                           '${formatDate(item.paymentDate, context: context)}${item.note != null && item.note!.isNotEmpty ? ' • ${item.note}' : ''}',
                         ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          tooltip: l10n.delete,
+                          onPressed: () => _deletePayment(context, ref, item),
+                        ),
                       );
                     },
                   );
@@ -468,6 +479,36 @@ class _TripDetailContent extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _deletePayment(
+    BuildContext sheetContext,
+    WidgetRef ref,
+    CustomerPayment payment,
+  ) async {
+    final l10n = AppLocalizations.of(sheetContext)!;
+    if (!await confirmDelete(sheetContext, l10n.confirmDeletePayment)) return;
+    try {
+      final block =
+          await ref.read(customerPaymentDaoProvider).deletePayment(payment.id);
+      if (!sheetContext.mounted) return;
+      if (block == DeleteBlock.refundExceedsReceived) {
+        AppToast.showError(sheetContext, l10n.deleteBlockedRefund);
+        return;
+      }
+      ref.invalidate(tripWithOutstandingProvider(trip.id));
+      ref.invalidate(tripsProvider(const TripFilter()));
+      ref.invalidate(dashboardProvider);
+      if (payment.customerId != null) {
+        ref.invalidate(customerAccountProvider(payment.customerId!));
+      }
+      AppToast.showSuccess(sheetContext, l10n.deleteSuccess);
+      Navigator.pop(sheetContext);
+    } catch (e) {
+      if (sheetContext.mounted) {
+        AppToast.showError(sheetContext, l10n.operationFailed(e.toString()));
+      }
+    }
   }
 
   void _showTripExpenses(BuildContext context, WidgetRef ref) {

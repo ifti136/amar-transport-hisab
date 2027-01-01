@@ -41,12 +41,23 @@ class _SyncFirstConnectGateState extends ConsumerState<SyncFirstConnectGate> {
   Future<void> _prompt() async {
     if (_showing || !mounted) return;
     _showing = true;
-    final confirmed = await showSyncReplaceDialog(context);
+    final afterRestore = ref.read(syncCoordinatorProvider).afterRestore;
+    var keepLocal = false;
+    var confirmed = false;
+    if (afterRestore) {
+      final choice = await _showAfterRestoreDialog(context);
+      keepLocal = choice == _RestoreChoice.upload;
+      confirmed = choice == _RestoreChoice.replace;
+    } else {
+      confirmed = await showSyncReplaceDialog(context);
+    }
     _showing = false;
     if (!mounted) return;
 
     final coordinator = ref.read(syncCoordinatorProvider.notifier);
-    if (confirmed) {
+    if (keepLocal) {
+      await coordinator.confirmKeepLocal();
+    } else if (confirmed) {
       await coordinator.confirmCloudReplace();
     } else {
       coordinator.stop();
@@ -60,6 +71,39 @@ class _SyncFirstConnectGateState extends ConsumerState<SyncFirstConnectGate> {
       SnackBar(content: Text(l10n.syncFailed)),
     );
   }
+}
+
+enum _RestoreChoice { upload, replace }
+
+Future<_RestoreChoice?> _showAfterRestoreDialog(BuildContext context) {
+  final l10n = AppLocalizations.of(context)!;
+  return showDialog<_RestoreChoice>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) {
+      return AlertDialog(
+        icon: const Icon(Icons.warning_amber_rounded),
+        title: Text(l10n.syncWarningTitle),
+        content: Text(l10n.syncRestoredBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.syncNotNow),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_RestoreChoice.replace),
+            child: Text(l10n.syncReplaceWithCloud),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_RestoreChoice.upload),
+            child: Text(l10n.syncUploadRestored),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 Future<bool> showSyncReplaceDialog(BuildContext context) async {

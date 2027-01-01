@@ -68,7 +68,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
       _vehicleId = widget.fuel!.vehicleId;
       _expenseDate = widget.fuel!.fuelDate;
       _litresController.text =
-          (widget.fuel!.litresCenti / 100).toStringAsFixed(1);
+          (widget.fuel!.litresCenti / 100).toStringAsFixed(2);
       if (widget.fuel!.odometer != null) {
         _odometerController.text = widget.fuel!.odometer.toString();
       }
@@ -110,10 +110,27 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
               : 0);
       _amountController.text = (totalPaisa / 100).toStringAsFixed(2);
       _syncRateFromAmount();
+      if (widget.expense == null && widget.fuel?.expenseId != null) {
+        _loadLinkedAmount(widget.fuel!.expenseId);
+      }
     } else if (widget.expense != null) {
       _amountController.text =
           (widget.expense!.amountPaisa / 100).toStringAsFixed(2);
     }
+  }
+
+  /// Opened from a fuel row only: replace the estimate (rate x litres, which
+  /// is off by the rate's rounding) with the saved expense amount.
+  Future<void> _loadLinkedAmount(int expenseId) async {
+    final estimate = _amountController.text;
+    final expense =
+        await ref.read(expenseDaoProvider).getById(expenseId) as Expense?;
+    if (!mounted || expense == null) return;
+    if (_amountController.text != estimate) return;
+    setState(() {
+      _amountController.text = (expense.amountPaisa / 100).toStringAsFixed(2);
+      _syncRateFromAmount();
+    });
   }
 
   @override
@@ -712,27 +729,30 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
           fuelDate: Value(_expenseDate),
           updatedAt: Value(DateTime.now()),
         );
-        if (existingExpenseId != null) {
-          await expenseDao.updateWithAudit(expenseCompanion,
-              id: existingExpenseId, userNote: 'Fuel expense updated');
-          if (widget.fuel != null) {
-            await fuelDao.updateWithAudit(fuelCompanion,
-                id: widget.fuel!.id, userNote: 'Fuel record updated');
+        final db = ref.read(databaseProvider);
+        await db.transaction(() async {
+          if (existingExpenseId != null) {
+            await expenseDao.updateWithAudit(expenseCompanion,
+                id: existingExpenseId, userNote: 'Fuel expense updated');
+            if (widget.fuel != null) {
+              await fuelDao.updateWithAudit(fuelCompanion,
+                  id: widget.fuel!.id, userNote: 'Fuel record updated');
+            } else {
+              await fuelDao.insertWithAudit(
+                fuelCompanion.copyWith(expenseId: Value(existingExpenseId)),
+                userNote: 'Fuel record added',
+              );
+            }
           } else {
+            // Brand-new fuel purchase: create exactly one expense and one fuel.
+            final expenseId = await expenseDao.insertWithAudit(expenseCompanion,
+                userNote: 'Fuel expense added');
             await fuelDao.insertWithAudit(
-              fuelCompanion.copyWith(expenseId: Value(existingExpenseId)),
+              fuelCompanion.copyWith(expenseId: Value(expenseId)),
               userNote: 'Fuel record added',
             );
           }
-        } else {
-          // Brand-new fuel purchase: create exactly one expense and one fuel.
-          final expenseId = await expenseDao.insertWithAudit(expenseCompanion,
-              userNote: 'Fuel expense added');
-          await fuelDao.insertWithAudit(
-            fuelCompanion.copyWith(expenseId: Value(expenseId)),
-            userNote: 'Fuel record added',
-          );
-        }
+        });
       } else {
         // General or Trip Expense
         final companion = ExpensesCompanion(

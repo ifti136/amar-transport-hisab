@@ -111,6 +111,39 @@ class AboutScreen extends ConsumerWidget {
                   const SizedBox(height: 12),
                   // i18n-ignore: version history is historical release-note text.
                   _ChangelogItem(
+                    version: 'v1.6.3', // i18n-ignore: historical release notes
+                    date: 'January 2027', // i18n-ignore: historical release notes
+                    changes: const [
+                      'Fuel litres and driver salary keep exact values on edit',
+                      'Wrong payments, driver entries and loan installments can be soft-deleted with audit history',
+                      'After a backup restore, choose to upload restored books or replace with the cloud copy',
+                      'Fuel and expense deletes and edits are atomic',
+                    ],
+                  ),
+                  const Divider(height: 20),
+                  _ChangelogItem(
+                    version: 'v1.6.2', // i18n-ignore: historical release notes
+                    date: 'January 2027', // i18n-ignore: historical release notes
+                    changes: const [
+                      'Monthly salary accrual uses one deterministic sync ID per driver and month',
+                      'Incremental sync pulls by server receive time, so late offline uploads are not skipped',
+                      'Back-dated salary payments and loan installments cannot exceed what is owed',
+                      'Amount to pay follows advance deduction changes',
+                    ],
+                  ),
+                  const Divider(height: 20),
+                  _ChangelogItem(
+                    version: 'v1.6.1', // i18n-ignore: historical release notes
+                    date: 'January 2027', // i18n-ignore: historical release notes
+                    changes: const [
+                      'Editing a trip moves its customer payments, expenses and linked fuel records',
+                      'Existing trip link mismatches repair automatically at startup',
+                      'Cancelled-trip refunds are included in customer and van figures',
+                      'Odometer and driver account views use deterministic data',
+                    ],
+                  ),
+                  const Divider(height: 20),
+                  _ChangelogItem(
                     version: 'v1.6.0', // i18n-ignore: historical release notes
                     date: 'December 2026', // i18n-ignore: historical release notes
                     changes: const [

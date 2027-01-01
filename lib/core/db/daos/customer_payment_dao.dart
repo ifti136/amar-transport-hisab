@@ -3,6 +3,7 @@ import '../database.dart';
 import '../tables/customer_payments.dart';
 import 'package:transport_hisab/core/audit/audit_log.dart';
 import 'base_dao.dart';
+import 'package:transport_hisab/domain/accounting/entry_deletion.dart';
 
 class CustomerPaymentDao
     extends BaseDao<CustomerPayments, CustomerPaymentsCompanion> {
@@ -11,6 +12,34 @@ class CustomerPaymentDao
 
   @override
   TableInfo get table => db.customerPayments;
+
+  /// Soft-deletes a wrongly entered payment.
+  Future<DeleteBlock> deletePayment(int id) {
+    return db.transaction(() async {
+      final payment = await getById(id) as CustomerPayment?;
+      if (payment == null) return DeleteBlock.notDeletable;
+
+      final trip = await (db.select(db.trips)
+            ..where((t) => t.id.equals(payment.tripId)))
+          .getSingle();
+      final others = await (db.select(db.customerPayments)
+            ..where((t) =>
+                t.tripId.equals(payment.tripId) &
+                t.id.equals(id).not() &
+                t.deletedAt.isNull()))
+          .get();
+      final block = paymentDeleteBlock(
+        tripCancelled: trip.status == 'cancelled',
+        advancePaisa: trip.advancePaisa,
+        otherPaymentsPaisa: others.fold(0, (sum, p) => sum + p.amountPaisa),
+        refundedPaisa: trip.refundedPaisa,
+      );
+      if (block != DeleteBlock.none) return block;
+
+      await softDeleteWithAudit(id, userNote: 'Payment deleted');
+      return DeleteBlock.none;
+    });
+  }
 
   @override
   Map<String, dynamic> companionToMap(CustomerPaymentsCompanion companion) {
