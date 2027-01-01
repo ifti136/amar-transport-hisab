@@ -111,7 +111,12 @@ class _TripRegisterReportState extends ConsumerState<TripRegisterReport> {
           rows.add([
             formatDate(trip.tripDate, short: true, context: context),
             'Trip #${trip.id}',
-            customer?.name ?? 'Customer #${trip.customerId}',
+            customer?.name ??
+                (trip.customCustomerName?.isNotEmpty == true
+                    ? trip.customCustomerName!
+                    : (trip.customerId != null
+                        ? 'Customer #${trip.customerId}'
+                        : '-')),
             vehicle?.regNo ?? 'Vehicle #${trip.vehicleId}',
             formatMoney(Money.paisa(trip.agreedFarePaisa), context: context),
             formatMoney(Money.paisa(trip.advancePaisa), context: context),

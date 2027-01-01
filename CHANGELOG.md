@@ -1,3 +1,16 @@
+## [1.6.1+32] — 2027-01-01
+
+Trip and ledger integrity fixes.
+
+- Editing a trip now updates its non-deleted customer payments to the new
+  customer and its trip expenses plus linked fuel records to the new vehicle in
+  one transaction; existing mismatches are repaired at startup (audit A1, A2).
+- Cancelled-trip refunds are included in customer credit, customer ledger and
+  van net cash; the trip register shows custom customer names.
+- Last odometer readings use deterministic ordering across trips and fuel rows.
+- Driver account filters compare by value, fixing stale loan outstanding views.
+- No Drift schema change (schema v7).
+
 ## [1.6.0+31] — 2026-12-06
 
 M8 release readiness: signed release APK and truthful documentation.

@@ -479,6 +479,7 @@ CustomerAccount customerAccount({
   var billablePayments = 0;
   var nonBillableAdvances = 0;
   var nonBillablePayments = 0;
+  var refunded = 0;
 
   for (final trip in trips) {
     if (trip.deletedAt != null || trip.customerId != customer.id) continue;
@@ -487,6 +488,9 @@ CustomerAccount customerAccount({
       billableAdvance += trip.advancePaisa;
     } else {
       nonBillableAdvances += trip.advancePaisa;
+      if (trip.status == 'cancelled' && trip.refundedPaisa > 0) {
+        refunded += trip.refundedPaisa;
+      }
     }
   }
 
@@ -509,8 +513,10 @@ CustomerAccount customerAccount({
       billableAdvance -
       billablePayments;
   final outstanding = math.max(0, billable);
-  final credit =
-      math.max(0, -billable) + nonBillableAdvances + nonBillablePayments;
+  final credit = math.max(
+    0,
+    math.max(0, -billable) + nonBillableAdvances + nonBillablePayments - refunded,
+  );
 
   return CustomerAccount(
     customerId: customer.id,
@@ -584,11 +590,17 @@ CustomerLedgerResult customerLedger({
   // customer's opening balance is counted.
   for (final trip in trips) {
     if (trip.deletedAt != null || trip.customerId != customer.id) continue;
-    if (!_before(trip.tripDate, fromDay)) continue;
-    if (isBillableTrip(trip)) {
-      opening += trip.agreedFarePaisa - trip.advancePaisa;
-    } else {
-      opening -= trip.advancePaisa;
+    if (_before(trip.tripDate, fromDay)) {
+      if (isBillableTrip(trip)) {
+        opening += trip.agreedFarePaisa - trip.advancePaisa;
+      } else {
+        opening -= trip.advancePaisa;
+      }
+    }
+    if (trip.status == 'cancelled' &&
+        trip.refundedPaisa > 0 &&
+        _before(trip.refundDate ?? trip.tripDate, fromDay)) {
+      opening += trip.refundedPaisa;
     }
   }
   for (final payment in payments) {
@@ -605,25 +617,38 @@ CustomerLedgerResult customerLedger({
 
   for (final trip in trips) {
     if (trip.deletedAt != null || trip.customerId != customer.id) continue;
-    if (!_inRange(trip.tripDate, fromDay, toExclusive)) continue;
-    final day = businessDate(trip.tripDate);
-    if (isBillableTrip(trip)) {
-      lines.add(CustomerLedgerEntry(
-        date: day,
-        type: 'trip_fare',
-        amountPaisa: trip.agreedFarePaisa,
-        balancePaisa: 0,
-        referenceId: trip.id,
-      ));
+    if (_inRange(trip.tripDate, fromDay, toExclusive)) {
+      final day = businessDate(trip.tripDate);
+      if (isBillableTrip(trip)) {
+        lines.add(CustomerLedgerEntry(
+          date: day,
+          type: 'trip_fare',
+          amountPaisa: trip.agreedFarePaisa,
+          balancePaisa: 0,
+          referenceId: trip.id,
+        ));
+      }
+      if (trip.advancePaisa != 0) {
+        lines.add(CustomerLedgerEntry(
+          date: day,
+          type: 'trip_advance',
+          amountPaisa: -trip.advancePaisa,
+          balancePaisa: 0,
+          referenceId: trip.id,
+        ));
+      }
     }
-    if (trip.advancePaisa != 0) {
-      lines.add(CustomerLedgerEntry(
-        date: day,
-        type: 'trip_advance',
-        amountPaisa: -trip.advancePaisa,
-        balancePaisa: 0,
-        referenceId: trip.id,
-      ));
+    if (trip.status == 'cancelled' && trip.refundedPaisa > 0) {
+      final refundDay = trip.refundDate ?? trip.tripDate;
+      if (_inRange(refundDay, fromDay, toExclusive)) {
+        lines.add(CustomerLedgerEntry(
+          date: businessDate(refundDay),
+          type: 'trip_refund',
+          amountPaisa: trip.refundedPaisa,
+          balancePaisa: 0,
+          referenceId: trip.id,
+        ));
+      }
     }
   }
 
@@ -646,6 +671,7 @@ CustomerLedgerResult customerLedger({
     'trip_fare': 0,
     'trip_advance': 1,
     'payment': 2,
+    'trip_refund': 3,
   };
   lines.sort((a, b) {
     final byDate = a.date.compareTo(b.date);

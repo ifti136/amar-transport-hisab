@@ -134,26 +134,35 @@ class VehicleDao extends BaseDao<Vehicles, VehiclesCompanion> {
 
   // Get last odometer reading for a vehicle
   Future<int?> getLastOdometer(int vehicleId) async {
-    // Check trips for end_odo
     final tripOdo = await (db.select(db.trips)
           ..where((t) =>
               t.vehicleId.equals(vehicleId) &
               t.deletedAt.isNull() &
               t.endOdo.isNotNull())
-          ..orderBy([(t) => OrderingTerm.desc(t.tripDate)])
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.tripDate),
+            (t) => OrderingTerm.desc(t.id),
+          ])
           ..limit(1))
         .getSingleOrNull();
 
-    if (tripOdo?.endOdo != null) return tripOdo!.endOdo;
-
-    // Check fuel records for odometer
     final fuelOdo = await (db.select(db.fuelRecords)
-          ..where((t) => t.vehicleId.equals(vehicleId) & t.deletedAt.isNull())
-          ..orderBy([(t) => OrderingTerm.desc(t.fuelDate)])
+          ..where((t) =>
+              t.vehicleId.equals(vehicleId) &
+              t.deletedAt.isNull() &
+              t.odometer.isNotNull())
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.fuelDate),
+            (t) => OrderingTerm.desc(t.id),
+          ])
           ..limit(1))
         .getSingleOrNull();
 
-    return fuelOdo?.odometer;
+    if (tripOdo?.endOdo == null) return fuelOdo?.odometer;
+    if (fuelOdo?.odometer == null) return tripOdo?.endOdo;
+    return fuelOdo!.fuelDate.isAfter(tripOdo!.tripDate)
+        ? fuelOdo.odometer
+        : tripOdo.endOdo;
   }
 
   // Get expiry status for a vehicle

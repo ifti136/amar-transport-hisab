@@ -92,6 +92,11 @@ VanMetrics computeVanMetrics({
   }
 
   final advances = vehicleTrips.fold<int>(0, (sum, t) => sum + t.advancePaisa);
+  final refundsOut = vehicleTrips.fold<int>(
+    0,
+    (sum, t) =>
+        t.status == 'cancelled' && t.refundedPaisa > 0 ? sum + t.refundedPaisa : sum,
+  );
   final paymentsIn = tripPayments.fold<int>(0, (sum, p) => sum + p.amountPaisa);
   final expensesOut =
       vehicleExpenses.fold<int>(0, (sum, e) => sum + e.amountPaisa);
@@ -100,6 +105,7 @@ VanMetrics computeVanMetrics({
 
   return VanMetrics(
     tripOutstandingPaisa: math.max(0, outstanding),
-    netCashPaisa: advances + paymentsIn - expensesOut - installmentsOut,
+    netCashPaisa:
+        advances + paymentsIn - refundsOut - expensesOut - installmentsOut,
   );
 }

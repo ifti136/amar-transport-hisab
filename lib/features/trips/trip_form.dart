@@ -321,6 +321,7 @@ class _TripFormState extends ConsumerState<TripForm> {
                 _OutstandingPreview(
                   fareText: _fareController.text,
                   advanceText: _advanceController.text,
+                  existingPaymentsPaisa: _existingPaymentsPaisa,
                 ),
 
               const SizedBox(height: 24),
@@ -413,8 +414,20 @@ class _TripFormState extends ConsumerState<TripForm> {
           return;
         }
 
+        if (_status == 'cancelled' &&
+            existing.status == 'cancelled' &&
+            advancePaisa + payments < existing.refundedPaisa) {
+          if (mounted) {
+            AppToast.showError(
+              context,
+              'Advance plus payments cannot be less than already refunded amount.', // i18n-ignore
+            );
+          }
+          return;
+        }
+
         if (_status == 'cancelled' && existing.status != 'cancelled') {
-          final received = existing.advancePaisa + payments;
+          final received = advancePaisa + payments;
           final alreadyRefunded = existing.refundedPaisa;
           final due = received - alreadyRefunded;
           if (received > 0) {
@@ -450,7 +463,7 @@ class _TripFormState extends ConsumerState<TripForm> {
       );
 
       if (existing != null) {
-        await dao.updateWithAudit(companion,
+        await dao.updateTripWithLinks(companion,
             id: existing.id, userNote: 'Trip updated');
       } else {
         await dao.insertWithAudit(companion, userNote: 'Trip added');
@@ -563,6 +576,11 @@ Future<({int amountPaisa, DateTime date})?> _askRefund(
                 setDialogState(() => error = l10n.errorPositiveAmount);
                 return;
               }
+              if (amount > duePaisa) {
+                setDialogState(() => error =
+                    'Refund cannot exceed ${formatMoney(Money.paisa(duePaisa), context: context)}'); // i18n-ignore
+                return;
+              }
               Navigator.pop(
                 dialogContext,
                 (amountPaisa: amount, date: refundDate),
@@ -611,15 +629,27 @@ class _PickerField<T> extends StatelessWidget {
           );
         }
 
+        final hasValue = value == null || items.any((item) => item.id == value);
+        final menuItems = items
+            .map((item) => DropdownMenuItem<int>(
+                  value: item.id,
+                  child: Text(getLabel(item)),
+                ))
+            .toList();
+        if (!hasValue) {
+          menuItems.insert(
+            0,
+            DropdownMenuItem<int>(
+              value: value,
+              child: Text('$label #$value (inactive)'), // i18n-ignore
+            ),
+          );
+        }
+
         return DropdownButtonFormField<int>(
           value: value,
           decoration: InputDecoration(labelText: label),
-          items: items
-              .map((item) => DropdownMenuItem<int>(
-                    value: item.id,
-                    child: Text(getLabel(item)),
-                  ))
-              .toList(),
+          items: menuItems,
           onChanged: onChanged,
           validator: validator,
         );
@@ -633,10 +663,12 @@ class _PickerField<T> extends StatelessWidget {
 class _OutstandingPreview extends StatelessWidget {
   final String fareText;
   final String advanceText;
+  final int existingPaymentsPaisa;
 
   const _OutstandingPreview({
     required this.fareText,
     required this.advanceText,
+    this.existingPaymentsPaisa = 0,
   });
 
   @override
@@ -647,7 +679,7 @@ class _OutstandingPreview extends StatelessWidget {
 
     final farePaisa = fareRes is Success ? fareRes.value.paisa : 0;
     final advPaisa = advRes is Success ? advRes.value.paisa : 0;
-    final outstanding = farePaisa - advPaisa;
+    final outstanding = farePaisa - advPaisa - existingPaymentsPaisa;
 
     if (outstanding < 0) return const SizedBox.shrink();
 

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:transport_hisab/core/db/database.dart';
 import 'package:transport_hisab/core/db/daos/driver_dao.dart';
 import 'package:transport_hisab/core/audit/audit_log.dart';
+import 'package:transport_hisab/core/db/daos/trip_dao.dart';
 import 'package:transport_hisab/core/services/salary_accrual_service.dart';
 import 'package:transport_hisab/features/drivers/driver_account_provider.dart';
 
@@ -39,5 +40,12 @@ final salaryAccrualTriggerProvider = FutureProvider<void>((ref) async {
     await service.ensureMonthlySalaryAccrued();
   } catch (_) {
     // Salary accrual must never block app startup.
+  }
+  try {
+    final db = ref.watch(databaseProvider);
+    final audit = ref.watch(auditServiceProvider);
+    await TripDao(db, audit).repairTripLinks();
+  } catch (_) {
+    // Repair is retried on the next launch.
   }
 });

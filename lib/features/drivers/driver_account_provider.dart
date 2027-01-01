@@ -158,4 +158,14 @@ class LoanOutstandingFilter {
     required this.loanId,
     required this.upTo,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LoanOutstandingFilter &&
+          other.loanId == loanId &&
+          other.upTo == upTo;
+
+  @override
+  int get hashCode => Object.hash(loanId, upTo);
 }

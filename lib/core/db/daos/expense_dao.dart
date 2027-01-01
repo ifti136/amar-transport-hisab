@@ -256,7 +256,10 @@ class FuelDao extends BaseDao<FuelRecords, FuelRecordsCompanion> {
   Future<FuelRecord?> getLastFuelRecord(int vehicleId) async {
     return (db.select(db.fuelRecords)
           ..where((t) => t.vehicleId.equals(vehicleId) & t.deletedAt.isNull())
-          ..orderBy([(t) => OrderingTerm.desc(t.fuelDate)])
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.fuelDate),
+            (t) => OrderingTerm.desc(t.id),
+          ])
           ..limit(1))
         .getSingleOrNull();
   }
@@ -359,7 +362,17 @@ class FuelDao extends BaseDao<FuelRecords, FuelRecordsCompanion> {
       for (final record in records) record.record.id: record.amountPaisa,
     };
     final ordered = records.map((r) => r.record).toList()
-      ..sort((a, b) => a.fuelDate.compareTo(b.fuelDate));
+      ..sort((a, b) {
+        final byDate = a.fuelDate.compareTo(b.fuelDate);
+        if (byDate != 0) return byDate;
+        final aOdo = a.odometer;
+        final bOdo = b.odometer;
+        if (aOdo != null && bOdo != null) {
+          final byOdo = aOdo.compareTo(bOdo);
+          if (byOdo != 0) return byOdo;
+        }
+        return a.id.compareTo(b.id);
+      });
 
     for (int i = 1; i < ordered.length; i++) {
       final prev = ordered[i - 1];

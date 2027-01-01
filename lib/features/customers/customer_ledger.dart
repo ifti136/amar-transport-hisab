@@ -278,6 +278,8 @@ class _LedgerEntryTile extends StatelessWidget {
         return l10n.advanceLabel;
       case 'payment':
         return l10n.paymentLabel;
+      case 'trip_refund':
+        return l10n.refundedLabel;
       default:
         return entry.type;
     }
