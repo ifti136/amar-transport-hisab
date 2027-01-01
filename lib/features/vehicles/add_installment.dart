@@ -32,6 +32,7 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
 
   DateTime _installmentDate = startOfDay(DateTime.now());
   int _outstanding = 0;
+  int _principalLimitPaisa = 0;
   int _suggestedInterestPaisa = 0;
   bool _loading = true;
   bool _isSaving = false;
@@ -54,6 +55,9 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
     final asOf = endOfDay(_installmentDate);
     final outstanding =
         await dao.getLoanOutstanding(widget.loan.id, asOf);
+    // Installments dated after the chosen day still count against the loan.
+    final principalLimit =
+        await dao.getLoanOutstanding(widget.loan.id, DateTime(9999, 12, 31));
     final latest =
         await dao.getLatestInstallmentDate(widget.loan.id, asOf);
 
@@ -73,6 +77,7 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
     if (mounted) {
       setState(() {
         _outstanding = outstanding;
+        _principalLimitPaisa = principalLimit;
         _suggestedInterestPaisa = suggested;
         _loading = false;
       });
@@ -269,7 +274,7 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 onChanged: (_) {
-                  _updateInterest();
+                  _updatePrincipal();
                   setState(() {});
                 },
                 validator: (value) {
@@ -374,7 +379,7 @@ class _AddInstallmentSheetState extends ConsumerState<AddInstallmentSheet> {
     }
 
     // Validate principal <= outstanding
-    if (principal > _outstanding) {
+    if (principal > _principalLimitPaisa) {
       AppToast.showWarning(context, l10n.principalExceedsOutstanding);
       return;
     }

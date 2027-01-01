@@ -116,11 +116,13 @@ class _AddLoanSheetState extends ConsumerState<AddLoanSheet> {
               ),
               keyboardType: TextInputType.number,
               validator: (value) {
-                if (value == null || value.trim().isEmpty)
+                if (value == null || value.trim().isEmpty) {
                   return l10n.errorRequired;
-                final parsed = double.tryParse(value);
-                if (parsed == null || parsed <= 0)
+                }
+                final parsed = parseMoneyInput(value);
+                if (parsed is Failure || parsed.value.paisa <= 0) {
                   return l10n.errorPositiveAmount;
+                }
                 return null;
               },
             ),
@@ -135,11 +137,15 @@ class _AddLoanSheetState extends ConsumerState<AddLoanSheet> {
               ),
               keyboardType: TextInputType.numberWithOptions(decimal: true),
               validator: (value) {
-                if (value == null || value.trim().isEmpty)
+                if (value == null || value.trim().isEmpty) {
                   return l10n.errorRequired;
-                final parsed = double.tryParse(value);
-                if (parsed == null || parsed < 0)
+                }
+                final parsed = double.tryParse(
+                  toEnDigits(value.trim()).replaceAll(',', ''),
+                );
+                if (parsed == null || parsed < 0) {
                   return l10n.errorPositiveAmount;
+                }
                 return null;
               },
             ),
@@ -220,13 +226,28 @@ class _AddLoanSheetState extends ConsumerState<AddLoanSheet> {
     try {
       final pRes = parseMoneyInput(_principalController.text);
       final principalPaisa = pRes is Success ? pRes.value.paisa : 0;
-      final rateEn = toEnDigits(_interestRateController.text.trim());
+      final rateEn =
+          toEnDigits(_interestRateController.text.trim()).replaceAll(',', '');
       final rateDouble = double.tryParse(rateEn) ?? 0.0;
       final interestRateBps =
           (rateDouble * 100).round(); // Convert % to basis points
 
       final dao = ref.read(vehicleLoanDaoProvider);
       if (isEditing) {
+        final instDao = ref.read(loanInstallmentDaoProvider);
+        final repaidPrincipal = await instDao.getTotalPrincipalPaid(
+          widget.loan!.id,
+          DateTime(9999, 12, 31),
+        );
+        if (principalPaisa < repaidPrincipal) {
+          if (mounted) {
+            AppToast.showError(
+              context,
+              'Principal cannot be less than already repaid amount (${formatMoney(Money.paisa(repaidPrincipal), context: context)}).', // i18n-ignore
+            );
+          }
+          return;
+        }
         await dao.updateWithAudit(
           VehicleLoansCompanion(
             vehicleId: Value(widget.vehicle.id),

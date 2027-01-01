@@ -83,7 +83,7 @@ abstract class SyncRemote {
   /// one that already contains books.
   Future<bool> hasRows(SyncEntity entity);
 
-  /// Rows with `updated_at >= since`, oldest first.
+  /// Rows received by the server at or after [since], oldest first.
   ///
   /// A null [since] starts from the beginning of time. [limit] must be between
   /// 1 and 1000 so a pull cannot accidentally download an unbounded table.

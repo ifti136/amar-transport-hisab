@@ -198,6 +198,33 @@ class _DriverLoanSheetState extends ConsumerState<DriverLoanSheet> {
     final amountPaisa = amtRes is Success ? amtRes.value.paisa : 0;
     if (amountPaisa <= 0) return;
 
+    if (_type == 'loan_repaid') {
+      final outstanding =
+          ref.read(driverLoanBalanceProvider(widget.driver.id)).value ?? 0;
+      if (amountPaisa > outstanding) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(l10n.loanRepaidLabel),
+            content: Text(
+              'Repayment (${formatMoney(Money.paisa(amountPaisa), context: context)}) exceeds current loan balance (${formatMoney(Money.paisa(outstanding), context: context)}). Continue?', // i18n-ignore
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(l10n.save),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+      }
+    }
+
     setState(() => _isSaving = true);
 
     try {

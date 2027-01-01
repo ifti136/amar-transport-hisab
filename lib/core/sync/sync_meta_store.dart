@@ -15,7 +15,14 @@ class SyncMetaStore {
 
   const SyncMetaStore(this.db);
 
-  static String cursorKey(SyncEntity entity) => 'pull_cursor:${entity.table}';
+  /// Set after a backup restore so the next connect can offer to upload the
+  /// restored books instead of only replacing them with the cloud copy.
+  static const String restoredKey = 'sync_restored';
+
+  // v2: cursors now hold server receive times. The new name makes every device
+  // do one full pull, which also recovers rows the old cursors skipped.
+  static String cursorKey(SyncEntity entity) =>
+      'pull_cursor_v2:${entity.table}';
 
   Future<String?> read(String key) async {
     final row = await (db.select(db.syncMeta)..where((t) => t.key.equals(key)))
@@ -39,15 +46,20 @@ class SyncMetaStore {
   Future<bool> ensureOwner(String ownerToken) async {
     final stored = await read(ownerKey);
     if (stored == ownerToken) return false;
+    final restored = stored == null ? await read(restoredKey) : null;
     await db.delete(db.syncMeta).go();
     await write(ownerKey, ownerToken);
+    if (restored != null) await write(restoredKey, restored);
     return true;
   }
 
   Future<bool> isInitialComplete() async =>
       await read(initialCompleteKey) == '1';
 
-  Future<void> markInitialComplete() => write(initialCompleteKey, '1');
+  Future<void> markInitialComplete() async {
+    await write(initialCompleteKey, '1');
+    await delete(restoredKey);
+  }
 
   /// True while a local-only first push may have uploaded only some rows.
   ///

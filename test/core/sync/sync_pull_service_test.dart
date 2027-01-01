@@ -252,6 +252,25 @@ void main() {
     expect(await targetDb.select(targetDb.vehicles).get(), isEmpty);
   });
 
+  test('a late upload with an old edit time is still pulled', () async {
+    final meta = SyncMetaStore(targetDb);
+    await meta.ensureOwner('project|user');
+    await meta.writeCursor(
+        SyncEntity.vehicles, DateTime.utc(2026, 1, 10));
+    remote.upserts[SyncEntity.vehicles] = [
+      {
+        'id': 'late',
+        'reg_no': 'late',
+        'updated_at': '2026-01-01T10:00:00.000Z',
+        'server_updated_at': '2026-01-11T10:00:00.000Z',
+      },
+    ];
+
+    await SyncPullService(db: targetDb, remote: remote, meta: meta).pullAll();
+
+    expect(await targetDb.select(targetDb.vehicles).get(), hasLength(1));
+  });
+
   test('second pull uses the saved cursor', () async {
     await seedSyncRows(sourceDb);
     await SyncPushService(db: sourceDb, remote: remote).pushAll();

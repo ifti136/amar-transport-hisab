@@ -863,8 +863,13 @@ class SyncPullService {
 
   /// Cursors keep the remote sub-second precision even though local row
   /// timestamps are stored to the second.
-  static DateTime? _cursorUpdatedAt(Map<String, dynamic> row) =>
-      _dateOrNull(row['updated_at'], truncate: false);
+  ///
+  /// The cursor follows the server's receive time, so a row edited offline long
+  /// ago is still picked up when it is finally uploaded. Conflicts are still
+  /// decided by `updated_at`.
+  static DateTime? _cursorUpdatedAt(Map<String, dynamic> row) => _dateOrNull(
+      row['server_updated_at'] ?? row['updated_at'],
+      truncate: false);
 
   static DateTime _now() => _seconds(DateTime.now());
 

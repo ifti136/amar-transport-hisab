@@ -245,6 +245,132 @@ create unique index if not exists vehicles_owner_reg_active_idx
   where deleted_at is null;
 
 -- ---------------------------------------------------------------------------
+-- Server receive time
+--
+-- Devices pull by `server_updated_at` (when the server got the row), not by
+-- `updated_at` (when it was edited), so late uploads from an offline device are
+-- not skipped.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.set_server_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.server_updated_at = clock_timestamp();
+  return new;
+end;
+$$;
+
+alter table public.vehicles
+  add column if not exists server_updated_at timestamptz not null default now();
+drop trigger if exists set_server_updated_at on public.vehicles;
+create trigger set_server_updated_at
+  before insert or update on public.vehicles
+  for each row execute function public.set_server_updated_at();
+create index if not exists vehicles_owner_server_idx
+  on public.vehicles (owner_id, server_updated_at);
+
+alter table public.drivers
+  add column if not exists server_updated_at timestamptz not null default now();
+drop trigger if exists set_server_updated_at on public.drivers;
+create trigger set_server_updated_at
+  before insert or update on public.drivers
+  for each row execute function public.set_server_updated_at();
+create index if not exists drivers_owner_server_idx
+  on public.drivers (owner_id, server_updated_at);
+
+alter table public.customers
+  add column if not exists server_updated_at timestamptz not null default now();
+drop trigger if exists set_server_updated_at on public.customers;
+create trigger set_server_updated_at
+  before insert or update on public.customers
+  for each row execute function public.set_server_updated_at();
+create index if not exists customers_owner_server_idx
+  on public.customers (owner_id, server_updated_at);
+
+alter table public.trips
+  add column if not exists server_updated_at timestamptz not null default now();
+drop trigger if exists set_server_updated_at on public.trips;
+create trigger set_server_updated_at
+  before insert or update on public.trips
+  for each row execute function public.set_server_updated_at();
+create index if not exists trips_owner_server_idx
+  on public.trips (owner_id, server_updated_at);
+
+alter table public.customer_payments
+  add column if not exists server_updated_at timestamptz not null default now();
+drop trigger if exists set_server_updated_at on public.customer_payments;
+create trigger set_server_updated_at
+  before insert or update on public.customer_payments
+  for each row execute function public.set_server_updated_at();
+create index if not exists customer_payments_owner_server_idx
+  on public.customer_payments (owner_id, server_updated_at);
+
+alter table public.expenses
+  add column if not exists server_updated_at timestamptz not null default now();
+drop trigger if exists set_server_updated_at on public.expenses;
+create trigger set_server_updated_at
+  before insert or update on public.expenses
+  for each row execute function public.set_server_updated_at();
+create index if not exists expenses_owner_server_idx
+  on public.expenses (owner_id, server_updated_at);
+
+alter table public.fuel_records
+  add column if not exists server_updated_at timestamptz not null default now();
+drop trigger if exists set_server_updated_at on public.fuel_records;
+create trigger set_server_updated_at
+  before insert or update on public.fuel_records
+  for each row execute function public.set_server_updated_at();
+create index if not exists fuel_records_owner_server_idx
+  on public.fuel_records (owner_id, server_updated_at);
+
+alter table public.driver_transactions
+  add column if not exists server_updated_at timestamptz not null default now();
+drop trigger if exists set_server_updated_at on public.driver_transactions;
+create trigger set_server_updated_at
+  before insert or update on public.driver_transactions
+  for each row execute function public.set_server_updated_at();
+create index if not exists driver_transactions_owner_server_idx
+  on public.driver_transactions (owner_id, server_updated_at);
+
+alter table public.vehicle_loans
+  add column if not exists server_updated_at timestamptz not null default now();
+drop trigger if exists set_server_updated_at on public.vehicle_loans;
+create trigger set_server_updated_at
+  before insert or update on public.vehicle_loans
+  for each row execute function public.set_server_updated_at();
+create index if not exists vehicle_loans_owner_server_idx
+  on public.vehicle_loans (owner_id, server_updated_at);
+
+alter table public.loan_installments
+  add column if not exists server_updated_at timestamptz not null default now();
+drop trigger if exists set_server_updated_at on public.loan_installments;
+create trigger set_server_updated_at
+  before insert or update on public.loan_installments
+  for each row execute function public.set_server_updated_at();
+create index if not exists loan_installments_owner_server_idx
+  on public.loan_installments (owner_id, server_updated_at);
+
+alter table public.audit_log
+  add column if not exists server_updated_at timestamptz not null default now();
+drop trigger if exists set_server_updated_at on public.audit_log;
+create trigger set_server_updated_at
+  before insert or update on public.audit_log
+  for each row execute function public.set_server_updated_at();
+create index if not exists audit_log_owner_server_idx
+  on public.audit_log (owner_id, server_updated_at);
+
+alter table public.app_settings
+  add column if not exists server_updated_at timestamptz not null default now();
+drop trigger if exists set_server_updated_at on public.app_settings;
+create trigger set_server_updated_at
+  before insert or update on public.app_settings
+  for each row execute function public.set_server_updated_at();
+create index if not exists app_settings_owner_server_idx
+  on public.app_settings (owner_id, server_updated_at);
+
+-- ---------------------------------------------------------------------------
 -- Row Level Security
 -- ---------------------------------------------------------------------------
 

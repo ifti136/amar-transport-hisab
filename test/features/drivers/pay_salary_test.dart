@@ -30,7 +30,7 @@ void main() {
           driverId: driverId,
           type: 'advance_given',
           amountPaisa: 300000,
-          transactionDate: DateTime(now.year, now.month, 2),
+          transactionDate: DateTime(now.year, now.month, 1),
         ));
     final driver = await (db.select(db.drivers)
           ..where((d) => d.id.equals(driverId)))

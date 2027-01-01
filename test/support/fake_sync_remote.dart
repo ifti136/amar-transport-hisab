@@ -32,13 +32,13 @@ class FakeSyncRemote implements SyncRemote {
     var rows = List<Map<String, dynamic>>.from(rowsFor(entity));
     if (since != null) {
       rows = rows.where((row) {
-        final parsed = _parse(row['updated_at']);
+        final parsed = _parse(row['server_updated_at'] ?? row['updated_at']);
         return parsed == null || !parsed.isBefore(since);
       }).toList();
     }
     rows.sort((a, b) {
-      final left = _parse(a['updated_at']);
-      final right = _parse(b['updated_at']);
+      final left = _parse(a['server_updated_at'] ?? a['updated_at']);
+      final right = _parse(b['server_updated_at'] ?? b['updated_at']);
       if (left == null && right == null) return 0;
       if (left == null) return -1;
       if (right == null) return 1;

@@ -1,4 +1,21 @@
-## [1.6.1+32] — 2027-01-01
+## [1.6.2+33] — 2027-01-01
+
+Sync reliability and salary/loan safeguards.
+
+- Monthly salary accrual now derives a deterministic UUID v5 sync ID from the
+  driver sync ID and month, so two devices upsert one row; existing duplicate
+  accruals are soft-deleted (audit A3).
+- Incremental sync pulls by server receive time (`server_updated_at`) instead
+  of device `updated_at`; `supabase/schema.sql` adds the column, trigger and
+  indexes, and local sync cursors move to v2 for one full re-pull (audit A4).
+- Back-dated salary payments and advance deductions are capped by all recorded
+  entries regardless of date; loan installments are capped by all recorded
+  principal repayments (audit A5, A6).
+- Amount to pay follows deduction changes until the user edits it (audit B5).
+- Loan edits cannot reduce principal below already repaid amounts; driver loan
+  repayments above the balance show a confirmation warning.
+- **Supabase update required:** re-run `supabase/schema.sql` before using sync
+  on a device with the new build. Drift schema remains v7.
 
 Trip and ledger integrity fixes.
 

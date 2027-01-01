@@ -45,10 +45,11 @@ class SupabaseSyncRemote implements SyncRemote {
     var query = _client.from(entity.table).select().eq('owner_id', ownerId);
 
     if (since != null) {
-      query = query.gte('updated_at', since.toUtc().toIso8601String());
+      query =
+          query.gte('server_updated_at', since.toUtc().toIso8601String());
     }
 
-    final rows = await query.order('updated_at', ascending: true).limit(limit);
+    final rows = await query.order('server_updated_at', ascending: true).limit(limit);
     return rows.map((row) => Map<String, dynamic>.from(row)).toList();
   }
 

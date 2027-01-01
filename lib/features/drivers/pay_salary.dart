@@ -42,7 +42,13 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
         outstandingAdvancePaisa: _outstandingAdvance,
         deductedPaisa: _advanceDeducted,
         deductionPaisa: _deductionPaisa,
+        pendingCapPaisa: _pendingCapPaisa,
+        advanceCapPaisa: _advanceCapPaisa,
       );
+
+  int? _pendingCapPaisa;
+  int? _advanceCapPaisa;
+  bool _amountEditedByUser = false;
 
   String _takaInput(int paisa) {
     final taka = paisa / 100;
@@ -72,6 +78,13 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
     final outstandingAdvance = await dao.getOutstandingAdvance(widget.driver.id, asOf);
     final advanceDeducted =
         await dao.getTotalAdvancesDeducted(widget.driver.id, asOf);
+    final allTime = DateTime(9999, 12, 31);
+    final pendingCap =
+        await dao.getTotalSalaryEarned(widget.driver.id, allTime) -
+            await dao.getTotalSalaryPaid(widget.driver.id, allTime) -
+            await dao.getTotalAdvancesDeducted(widget.driver.id, allTime);
+    final advanceCap =
+        await dao.getOutstandingAdvance(widget.driver.id, allTime);
 
     if (mounted) {
       setState(() {
@@ -79,6 +92,9 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
         _salaryPaid = salaryPaid;
         _outstandingAdvance = outstandingAdvance;
         _advanceDeducted = advanceDeducted;
+        _pendingCapPaisa = pendingCap;
+        _advanceCapPaisa = advanceCap;
+        _amountEditedByUser = false;
         _deductionPaisa = outstandingAdvance > 0 ? outstandingAdvance : 0;
         final payable = _payable;
         _deductionPaisa = payable.clampedDeductionPaisa;
@@ -190,6 +206,10 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
                           setState(() {
                             _deductionPaisa =
                                 parsed is Success ? parsed.value.paisa : 0;
+                            if (!_amountEditedByUser) {
+                              _amountController.text =
+                                  _takaInput(_payable.netPayablePaisa);
+                            }
                           });
                         },
                       ),
@@ -211,6 +231,7 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
                 TextFormField(
                   key: const Key('salary_amount_field'),
                   controller: _amountController,
+                  onChanged: (_) => _amountEditedByUser = true,
                   decoration: InputDecoration(
                     labelText: l10n.amountLabel,
                     prefixText: '৳ ',
@@ -221,7 +242,10 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
                     final parsed = parseMoneyInput(value);
                     if (parsed is Failure) return l10n.errorInvalidNumber;
                     final paisa = parsed.value.paisa;
-                    if (paisa <= 0) return l10n.errorPositiveAmount;
+                    final allowZero = _payable.clampedDeductionPaisa > 0;
+                    if (paisa < 0 || (!allowZero && paisa == 0)) {
+                      return l10n.errorPositiveAmount;
+                    }
                     if (paisa > _payable.netPayablePaisa) {
                       return l10n.errorExceedsPayable;
                     }
@@ -278,9 +302,8 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
 
     final amtRes = parseMoneyInput(_amountController.text);
     final amountPaisa = amtRes is Success ? amtRes.value.paisa : 0;
-    if (amountPaisa <= 0) return;
-
     final advanceDeducted = _payable.clampedDeductionPaisa;
+    if (amountPaisa < 0 || (amountPaisa == 0 && advanceDeducted <= 0)) return;
 
     setState(() => _isSaving = true);
 
@@ -289,14 +312,16 @@ class _PaySalarySheetState extends ConsumerState<PaySalarySheet> {
       final db = ref.read(databaseProvider);
 
       await db.transaction(() async {
-        // Create salary_paid transaction
-        await dao.insertWithAudit(DriverTransactionsCompanion(
-          driverId: Value(widget.driver.id),
-          type: const Value('salary_paid'),
-          amountPaisa: Value(amountPaisa),
-          transactionDate: Value(_paymentDate),
-          note: Value(_noteController.text.trim().isEmpty ? 'Salary payment' : _noteController.text.trim()),
-        ), userNote: 'Salary paid');
+        // Create salary_paid transaction only when cash is actually paid
+        if (amountPaisa > 0) {
+          await dao.insertWithAudit(DriverTransactionsCompanion(
+            driverId: Value(widget.driver.id),
+            type: const Value('salary_paid'),
+            amountPaisa: Value(amountPaisa),
+            transactionDate: Value(_paymentDate),
+            note: Value(_noteController.text.trim().isEmpty ? 'Salary payment' : _noteController.text.trim()),
+          ), userNote: 'Salary paid');
+        }
 
         // Create advance_deducted transaction if advance deducted
         if (advanceDeducted > 0) {
