@@ -1,9 +1,26 @@
 # Amar Transport Hisab (আমার ট্রান্সপোর্ট হিসাব) 🚚📊
 
+**Offline-first transport accounting app for covered-van owners in Bangladesh.**
+
+**Tech Stack:** Flutter · Dart · Riverpod · Drift (SQLite) · go_router · fl_chart · pdf · excel · Supabase (optional) · Android (minSdk 24)
+
 [![Flutter](https://img.shields.io/badge/Flutter-3.24.4-02569B?logo=flutter)](https://flutter.dev)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Dart](https://img.shields.io/badge/Dart-3.5.4-0175C2?logo=dart)](https://dart.dev)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/Version-1.6.3%2B34-blue.svg)](https://github.com/ifti136/amar-transport-hisab/releases/tag/v1.6.3)
 [![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android)](https://developer.android.com)
+
+## ⬇️ Download APK
+
+### [**Download Amar Transport Hisab v1.6.3 APK**](https://github.com/ifti136/amar-transport-hisab/releases/download/v1.6.3/Amar-Transport-Hisab-v1.6.3.apk)
+
+> **Android 7.0+ (minSdk 24)** · Universal signed APK · ~89 MB
+>
+> [View all releases](https://github.com/ifti136/amar-transport-hisab/releases) · [Installation guide](docs/INSTALL_GUIDE.md)
+
+**Quick links:** [Features](#-key-features-প্রধান-সুবিধাসমূহ) · [Installation](#-installation) · [Backup & Restore](#-backup--restore-ব্যাকআপ-ও-রিস্টোর) · [Development](#️-development--building-from-source)
+
+---
 
 **Amar Transport Hisab** is an offline-first Android accounting app for a
 covered-van owner in Bangladesh. It replaces the paper *খাতা* with a local
@@ -74,17 +91,19 @@ See [`CHANGELOG.md`](CHANGELOG.md) for the full history.
 
 ## 🏗️ Architecture & Technology Stack
 
-- **Framework:** Flutter (Android only, minSdk 24)
-- **State management:** Riverpod 2.x
-- **Database:** Drift on SQLite, local, versioned migrations
-- **Navigation:** GoRouter
-- **Localization:** Flutter `gen-l10n` with `bn` (template/default) and `en`
-- **Money/formatting:** pure Dart accounting module plus Bengali/Latin
-  formatters in `lib/core/formatters.dart`
-- **Security:** `local_auth` for app lock, `flutter_secure_storage` for
-  optional Supabase credentials/session
-- **Reporting:** `pdf`, `printing`, `excel`, `fl_chart`
-- **Version:** `package_info_plus`
+| Layer | Technology |
+| --- | --- |
+| **Framework** | Flutter (Android only, minSdk 24) |
+| **Language** | Dart |
+| **State management** | Riverpod 2.x |
+| **Database** | Drift on SQLite, local, versioned migrations |
+| **Navigation** | go_router |
+| **Localization** | Flutter `gen-l10n` with `bn` (template/default) and `en` |
+| **Money/formatting** | Pure Dart accounting module plus Bengali/Latin formatters in `lib/core/formatters.dart` |
+| **Security** | `local_auth` for app lock, `flutter_secure_storage` for optional Supabase credentials/session |
+| **Reporting** | `pdf`, `printing`, `excel`, `fl_chart` |
+| **Optional cloud sync** | Supabase (user-supplied project) |
+| **Version** | `package_info_plus` |
 
 The accounting rules live only in `lib/domain/accounting/` and are covered by
 unit tests. UI and DAOs do not re-implement profit, cash or balance formulas.
@@ -93,11 +112,9 @@ unit tests. UI and DAOs do not re-implement profit, cash or balance formulas.
 
 ## 📲 Installation
 
-The release artifact is a **universal signed APK**:
+### [⬇️ Download the latest APK](https://github.com/ifti136/amar-transport-hisab/releases/download/v1.6.3/Amar-Transport-Hisab-v1.6.3.apk)
 
-```
-build/app/outputs/flutter-apk/app-release.apk
-```
+The release artifact is a **universal signed APK** for Android 7.0+ (minSdk 24).
 
 See [`docs/INSTALL_GUIDE.md`](docs/INSTALL_GUIDE.md) for installing on a phone,
 including the required backup/uninstall/restore procedure when moving from a
